@@ -2355,3 +2355,68 @@ source/red/command/result/correction hashes, private modes, offline compile/
 regression and whitespace. Full diff reviewed; final document hashes retained
 privately. Original live exit2 remains blocked; no exact refusal cause recovered.
 New notes remain uncommitted, no automatic retry or authority advancement.
+
+**Approved prior-art research — 2026-10-30:** owner asks how the PID association
+problem is handled elsewhere and names OMP and OpenCode. Research-only scope added
+to all seven active sections before work. OMP identified as `can1357/oh-my-pi`
+(Pi-derived); OpenCode is the session harness. Record exact commits; cite upstream
+source, not prose. No runtime/locator/proc access, no implementation, dependency,
+provider, installation or lifecycle authority; no new locator attempt is implied
+by findings. Parent owns the single report and governance; delegates may only read
+bounded public source. Prior refusals stay immutable; G2/fences unchanged.
+
+**Prior-art finding and proposal — 2026-10-30:** four files re-fetched and verified
+by the parent at the pinned commits; every load-bearing claim in the report traces to
+them or is labelled delegate-read/unverified. Finding: OpenCode and OMP both keep
+spawn-time handles in memory, persist no child PID, and do not re-identify or adopt
+processes after their own death; OpenCode's PTY daemon uses a registration file plus
+a `ping`/`pong` self-report (no peer credentials), OMP's pidfd+start-time covers only
+its native shell path. Neither validates Loom's attach-to-foreign-runtime case;
+systemd v262 calls PID files legacy and anchors identity in the cgroup. Proposal,
+not an approved design: prefer Loom-as-supervisor; otherwise require `SO_PEERCRED`
+or cgroup association with a retained pidfd; anchor containment in a group with a
+self-pgid guard; do not persist PIDs for adoption. No locator attempt, code,
+dependency or lifecycle change follows from this entry; G2 remains open.
+
+**Approved association-plan start — 2026-10-30:** owner “Start” approves the
+immediately proposed source-only course, not a live diagnostic. Correct research30:
+spawn handles/pidfds do not contain descendants; peer credentials and shared
+cgroup membership do not establish dockerd's selected containerd client. Trace
+the pinned Moby endpoint assignment/client/dialer and state missing joins before
+proposing one future bounded diagnostic. No Docker supervision redesign, live
+runtime/proc/socket/PID-file/cgroup/worker read, implementation or new attempt.
+Seven active sections updated first; preserve starting uncommitted docs and prior
+refusals. Parent owns report31 and final gates; G2 and all authority fences remain.
+
+**Prior-art correction (supersedes broad findings above):** OpenCode's persistent
+PTY registration does contain a PID and its explicit handoff is cross-instance
+adoption. OMP ptree's cancellation calls native Process.fromPid, so absence of
+pidfds from the JS source does not prove absence on that path. Neither inspected
+code nor unread mux/daemon paths supports project-wide “never attaches/persists”
+claims. A spawn-bound handle tracks one process, not descendants; cgroup membership
+is not atomic original identity; same-UID peer credentials cannot exclude a
+same-UID impostor or identify dockerd's downstream client. Moby sd_notify support
+was not researched and is no longer claimed absent. Report30 and contract corrected;
+retain the original task-start hashes/diff. Runtime selection/ownership unchanged.
+
+**Association-plan result — 2026-10-30:** pinned Moby exposes configured containerd
+address/namespaces via SystemInfo; API router retains Containerd at1.56 (introduced
+1.46). Parent independently checks address copy, API filtering, client construction,
+embedded dialer override and ordinary Unix transport against exact source bytes.
+Embedded can keep the address while using an in-memory pipe; field presence or
+warning absence cannot select the actual branch. No supported read-only active-peer
+binding interface established in inspected source. Report31 proposes one separately
+approved bounded metadata GET only, discloses full response sensitivity and gives
+preconditions/limits/refusals and future offline regression matrix. No collector,
+live API/proc/PID-file/socket/cgroup/worker reads or lifecycle follow. Association
+remains blocked; future active-transport evidence needs its own scope, not a new
+probe connection substituted as proof. Prior refusals/G2/authority fences unchanged.
+
+**Association-plan verification:** five changed-document/12 private-text pinned
+Gitleaks8.30.1 scans,51 local links/anchors, seven active sections/28 unique ADRs/
+canonical casing, protected review and research25–29/probe identities, source
+hashes/bounds/private modes and whitespace all pass. Full diff reviewed; final
+document hashes retained privately. Public lookup404/422 and unavailable local
+manuals recorded explicitly. Collector/app/native/typecheck/coverage/dependency
+gates N/A/not run for documentation; no live success or approval inferred. Notes
+remain uncommitted; no push, publication, G2 closure or runtime ownership change.

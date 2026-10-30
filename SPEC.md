@@ -277,6 +277,19 @@ high-risk taxonomy and audit retention (`research/phase-1/06-r11-audit-vocabular
 
 ### 1. Phase Objective & Scope
 
+**Approved association-plan start — 2026-10-30:** owner “Start” selects the
+proposed source-only next course: correct prior-art overclaims, trace the selected
+Moby daemon→client endpoint→server identity chain, and specify a minimal future
+diagnostic or an explicit blocker. No live retry, runtime/proc/PID-file/socket/
+cgroup/worker read, collector implementation or supervision redesign is approved.
+
+**Approved PID/process-identity prior-art research — 2026-10-30:** owner requests
+research on the PID association problem and how comparable open-source harnesses
+(OMP, OpenCode) handle child-process identity, cancellation and orphan recovery.
+Research-only: no runtime/PID-file/proc read, no new locator attempt, no
+implementation, dependency, provider or lifecycle change. Output informs a later
+design decision; it does not authorize one.
+
 **Approved default-derived diagnostic — 2026-10-30:** owner “commit and continue”
 commits research28 and selects its next default-derived candidate option. Permit
 one further bounded read-only diagnostic despite explicitly unknown startup
@@ -479,6 +492,16 @@ profile/schema, automatic retry/reuse/quiescence or provider change.
 
 ### 2. Environment & Upstream State
 
+Association plan retains Docker29.9.2/API1.56 and Moby commit
+`0367cbeb49b9d98cb0b4f51e95f7b54b4803e76c`; inspect its vendored client/dialer
+source, not current main. Source/build equivalence stays qualified by research24.
+Bounded public HTTPS source only; no package installation or runtime re-selection.
+
+Pinned exact revisions only, recorded per source. OMP is the Pi-derived harness
+`can1357/oh-my-pi`; OpenCode is the harness running this session. Neither is
+adopted as a Loom dependency by citing it. Local Moby/runtime facts remain those
+already recorded; no fresh host inspection.
+
 Reuse pinned Moby semantics, verified expected ELF bytes and exact prior collector
 copies. Reanchor daemon/root and reparse bounded allowlisted launch inputs; do not
 reuse historic PID/path values. Missing default config is current observation only,
@@ -639,6 +662,16 @@ Lost-reply baseline: native221/3,528 at100% functions/98.59% lines; portable201/
 closes only its response connection after an actual successful stop acknowledgement.
 
 ### 3. Architecture & File Manifest
+
+Add `research/pi/31-p2-daemon-runtime-association-plan.md`; correct research30,
+SPEC/ADR-028 and the observer-contract pointer. Research delegates return evidence
+only; parent writes the report. No app/probe/test/lock/config/CI changes. Retain
+starting uncommitted documentation work and prior evidence unchanged.
+
+One new `research/pi/30-p2-process-identity-prior-art.md`, SPEC/ADR-028 and
+current observer contract pointer. Delegates may read upstream sources over bounded
+HTTPS; parent owns the report and governance. No repository application/probe/
+test/dependency/config/CI edits, no vendored upstream code.
 
 New `research/pi/29-p2-default-derived-locator-diagnostic.md`, SPEC/ADR-028 and
 current observer contract pointer. New private evidence copies prior collector/
@@ -941,6 +974,19 @@ uncertain-stop/post-delta/native-observation facts in existing private result da
 
 ### 4. Test Plan & Coverage Matrix
 
+Association-plan checks: exact-commit source/line citations for endpoint assignment,
+client construction and transport; independently check load-bearing claims. Specify
+future synthetic refusal cases for stale endpoint/PID reuse/namespace/reconnect/
+proxy/shared cgroup without implementing them. Documentation-only gates: verified
+pinned Gitleaks, local links/anchors, seven sections, unique ADRs, canonical casing,
+protected review/prior-evidence hashes, source bounds/modes and whitespace.
+
+Verify each harness claim against its own source at a recorded commit, not docs
+prose alone. Distinguish spawn-time handles from durable re-identification, and
+report absent mechanisms as absent rather than inferred. Document checks only;
+application/native/coverage gates N/A. Pinned secret/link/governance/protected/
+whitespace gates required.
+
 Intended red: trusted absent default config cannot yet produce a missing sentinel.
 Then exact missing leaf/intermediate acceptance, appearance/parent-change refusal,
 explicit-config/permission/symlink/ACL refusal and existing full offline tests.
@@ -1142,6 +1188,18 @@ an operation that never executed. Repeat the same recovery corpus three times.
 
 ### 5. Security, Observability & Edge Cases
 
+Separate peer-credential sampling, actual socket handling and daemon-selected
+downstream connection. Neither same-UID peer nor shared cgroup proves client
+selection; pidfd does not contain descendants. Stop on missing trusted endpoint or
+filesystem/namespace association. No raw config/environment/credentials read,
+socket connect, process walk, larger bound, worker/shim/runc inspection or signals.
+
+No credentials, tokens, caches or user data read; no upstream code executed or
+installed. Bounded response reads, identity encoding, no redirects to untrusted
+hosts. Report only public repository facts; sanitize any local paths. Record where
+a harness relies on trust (same-UID child, PID reuse window) instead of kernel
+identity, and where it does not cover restart/reparent cases.
+
 Allow ENOENT only while resolving a non-explicit default config with observed
 RootlessKit default inputs and no explicit exec-root/external/embedded selection.
 Retain/recheck trusted directory chain and missing component; no symlink following,
@@ -1311,6 +1369,14 @@ Finally restores only private proxy mode before existing owned cleanup on failur
 
 ### 6. Blast Radius & Rollback Plan
 
+Association work changes documentation only; revert only this task's documented
+edits if rejected. No runtime ownership/recovery change, automatic retry, commit,
+push, publication, G2 closure, reuse/reset/quiescence or completion authority.
+
+Documentation only. No runtime, workspace, container, evidence or permission
+change; no push/publication/phase/G2 authority. Prior refusals and probes remain
+immutable; research cannot close or reopen them.
+
 Exactly one newly approved default-derived attempt; preserve all prior refusals and
 runtime/workspace/evidence objects. No workers/shim/runc inspection, signal, mount,
 container, SDK/provider, installation, permission changes, push/publication or G2/
@@ -1444,6 +1510,19 @@ effects and evidence. Even confirmed stopped remains unknown/unqualified and all
 reuse/reset/native-action fences survive; no production recovery code changes.
 
 ### 7. Definition of Done (DoD)
+
+Association-plan DoD: corrected prior-art invariants, pinned source-backed joins,
+explicit unresolved facts, one bounded future approval proposal with prerequisites,
+read/connection limits and refusal conditions (or a blocked handoff). Run
+`git diff --check`, pinned `gitleaks stdin --no-banner --redact --log-level error`
+for each changed document/private text, local-link/anchor and governance/hash/mode
+assertions. Record results; app/typecheck/coverage/dependency gates N/A by scope.
+
+Prior-art slice: exact-commit citations, parent spot-check of load-bearing claims,
+explicit comparison table (spawn, track, cancel, orphan/restart, re-identify),
+honest gaps, and one recommendation framed as a proposal. Pinned secret scans of
+changed documents/private text, links/anchors/seven sections/unique ADRs/canonical
+casing/protected identities and `git diff --check`.
 
 Default-derived slice: retained intended red/green and full offline guard tests;
 one live command with exact exit/result/limits and immutable source/input hashes.
@@ -3391,6 +3470,83 @@ identities; unchanged prior failures/identity/executable guards; private modes;
 offline self-tests and `git diff --check`. Full diff reviewed, final document
 hashes retained privately. Discovery exit2 remains blocked, not passed. New notes
 uncommitted, no publication or further inspection/retry authority.
+
+#### Process-identity prior-art research — 2026-10-30
+
+**Correction:** the association-plan record below supersedes this entry's broad
+no-persistence/adoption and pidfd-path claims. OpenCode supports persistent PTY
+handoff; OMP ptree can use its native Process API. Neither a spawn handle, shared
+cgroup nor peer credentials alone closes all identity/association/containment joins.
+
+Owner asked how the PID association problem is handled elsewhere, naming OMP and
+OpenCode. Seven-section research-only scope and ADR-028 entry added before work; no
+runtime/PID-file/proc/cgroup/socket/worker read, no locator attempt, no
+implementation, dependency, provider or lifecycle change. Two delegates read
+bounded public source at pinned commits: OpenCode `872f694b` (`dev`, v2.2.4), OMP
+`6a86df8539fccf3ad7818081266e554022fc21bc` (`main`). Parent independently fetched
+and verified four files (OpenCode spawner 22,067 B and PTY daemon 25,732 B; OMP
+`ptree.ts` 24,802 B and `pi-shell/process.rs` 62,217 B) and checked every
+load-bearing claim: `groups`/`killGroups`/`kill(-pid)`, `service.json`+`ping`/`pong`,
+`Bun.spawn` detached passthrough, subreaper `prctl(36,1,…)`, pidfd+start-time,
+two-wave re-walked tree kill, self-pgid guard and the #7452 recycled-PID regression.
+Local `systemd.service(5)` v262 evidence: PID files "should be avoided", `PIDFile=`
+requires service membership, `ExitType=cgroup` tracks until the last process exits.
+
+**Material finding:** both harnesses hold spawn-time handles and persist no PID;
+neither re-identifies or adopts processes after its own death, and neither uses
+`SO_PEERCRED` or cgroups. Their designs therefore do **not** validate attaching to
+a foreign runtime — Loom's requirement is stricter than either. Report
+`research/pi/30-p2-process-identity-prior-art.md` records the comparison, gaps and a
+proposal-only recommendation (be the supervisor; otherwise require kernel-anchored
+association; anchor containment in a group; do not persist PIDs for adoption).
+Delegate-read-only files and unread `opencode serve`/Rust daemon paths are labelled
+unverified, not inferred. Documentation only: no code, test, dependency, CI, runtime
+or evidence change; prior refusals immutable; G2/fences unchanged.
+
+Final scoped gates exit0: pinned scanner over changed documents, local links/anchors,
+seven active sections, unique ADRs, canonical casing, protected review identity and
+`git diff --check`. Application/native/coverage/dependency gates N/A to this
+documentation slice. New notes uncommitted, no publication or phase closure.
+
+#### Selected-runtime association plan — source only, 2026-10-30
+
+Owner “Start” selects the proposed source-only course, not a live retry. Seven
+active sections updated before work; starting documentation hashes/diff retained.
+Research30 corrects unsupported whole-project absence claims, spawn-handle
+containment, same-UID peer identity, cgroup atomicity and OMP native-helper coverage.
+No Docker supervision redesign or runtime ownership/recovery change is made.
+
+Report31 traces pinned Moby config→client→ordinary Unix dial and the embedded
+in-memory override. Parent independently re-fetches six files at full Moby commit
+0367cbeb49b9d98cb0b4f51e95f7b54b4803e76c and confirms five delegate overlaps.
+Key fact: `fillContainerdInfo` exposes configured address/namespaces; router strips
+Containerd only below API1.46, so pinned API1.56 supports metadata discovery.
+Embedded mode retains that address but overrides the client transport; no current
+branch, downstream peer or actual handler is proven. gRPC lazy/reconnect behavior
+means stable address is not continuous process identity. No sufficient supported
+read-only active-peer binding interface was established by inspected source.
+
+Smallest later proposal is one fixed bounded `/v1.56/info` GET, metadata only, after
+explicit approval of exact Docker endpoint/view, daemon reanchoring and transient
+full-response handling. Report specifies one connection/request,15-second internal/
+25-second outer deadlines,16KiB headers/256KiB body bounds, allowlisted extraction,
+sanitized evidence, no second dial or raw body retention and required offline
+collector regressions. No collector implemented or tests/live request run here.
+No field/peer/cgroup observation can set runtime-selection/native/G2/quiescence/
+reuse/reset/completion authority. Actual transport correlation remains a blocker.
+
+Public collection only: delegate12 successful requests; parent seven pinned-source
+requests (six200/one old-router404), two man7 snapshot200s and one tag-lookup422.
+Identity encoding, no redirects,20-second timeout/256KiB+1 bounds. Local unix/pidfd
+manual entries unavailable; mutable man7 docs labelled, not kernel-revision proof.
+No source execution, installation, runtime/proc/socket/cgroup/PID-file/worker read,
+process walk or lifecycle change. Prior evidence/refusals preserved. Final scoped
+gates exit0: five document/12 private-text verified Gitleaks8.30.1 scans;51 local
+links/anchors; seven active sections/28 unique ADRs/canonical casing; unchanged
+protected review and research25–29/probe bytes; source hashes/bounds/private modes;
+`git diff --check`. Full task diff reviewed; final document hashes retained privately.
+App/native/typecheck/coverage/dependency/collector checks N/A/not run.
+Notes uncommitted, no publication/human approval or phase closure.
 
 #### Default-derived candidate diagnostic — blocked, 2026-10-30
 

@@ -98,6 +98,14 @@ Before opening worker handles, establish these relationships:
   proceeds despite explicit startup-config uncertainty, then refuses before PID
   content reading. A private refusal-classification defect is reproduced/fixed
   offline only; no corrected live rerun or guard relaxation is authorized.
+  [Process-identity prior art](../research/pi/30-p2-process-identity-prior-art.md)
+  is documentation only: inspected shell paths retain handles; OpenCode's PTY
+  registration/handoff is a separate persistent protocol. Neither supplies this
+  runtime's association proof. A pidfd does not contain descendants; socket peer
+  credentials and shared cgroup membership alone do not prove client selection.
+  [Association plan](../research/pi/31-p2-daemon-runtime-association-plan.md)
+  separates effective endpoint, transport peer, identity and containment. No
+  locator attempt or implementation follows.
   [Pinned source trace](../research/pi/21-p2-moby-pid-cgroup-trace.md) confirms
   inspect copies cached `State.Pid`; `RestoreTask` attaches without synchronizing
   that state. Repeated inspect/full ID/StartedAt/RestartCount agreement is not

@@ -2306,3 +2306,52 @@ input/review hashes, source/red/command/result identities, unchanged prior failu
 and identity/executable guards, private modes, offline self-tests and whitespace.
 Full diff reviewed and final document hashes retained privately; discovery exit2
 remains blocked. Notes uncommitted; no new inspection/retry/G2 authority.
+
+**Approved default-derived candidate — 2026-10-30:** owner “commit and continue”
+commits preserved discovery refusal as `f9d13b4` and selects the next option from
+research28: one default-derived candidate diagnostic with explicit startup-config
+uncertainty. Reanchor/reparse actual launch inputs; permit only currently missing
+non-explicit default config with RootlessKit defaults and no explicit exec-root.
+Retain missing-component/parent capability and recheck absence before success;
+appearance, changed directory, unsafe authority, explicit config, permissions or
+symlinks still block. No alternate locator or further retry; all candidate PPID/
+owner/role/ELF/pidfd/ns/liveness checks unchanged. Missing current config does not
+prove effective startup configuration or client selection even on a match.
+Seven-section scope updated before reader changes. New evidence/report uncommitted;
+no provider/workers/runtime changes, push/publication, G2 or reuse/reset authority.
+
+**Default-derived preflight:** new private key `containerd-default-locator-1sxgbikd`
+copies immutable prior sources/inputs. Intended missing-component acceptance fails
+with ENOENT before implementation, then passes with intermediate/leaf absence,
+appearance, changed/unsafe parent, explicit-config/default eligibility and symlink
+refusal cases plus prior full offline tests. AST confirms the collector changes
+only its default-config conditional; reader changes only missing-path sentinel/
+recheck/eligibility/tests. All other proc/role/parent/ELF/pidfd/ns guards and limits
+unchanged. Isolated compile and pinned secret preflight pass before live attempt.
+
+**Default-derived live refusal / offline diagnosis:** one live command exits2 at
+single-locator-file, reason metadata-shape, with locatorRead=false. Missing default
+config and startup-history uncertainty are explicit. Preserve executed sources and
+result; no retry. A synthetic injected reader Blocked("filesystem-authority") at
+the actual collector catch boundary reproduces metadata-shape offline (exit1,
+intended assertion), with socket/open mocked and never called. Investigate shared
+exception identity before any future diagnostic. The original live structured
+reason was not retained and cannot be recovered from this reproduction; do not
+claim it was filesystem-authority or weaken any trust check on that hypothesis.
+
+**Classification cause and offline correction:** repeated real-catch-boundary
+synthetic regression confirms distinct Blocked class identities from two independent
+runpy helper loads. Reader failures are caught as ValueError but mislabeled;
+fail-closed behavior remains. Preserve executed check.py and its hashes. New
+offline-check.py shares the reader's helper namespace (only AST initialization
+delta), passes reader/helper refusal and generic/errno redaction regression plus
+all full offline tests. No live run of corrected copy; actual original refusal
+cause remains unknown, not reconstructed from the synthetic error. Research29
+records consumed one-attempt allowance, no PID-content/candidate access, retained
+configuration-history uncertainty and all unchanged authority fences. Final scoped
+checks exit0: four document/22 private-text pinned secret scans,43 local links/
+anchors, governance/protected input/review identities, original evidence and
+source/red/command/result/correction hashes, private modes, offline compile/
+regression and whitespace. Full diff reviewed; final document hashes retained
+privately. Original live exit2 remains blocked; no exact refusal cause recovered.
+New notes remain uncommitted, no automatic retry or authority advancement.

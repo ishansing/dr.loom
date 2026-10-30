@@ -94,6 +94,10 @@ Before opening worker handles, establish these relationships:
   establishes daemon-root access and parses filtered launch inputs, then stops at
   configuration-path `ENOENT` before any PID-file/candidate read. No fallback or
   retry follows; effective startup configuration and runtime selection stay open.
+  [Separately approved default-derived diagnostic](../research/pi/29-p2-default-derived-locator-diagnostic.md)
+  proceeds despite explicit startup-config uncertainty, then refuses before PID
+  content reading. A private refusal-classification defect is reproduced/fixed
+  offline only; no corrected live rerun or guard relaxation is authorized.
   [Pinned source trace](../research/pi/21-p2-moby-pid-cgroup-trace.md) confirms
   inspect copies cached `State.Pid`; `RestoreTask` attaches without synchronizing
   that state. Repeated inspect/full ID/StartedAt/RestartCount agreement is not

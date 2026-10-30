@@ -277,6 +277,13 @@ high-risk taxonomy and audit retention (`research/phase-1/06-r11-audit-vocabular
 
 ### 1. Phase Objective & Scope
 
+**Approved default-derived diagnostic — 2026-10-30:** owner “commit and continue”
+commits research28 and selects its next default-derived candidate option. Permit
+one further bounded read-only diagnostic despite explicitly unknown startup
+configuration history: only an absent non-explicit default config path may select
+the actual launch-environment-derived locator candidate. No assertion that defaults
+were effective; no other guard waived, guessed alternatives or automatic retries.
+
 **Approved locator discovery — 2026-10-30:** owner “start” approves the immediately
 proposed narrow read-only discovery of effective exec-root/filesystem view followed
 by one bounded PID-file read and guarded candidate identity check. This supersedes
@@ -472,6 +479,11 @@ profile/schema, automatic retry/reuse/quiescence or provider change.
 
 ### 2. Environment & Upstream State
 
+Reuse pinned Moby semantics, verified expected ELF bytes and exact prior collector
+copies. Reanchor daemon/root and reparse bounded allowlisted launch inputs; do not
+reuse historic PID/path values. Missing default config is current observation only,
+not startup absence. No new source/download/package/runtime version selection.
+
 Reanchor the same selected rootless endpoint and expected dockerd bytes using the
 preserved private diagnostic. Pinned Moby source owns flag/default/config semantics.
 Allow bounded in-memory launch metadata filtering solely for exec-root, config-file,
@@ -627,6 +639,15 @@ Lost-reply baseline: native221/3,528 at100% functions/98.59% lines; portable201/
 closes only its response connection after an actual successful stop acknowledgement.
 
 ### 3. Architecture & File Manifest
+
+New `research/pi/29-p2-default-derived-locator-diagnostic.md`, SPEC/ADR-028 and
+current observer contract pointer. New private evidence copies prior collector/
+reader/helpers/verified input. Extend responsible path walker to retain a single
+missing-component sentinel only when explicitly allowed for default config; final
+rechecks must preserve absence and trusted parent identity. All locator/candidate
+and executable/proc/pidfd/ns/liveness guards stay unchanged. No app/probe edits.
+If diagnostic error reporting loses a structured refusal, preserve executed sources
+and investigate/correct only an offline copy; this does not authorize a live retry.
 
 New `research/pi/28-p2-approved-locator-discovery.md`, SPEC/ADR-028 and current
 observer contract pointer only. New private0700/0600 collector/evidence copies
@@ -920,6 +941,15 @@ uncertain-stop/post-delta/native-observation facts in existing private result da
 
 ### 4. Test Plan & Coverage Matrix
 
+Intended red: trusted absent default config cannot yet produce a missing sentinel.
+Then exact missing leaf/intermediate acceptance, appearance/parent-change refusal,
+explicit-config/permission/symlink/ACL refusal and existing full offline tests.
+Isolated compile, AST guard comparison and pinned secret preflight before one live
+20-second-internal/35-second-outer attempt. Final source/input/command/result hashes,
+scoped secret/link/governance/protected/mode/whitespace checks; failures not waived.
+Exercise the actual collector catch boundary with synthetic faults if a generic
+reason hides a structured refusal; record red/green without further live access.
+
 Before live metadata, reproduce missing discovery parser behavior in an offline
 acceptance self-check, then test bounded NUL/flag/default/config/PID parsing and
 path/owner/symlink/ACL/file-change refusal. Reuse anchoring/hash tests. First check
@@ -1112,6 +1142,13 @@ an operation that never executed. Repeat the same recovery corpus three times.
 
 ### 5. Security, Observability & Edge Cases
 
+Allow ENOENT only while resolving a non-explicit default config with observed
+RootlessKit default inputs and no explicit exec-root/external/embedded selection.
+Retain/recheck trusted directory chain and missing component; no symlink following,
+second path, config content fallback or permission bypass. Persist no launch/path/
+PID/raw configuration values. A successful candidate is diagnostic association only,
+not effective configuration/client selection, source build or atomic identity proof.
+
 Discovery may read only anchored daemon launch metadata and one derived daemon
 config file, with bounded raw bytes confined to collector memory and no raw error
 output. Filter safe path values/branch booleans, reject duplicate/conflicting or
@@ -1274,6 +1311,11 @@ Finally restores only private proxy mode before existing owned cleanup on failur
 
 ### 6. Blast Radius & Rollback Plan
 
+Exactly one newly approved default-derived attempt; preserve all prior refusals and
+runtime/workspace/evidence objects. No workers/shim/runc inspection, signal, mount,
+container, SDK/provider, installation, permission changes, push/publication or G2/
+reuse/reset authority. New notes remain uncommitted; stop on any new blocker.
+
 One separately approved read-only discovery/locator attempt, no process traversal,
 worker/shim/runc inspection, signal, install, permission change or lifecycle.
 Close only collector-owned handles; preserve runtime/workspace objects and all
@@ -1402,6 +1444,13 @@ effects and evidence. Even confirmed stopped remains unknown/unqualified and all
 reuse/reset/native-action fences survive; no production recovery code changes.
 
 ### 7. Definition of Done (DoD)
+
+Default-derived slice: retained intended red/green and full offline guard tests;
+one live command with exact exit/result/limits and immutable source/input hashes.
+Explicit missing-config uncertainty on both refusal and success. Pinned scanner
+over four changed documents/private text; local links/anchors/seven sections/
+unique ADRs/canonical casing/protected identities/private modes and whitespace.
+App/native/coverage/drill/dependency gates N/A to this private diagnostic/docs slice.
 
 Discovery slice: offline intended failing test then passing self-checks/isolated
 compile and secret preflight; one live command with exact exit/stage/result and
@@ -3342,6 +3391,57 @@ identities; unchanged prior failures/identity/executable guards; private modes;
 offline self-tests and `git diff --check`. Full diff reviewed, final document
 hashes retained privately. Discovery exit2 remains blocked, not passed. New notes
 uncommitted, no publication or further inspection/retry authority.
+
+#### Default-derived candidate diagnostic — blocked, 2026-10-30
+
+Owner “commit and continue” commits discovery refusal as `f9d13b4`, then selects
+research28's default-derived diagnostic option with explicit startup-config-history
+uncertainty. Seven-section scope updated first. New private0700 key
+`containerd-default-locator-1sxgbikd` retains original copied sources/verified inputs,
+protected hashes, new missing-component red/green, commands/results and offline
+diagnosis/correction as0600 files. No prior evidence overwritten or task push.
+
+Intended acceptance first fails with ENOENT on absent trusted default config. The
+path walker then permits a missing sentinel only for non-explicit default config
+with observed RootlessKit defaults/no explicit exec-root, preserving parent/chain
+capabilities and final absence/authority rechecks. Appearance, changed/unsafe
+parent, explicit config, symlinks or any other failure still refuse. Full offline
+tests/isolated compile/pinned secret preflight pass. AST confirms only default-
+config conditional in executed collector and reader walker/recheck/eligibility/
+tests change; other identity/parent/ELF/proc/pidfd/ns/time/authority guards unchanged.
+
+**One live command:** `python3 -I -B <evidence>/check.py` exits2 at single-locator-
+file, reason metadata-shape. Current missing default config and unknown startup
+history are explicit, effectiveStartupConfigurationProven=false. One zero-HTTP
+socket connection. Locator resolution/authority checks begin, but no PID content
+is read; exact failing component/subtype unknown. No runtime candidate/executable/
+pidfd/namespaces or worker access; final complete identity revalidation not reached.
+Collector-owned handles close. No alternate path or live retry follows.
+
+**Offline defect investigation:** real collector catch-boundary regression injects
+synthetic reader Blocked(filesystem-authority), asserts socket/open unused, and
+fails with metadata-shape; repeat confirms. Independent runpy loads of helpers
+create distinct Blocked classes; reader errors are caught as ValueError but not
+recognized as collector Blocked. This loses precise refusal reporting, not safety
+refusal. It cannot establish the original live guard/reason. Preserve executed
+source/result; new offline-check.py shares the reader's helper namespace, its only
+AST delta. Regression passes reader/helper fixed-code refusals and safe generic/
+errno-only errors, and full offline tests pass. Corrected copy never runs live.
+
+Research29/current contract/ADR record the consumed allowance and unknown live
+cause. Another attempt needs separate owner authorization; no guessed cause,
+trust-check relaxation, automatic corrected run, provider/SDK/Go, package/download/
+install, workers/shim/runc, process walk, signal, container/mount/runtime changes.
+Startup config/client selection, PID/file ABA and proc/pidfd/handler atomicity
+remain unproved. Native/G2/inventory/action/reuse/reset fences unchanged; app/
+native/coverage/drill/dependency checks N/A for private diagnostic/docs, not passes.
+Final scoped gates exit0: pinned scanner identities; four document/22 private-text
+secret scans;43 local links/anchors; seven active sections/unique ADRs/canonical
+casing; protected input/review identities; original evidence and source/red/
+command/result/correction hashes; private modes; offline compile/regression and
+`git diff --check`. Full diff reviewed; final document hashes retained privately.
+Original live exit2 remains blocked and exact cause unrecovered; no offline green
+substitutes for a live pass. New notes uncommitted, no publication/phase closure.
 
 ## P2 private IPC execution record (historical)
 

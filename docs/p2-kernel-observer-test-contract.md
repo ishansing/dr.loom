@@ -106,6 +106,10 @@ Before opening worker handles, establish these relationships:
   [Association plan](../research/pi/31-p2-daemon-runtime-association-plan.md)
   separates effective endpoint, transport peer, identity and containment. No
   locator attempt or implementation follows.
+  [Separately approved API metadata diagnostic](../research/pi/32-p2-containerd-api-metadata.md)
+  succeeds with one `/v1.56/info` request and repeated daemon guards, retaining only
+  safe field-validation status. Configured-address metadata is not actual transport
+  or runtime identity; no containerd connection/locator retry or admission follows.
   [Pinned source trace](../research/pi/21-p2-moby-pid-cgroup-trace.md) confirms
   inspect copies cached `State.Pid`; `RestoreTask` attaches without synchronizing
   that state. Repeated inspect/full ID/StartedAt/RestartCount agreement is not

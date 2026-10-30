@@ -2420,3 +2420,58 @@ document hashes retained privately. Public lookup404/422 and unavailable local
 manuals recorded explicitly. Collector/app/native/typecheck/coverage/dependency
 gates N/A/not run for documentation; no live success or approval inferred. Notes
 remain uncommitted; no push, publication, G2 closure or runtime ownership change.
+
+**Approved API metadata slice — 2026-10-30:** owner “commit and start” commits the
+verified prior-art/association plan as `1fdbf67`, then selects report31's one fixed
+`/v1.56/info` request on the same controller-view Docker endpoint used in report29.
+This includes bounded transient full-response receipt, never raw persistence. No
+ambient context/env/cache discovery or containerd connection. Seven active sections
+updated first; reanchor only endpoint/controller and its one peer daemon with
+existing proc/pidfd/ns/expected-ELF checks, before GET and after response. Reuse
+reader's shared helper namespace to avoid prior duplicate exception-class bug.
+Offline parser/collector tests before one15-second internal/25-second outer command;
+16KiB HTTP metadata/256KiB body, strict JSON/framing and allowlist limits. Any new
+blocker stops, no retry. Metadata success grants no branch/client/handler identity,
+native/G2 or lifecycle/reuse/reset/completion authority. No worker/config/env/argv/
+PID-file/runtime reads, implementation in Loom app, dependency or provider changes.
+
+**API collector preflight strategy:** private0700 key `containerd-api-info-tko7v15g`
+copies corrected offline anchor namespace/reader/helpers and verified member input;
+does not invoke their historical collect() functions. New collector reuses pure
+identity/namespace/hash/trusted-directory operations. HTTP status/headers use the
+installed Python3.15.2 standard library with a16KiB aggregate line/framing wrapper;
+body policy accepts only exact bounded Content-Length or strict chunked framing,
+rejecting extensions/trailers/close-delimited/compressed/ambiguous responses. Declared
+oversized lengths/chunks refuse before payload allocation, no raw spill/overread.
+This stricter collector compatibility limit may block a valid server; no fallback
+or relaxation follows. Synthetic valid-response test first fails at unimplemented
+parser; then parser/JSON/control/size/framing/classification and one-connect/GET
+mocked collector regressions pass, including no raw output or authority promotion.
+Installed stdlib behavior was inspected offline; no dependency change or download.
+
+**API metadata outcome:** exactly one `python3 -I -B <evidence>/check.py` exits0,
+one connection/one GET `/v1.56/info`. Address classified Unix path, containers/plugins
+namespace strings validated, daemon/endpoint/proc/pidfd/ns/expected ELF guards
+rechecked. Raw body/endpoint/namespace strings never persisted or exposed. Result
+is configured-containerd-metadata-only; branch/actual downstream client/handler/
+runtime-chain/native authority flags remain false. No launch/env/config/PID-file/
+runtime/worker reads, second connection or retry. Report32/current contract record
+successful metadata only, preserved prior refusals, and open active-transport
+correlation blocker. Private evidence retains source/input/test/command/result
+hashes and safe booleans/codes. Final scoped gates pending; new notes uncommitted,
+no provider/lifecycle/publication/G2/reuse/reset/completion authority.
+
+**API scope clarification:** “no runtime read” refers to direct collector access;
+the approved broad SystemInfo request can itself trigger daemon-internal read-only
+information queries (source includes image/plugin information). Client timeout is
+not evidence that those internal operations ended. No operation-free, quiescence
+or lifecycle guarantee is inferred from this metadata GET.
+
+**API final verification:** four document/17 private-text verified Gitleaks8.30.1
+scans,46 local links/anchors, seven active sections/28 unique ADRs/canonical casing,
+protected research25–31/probe/review bytes, copied source/input/intended red/test/
+command/result hashes, private modes, isolated compile/full offline regression and
+whitespace all pass. Full diff reviewed; final document hashes retained privately.
+No live rerun; metadata exit0 is not downstream association or G2 proof. App/native/
+typecheck/coverage/dependency gates N/A by scope. New notes uncommitted; no push,
+publication, lifecycle, reuse/reset or completion authority.

@@ -277,6 +277,14 @@ high-risk taxonomy and audit retention (`research/phase-1/06-r11-audit-vocabular
 
 ### 1. Phase Objective & Scope
 
+**Approved API metadata diagnostic — 2026-10-30:** owner “commit and start”
+commits research30/31 as `1fdbf67` and selects the proposed one-request metadata
+diagnostic, including transient receipt of the full bounded `/info` response.
+Reuse the exact controller-view Docker Unix endpoint selection already exercised
+in research29 (fixed `/run/user/<controller-uid>/docker.sock`, no context/env/cache
+lookup). One connection/GET `/v1.56/info` only after offline tests and daemon
+reanchoring; any precondition refusal stops without fallback. No containerd dial.
+
 **Approved association-plan start — 2026-10-30:** owner “Start” selects the
 proposed source-only next course: correct prior-art overclaims, trace the selected
 Moby daemon→client endpoint→server identity chain, and specify a minimal future
@@ -492,6 +500,11 @@ profile/schema, automatic retry/reuse/quiescence or provider change.
 
 ### 2. Environment & Upstream State
 
+API slice: retain selected Docker29.9.2/API1.56, archive-verified dockerd bytes and
+installed Python standard library. Reuse immutable private reader/helpers and
+verified-members input from research29 with one shared Blocked class. No dependency
+download/install, SDK/provider, upstream execution or daemon/runtime re-selection.
+
 Association plan retains Docker29.9.2/API1.56 and Moby commit
 `0367cbeb49b9d98cb0b4f51e95f7b54b4803e76c`; inspect its vendored client/dialer
 source, not current main. Source/build equivalence stays qualified by research24.
@@ -662,6 +675,16 @@ Lost-reply baseline: native221/3,528 at100% functions/98.59% lines; portable201/
 closes only its response connection after an actual successful stop acknowledgement.
 
 ### 3. Architecture & File Manifest
+
+New private0700 API evidence key,0600 collector/tests/copies/manifests. New
+`research/pi/32-p2-containerd-api-metadata.md`, SPEC/ADR-028 and observer pointer;
+no app/probe/CI/config/lock edits. Collector reuses pure identity/hash and trusted
+directory helpers, not prior collect() (which reads launch/locator metadata).
+Exact allowed reanchor reads: controller proc-self/PID view and namespace inode
+stats; selected endpoint/parent metadata+ACL; one SO_PEERCRED-selected daemon's
+proc stat/owner/ns, pidfd+own fdinfo, exe link/retained ELF size/hash. Recheck those
+same identities before request and after response. No daemon argv/env/root/config,
+task/children walk, containerd/worker/shim/runc or cgroup-file reads.
 
 Add `research/pi/31-p2-daemon-runtime-association-plan.md`; correct research30,
 SPEC/ADR-028 and the observer-contract pointer. Research delegates return evidence
@@ -974,6 +997,15 @@ uncertain-stop/post-delta/native-observation facts in existing private result da
 
 ### 4. Test Plan & Coverage Matrix
 
+API test-first: synthetic valid response initially fails at unimplemented parser;
+then Content-Length/chunked framing, header/body/metadata bounds, partial/error/
+compression/duplicate headers+JSON, malformed fields/control characters, timeout,
+safe error classification and non-authority output tests. Mock collector seam to
+prove one connect/one GET, changed identity blocks, zero raw metadata output and
+no runtime follow-up. Full existing helper tests, isolated compile and AST path
+review before one live allowance. Final hash/mode/scanner/link/governance/protected/
+whitespace checks; app/typecheck/coverage/dependency gates N/A-private diagnostic.
+
 Association-plan checks: exact-commit source/line citations for endpoint assignment,
 client construction and transport; independently check load-bearing claims. Specify
 future synthetic refusal cases for stale endpoint/PID reuse/namespace/reconnect/
@@ -1188,6 +1220,17 @@ an operation that never executed. Repeat the same recovery corpus three times.
 
 ### 5. Security, Observability & Edge Cases
 
+One15-second internal/25-second outer attempt;16KiB aggregate HTTP metadata,
+at most256KiB body (+1 sentinel ceiling; declared oversized lengths/chunks refuse
+before payload allocation); identity encoding, no redirects/retries/negotiation.
+Only allowlisted address≤4096 UTF-8 bytes/namespaces≤256 each in memory; no control
+characters, duplicate JSON keys or ambiguous framing. Full response may contain
+sensitive host fields: never persist/expose raw body, addresses, namespaces, headers
+or exception details. Persist only safe booleans/codes/counts/hashes; no endpoint
+retention. Metadata success is not actual branch/handler/client selection. Keep
+peer/proc/pidfd non-atomicity explicit. A changed endpoint/daemon or guard refusal
+blocks; no substitute process or second attempt.
+
 Separate peer-credential sampling, actual socket handling and daemon-selected
 downstream connection. Neither same-UID peer nor shared cgroup proves client
 selection; pidfd does not contain descendants. Stop on missing trusted endpoint or
@@ -1369,6 +1412,12 @@ Finally restores only private proxy mode before existing owned cleanup on failur
 
 ### 6. Blast Radius & Rollback Plan
 
+Exactly one approved API allowance; prior failures/evidence immutable. New private
+collector closes only its own FDs/socket/timer; no signals to other processes,
+workspace/container/runtime/permission changes or provider/SDK access. No push,
+publication, G2/reuse/reset/quiescence/action completion or follow-on runtime dial.
+New execution notes remain uncommitted pending owner request.
+
 Association work changes documentation only; revert only this task's documented
 edits if rejected. No runtime ownership/recovery change, automatic retry, commit,
 push, publication, G2 closure, reuse/reset/quiescence or completion authority.
@@ -1510,6 +1559,14 @@ effects and evidence. Even confirmed stopped remains unknown/unqualified and all
 reuse/reset/native-action fences survive; no production recovery code changes.
 
 ### 7. Definition of Done (DoD)
+
+API slice DoD commands: isolated `python3 -I -B <evidence>/test.py` red then green,
+isolated compile/helper tests, one `python3 -I -B <evidence>/check.py` with25-second
+outer bound (or preflight blocker/zero requests), exact source/input/result hashes.
+`git diff --check`; verified pinned Gitleaks over four changed docs/private text;
+local links/anchors/seven sections/unique ADRs/canonical casing/protected evidence/
+review identities/private modes. Record exact exit/stage/limitations, not just green
+offline tests. No application/native/typecheck/coverage/dependency pass inferred.
 
 Association-plan DoD: corrected prior-art invariants, pinned source-backed joins,
 explicit unresolved facts, one bounded future approval proposal with prerequisites,
@@ -3547,6 +3604,53 @@ protected review and research25–29/probe bytes; source hashes/bounds/private m
 `git diff --check`. Full task diff reviewed; final document hashes retained privately.
 App/native/typecheck/coverage/dependency/collector checks N/A/not run.
 Notes uncommitted, no publication/human approval or phase closure.
+
+#### Approved API metadata execution — 2026-10-30
+
+Owner “commit and start” commits prior-art/association plan as `1fdbf67`, then
+selects one proposed bounded metadata request, including transient full-response
+handling. Seven active sections updated first. Private0700 key
+`containerd-api-info-tko7v15g` copies prior corrected offline anchor/reader/shared
+helpers and verified member input as0600; historical collect() paths never invoked.
+No app/probe/dependency/SDK/provider/config/CI changes.
+
+Intended synthetic parser red exits1 at unimplemented valid-response parser; then
+isolated compile/full helper/parser/framing/JSON/allowlist/classification/collector
+one-connect/GET and pre/post identity-refusal regressions pass. Development syntax/
+adapter fixes remain offline; no live access before preflight. Installed Python3.15.2
+HTTP header parser plus strict bounded framing/JSON policy;16KiB aggregate metadata,
+256KiB body with predeclared oversize refusal, no raw spill/overread. Unsupported
+chunk extensions/trailers/close-delimited/folded/ambiguous/compressed/status or JSON
+forms refuse. Fixed allowable fields only; controls/wrong types/limits reject.
+AST/source/input/protected/scanner preflight passes;15-second own timer/25-second
+outer bound and pre-dispatch one-attempt marker in place.
+
+**Actual command:** `python3 -I -B <evidence>/check.py` exits0 with one Unix
+connection and one GET `/v1.56/info`. Controller proc view/namespaces, endpoint
+parent/ACL/replacement and one daemon peer's proc/owner/pidfd/fdinfo/ns/retained
+expected dockerd ELF/liveness reanchored/rechecked before and after request.
+Safe result configured-containerd-metadata-only, addressTransport=unix-path,
+namespaceFieldsValidated=true, daemonIdentityRechecked=true. Raw response/address/
+namespaces not persisted/exposed; only safe JSON and hashes retained. Own handles/
+socket/timer close. No second connection, launch/env/config/PID-file, containerd,
+worker/shim/runc, actual task/children/cgroup-file read or lifecycle operation.
+These are direct collector exclusions; broad SystemInfo can trigger daemon-internal
+read-only information queries, whose completion is not proved by client timeout.
+
+Report32/contract/ADR preserve non-atomic peer/handler/proc/pidfd limitation and
+embedded/custom-dialer/reconnect caveats. Actual branch/downstream peer/runtime
+association remains blocked; metadata success does not erase prior thread/discovery/
+locator refusals or grant native/G2/quiescence/reuse/reset/action/task completion.
+Exact address retention/use or transport-correlation diagnostic needs separate
+owner scope; no guessed locator, new probe connection or supervision redesign.
+Final scoped gates exit0: four document/17 private-text verified Gitleaks8.30.1
+scans;46 local links/anchors; seven sections/28 unique ADRs/canonical casing;
+protected research25–31/probe/review bytes unchanged; copied source/input/intended
+red/test/command/result hashes and private modes; isolated compile/full offline
+regression and `git diff --check`. Full diff reviewed; final document hashes
+retained privately. Metadata exit0 does not prove runtime association.
+App/native/typecheck/coverage/dependency gates N/A by private diagnostic/docs scope.
+New notes uncommitted, no publication/phase advancement or human sign-off.
 
 #### Default-derived candidate diagnostic — blocked, 2026-10-30
 

@@ -277,6 +277,13 @@ high-risk taxonomy and audit retention (`research/phase-1/06-r11-audit-vocabular
 
 ### 1. Phase Objective & Scope
 
+**Approved locator discovery — 2026-10-30:** owner “start” approves the immediately
+proposed narrow read-only discovery of effective exec-root/filesystem view followed
+by one bounded PID-file read and guarded candidate identity check. This supersedes
+the owner-supplied-path requirement only for this discovery attempt. No guessed
+path sequence, thread/process walk, worker inspection or runtime changes. Stop on
+ambiguity; G2 and all reuse/reset/action fences remain open/unchanged.
+
 **Locator-plan continuation — 2026-10-30:** owner “commit and continue” commits
 the256-bound result as `14fa21c`. Source-only planning for an alternative single
 containerd PID-file locator, without another process walk/limit increase. Establish
@@ -465,6 +472,12 @@ profile/schema, automatic retry/reuse/quiescence or provider change.
 
 ### 2. Environment & Upstream State
 
+Reanchor the same selected rootless endpoint and expected dockerd bytes using the
+preserved private diagnostic. Pinned Moby source owns flag/default/config semantics.
+Allow bounded in-memory launch metadata filtering solely for exec-root, config-file,
+external/embedded selection and default-path inputs; never print/persist raw argv,
+environment or config. No credential/cache inspection or live provider access.
+
 Use existing pinned Moby0367cbeb49b9d98cb0b4f51e95f7b54b4803e76c and relevant
 vendored/shipped containerd sources identified in research19–21. Report24 ties
 publisher bytes to dated artifact snapshots, not exact source-build or actual
@@ -614,6 +627,13 @@ Lost-reply baseline: native221/3,528 at100% functions/98.59% lines; portable201/
 closes only its response connection after an actual successful stop acknowledgement.
 
 ### 3. Architecture & File Manifest
+
+New `research/pi/28-p2-approved-locator-discovery.md`, SPEC/ADR-028 and current
+observer contract pointer only. New private0700/0600 collector/evidence copies
+existing anchoring/hash/identity helpers; originals immutable. Discovery inputs are
+allowlisted and bounded; PID-file read is one derived path in one retained daemon
+root view, with ownership/write/ACL/no-symlink checks. No repository application,
+probe, dependency, configuration, CI or test-source change.
 
 Research-skill delegate writes only
 `research/pi/27-p2-containerd-locator-contract.md`; parent owns SPEC/ADR-028 and
@@ -900,6 +920,15 @@ uncertain-stop/post-delta/native-observation facts in existing private result da
 
 ### 4. Test Plan & Coverage Matrix
 
+Before live metadata, reproduce missing discovery parser behavior in an offline
+acceptance self-check, then test bounded NUL/flag/default/config/PID parsing and
+path/owner/symlink/ACL/file-change refusal. Reuse anchoring/hash tests. First check
+anchored daemon-root accessibility before any launch metadata; refusal ends
+discovery without a locator read. One discovery preflight and at most one locator
+attempt with finite deadline, retained source/input/command/result hashes; any
+permission/identity/ambiguity failure stops, without fallback or retry. Final
+pinned secret/document/link/governance/protected-input/whitespace checks required.
+
 Trace the exact supervisor caller, state-dir construction, PID-file writer and
 cleanup/recovery/override cases with immutable primary citations. Parent reviews
 critical claims before proposing any path/read. Document locator spoof/stale/PID-
@@ -1083,6 +1112,13 @@ an operation that never executed. Repeat the same recovery corpus three times.
 
 ### 5. Security, Observability & Edge Cases
 
+Discovery may read only anchored daemon launch metadata and one derived daemon
+config file, with bounded raw bytes confined to collector memory and no raw error
+output. Filter safe path values/branch booleans, reject duplicate/conflicting or
+relative paths. Verify trusted root/path view and stable metadata before a single
+32+1-byte PID locator read. Unknown ownership mapping, ACL/write authority, missing
+or changed publication, parent/role/hash/view ambiguity blocks. No secrets logged.
+
 No system-wide/daemon task/child scan, PID-file filesystem lookup, proc/daemon/
 containerd API, commands/environment/config/cache/credentials, Go or lifecycle.
 Read only small first-party source/docs metadata with bounded responses; no
@@ -1238,6 +1274,12 @@ Finally restores only private proxy mode before existing owned cleanup on failur
 
 ### 6. Blast Radius & Rollback Plan
 
+One separately approved read-only discovery/locator attempt, no process traversal,
+worker/shim/runc inspection, signal, install, permission change or lifecycle.
+Close only collector-owned handles; preserve runtime/workspace objects and all
+earlier evidence. Leave new documents uncommitted; no push/publication/phase/G2
+closure. Configuration observations cannot grant completion, quiescence or reuse.
+
 Document-only planning, preserving all runtime objects and evidence; no new
 inspection allowance, retries, larger bounds, workers/shim/runc/native observer,
 permissions, SDK/provider or G2 authority. No commit/push/publication for the new
@@ -1360,6 +1402,13 @@ effects and evidence. Even confirmed stopped remains unknown/unqualified and all
 reuse/reset/native-action fences survive; no production recovery code changes.
 
 ### 7. Definition of Done (DoD)
+
+Discovery slice: offline intended failing test then passing self-checks/isolated
+compile and secret preflight; one live command with exact exit/stage/result and
+sanitized evidence hashes. Pinned source assumptions, failures and authority
+limits explicit. Final pinned scanner over changed documents/private text, local
+links/anchors/seven sections/unique ADRs/canonical casing/protected hashes/modes
+and `git diff --check`; app/native/coverage/audit N/A for this private diagnostic.
 
 Locator slice: cited exact-revision plan, independent parent source review,
 explicit smallest owner decision or honest no-safe-locator finding. Retain original
@@ -3237,6 +3286,62 @@ hashes; original return/source/command/result identities; unchanged64/256 failur
 diff reviewed; collection exceptions remain recorded, not waived. Final document
 hashes retained privately. New report/contract/SPEC/ADR notes uncommitted;
 no further inspection allowance, commit/push/publication or G2/phase closure.
+
+#### Approved autonomous locator discovery — blocked, 2026-10-30
+
+After plan commit `b15b72b`, owner “start” approves narrow autonomous effective
+exec-root/filesystem-view discovery plus one bounded locator/candidate check.
+Scope updated in all seven sections before private collector work. Starting tree
+clean on feat/p2-isolated-runner; no task push/merge. New private0700 key
+`containerd-locator-discovery-p63hoi94` copies prior expected-member/helpers and
+preserves source/input/protected hashes, intended reds, tests, commands and results
+as0600 files. Earlier64/256 failures and research27 exceptions remain unchanged.
+
+Root-view opener acceptance first fails on inert implementation, then passes
+success/permission-refusal assertions plus prior safety tests. AST excludes live
+task/child/launch-metadata access from this first capability preflight. Temporary
+Gitleaks8.30.1 absent: restore the same pinned release/checksums outside Loom,
+verify recorded archive/checksum hashes and executable member bytes; no project
+dependency/runtime installation. Scoped secret preflight passes before live work.
+
+**Capability command:** `python3 -I -B <evidence>/view.py` exits0, anchored daemon
+root accessible, no launch metadata/PID file read. It does not establish effective
+exec-root, a current containerd identity or permission for generic filesystem work.
+Six subsequent bounded exact-revision source/index requests (HTTP200, identity,
+no redirects,256KiB+1 cap) confirm RootlessKit/honorXDG/config-default semantics;
+no fetched source executes. Original pinned path/writer sources are reused.
+
+Separate launch-parser acceptance fails inert implementation first. Full isolated
+compile/self-tests then pass old helper/identity/boundary groups and new bounded
+NUL/flag/default/path/config/PID/regular-file/owner/write/ACL/symlink/FIFO/hardlink/
+change/overflow guards. Live AST has no task/child walk. Raw argv/environment/config
+bytes are restricted to collector memory, never logs or artifacts. Before config
+content require an anchored no-symlink trusted path; missing configuration refuses
+rather than inferring historical absence. One locator/candidate only if reached.
+
+**Discovery command:** `python3 -I -B <evidence>/check.py` exits2, blocked at
+daemon-configuration/reason ENOENT. Actual bounded filtered launch inputs parse;
+RootlessKit defaults apply, no explicit exec-root flag. Resolution of the derived
+config path fails, exact missing component unknown. No configuration content,
+PID file, containerd executable/pidfd/namespaces or workers inspected. Final
+end-to-end identity revalidation is not reached; preliminary anchor guards do not
+become association proof. Collector-owned handles close. Both staged commands use
+one zero-HTTP socket connection each, no process walk, signals or runtime changes.
+
+Research28 and current observer contract record this refusal. Effective startup
+configuration/exec-root remains unproved: current ENOENT is not evidence of startup
+absence, missing runtime or missing PID file. No fallback, alternate view/path or
+retry. Next separate decision may permit a default-derived candidate diagnostic
+with explicit configuration-history uncertainty, or supply stronger layout input.
+No new attempt authorized here. Native/G2/inventory/action/reset fences unchanged;
+app/native/coverage/drill/dependency checks N/A for private diagnostic/docs, not
+fresh passes. Final scoped gates exit0: pinned scanner identities; four document/
+30 private-text secret scans;43 local links/anchors; seven active sections/unique
+ADRs/canonical casing; protected input/review hashes; source/red/command/result
+identities; unchanged prior failures/identity/executable guards; private modes;
+offline self-tests and `git diff --check`. Full diff reviewed, final document
+hashes retained privately. Discovery exit2 remains blocked, not passed. New notes
+uncommitted, no publication or further inspection/retry authority.
 
 ## P2 private IPC execution record (historical)
 

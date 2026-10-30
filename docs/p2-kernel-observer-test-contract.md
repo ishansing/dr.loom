@@ -90,6 +90,10 @@ Before opening worker handles, establish these relationships:
   identifies a conditional supervisor PID file, not an observed deployment path.
   Owner must select one trusted view/path and separately approve its bounded read;
   no default-path probe, locator workaround or new process walk is authorized.
+  [Subsequently approved autonomous discovery](../research/pi/28-p2-approved-locator-discovery.md)
+  establishes daemon-root access and parses filtered launch inputs, then stops at
+  configuration-path `ENOENT` before any PID-file/candidate read. No fallback or
+  retry follows; effective startup configuration and runtime selection stay open.
   [Pinned source trace](../research/pi/21-p2-moby-pid-cgroup-trace.md) confirms
   inspect copies cached `State.Pid`; `RestoreTask` attaches without synchronizing
   that state. Repeated inspect/full ID/StartedAt/RestartCount agreement is not

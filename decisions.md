@@ -2254,3 +2254,55 @@ return/source/command/result identities, unchanged64/256 failures, private modes
 offline reader self-test and whitespace. Full diff reviewed; final document hashes
 retained privately. Collection exceptions remain recorded, not waived.
 New plan/contract/governance notes uncommitted; no native/G2 authority or retry.
+
+**Approved self-discovered locator attempt — 2026-10-30:** following plan commit
+`b15b72b`, owner asks whether discovery can be autonomous and answers “start” to
+explicit scope: narrow read-only effective exec-root/filesystem-view discovery,
+then one bounded PID-file read and existing guarded candidate identity check.
+Owner need not supply the path; it must instead be established from bounded
+anchored launch/configuration metadata. Raw argv/environment/config remain only
+in collector memory; persist no secrets/raw values. Stop on ambiguity, denied
+access or changing evidence; no broad scan, workers, runtime changes or retries.
+Update active seven-section scope before collector work. Preserve both failed
+thread attempts and source-plan exceptions; native observer/G2/fences unchanged.
+
+**Discovery preflight/tooling:** use the existing anchored daemon/root capability
+check before reading launch metadata or building a configuration reader. A root-
+view permission refusal ends discovery, with no alternative filesystem view or
+permission workaround. Offline root-open success/denial assertions first fail on
+the inert implementation, then pass with prior helper tests. Temporary pinned
+Gitleaks8.30.1 was absent: restored the same previously recorded release/checksum
+bytes outside Loom, verified both known SHA256 values and extracted executable
+member bytes. No project dependency/install/configuration change; preflight scan
+must pass before the single live view-access check.
+
+**View access and locator contract:** approved view preflight exits0 with anchored
+daemon-root access available, no launch metadata or PID-file read. Private key
+`containerd-locator-discovery-p63hoi94` preserves red/green/source/result evidence.
+Six bounded exact-revision/source-index requests confirm RootlessKit detection,
+honorXDG and daemon-config defaults against pinned Moby, not current main. Reuse
+the previously retained path/writer sources. New launch-parser intended red and
+offline checks pass before any live launch metadata. Unknown flags/duplicates,
+relative/symlink paths, unsafe ownership/modes/ACLs, missing configuration or any
+read/identity ambiguity stop; no guessed config or locator fallback. Filtered
+current launch/config snapshots can derive a candidate path but cannot prove
+startup configuration history or daemon client selection. Report that distinction
+even on a matching candidate; retain all original PID/file ABA limits and fences.
+
+**Approved discovery result:** view preflight exits0; one subsequent discovery
+command exits2, stage daemon-configuration/reason ENOENT. Anchored daemon-root
+access and RootlessKit-derived default inputs are observed; no explicit exec-root
+flag. Resolving the derived configuration path fails; exact missing component is
+not retained. No PID-file/candidate read or final full identity revalidation.
+Current absence cannot prove startup absence or effective exec-root, and says
+nothing about containerd presence. Do not relax missing-config refusal, try other
+paths, retry, or infer runtime authority. Both commands use one socket connection
+each and zero daemon HTTP requests; no task scan/workers/lifecycle/Go/provider.
+Research28 records source/tests/outcomes. Next separate owner decision may approve
+a default-derived candidate with explicit configuration-history uncertainty or
+supply stronger layout evidence. Final scoped checks exit0: four document/30
+private-text pinned secret scans,43 local links/anchors, governance/protected
+input/review hashes, source/red/command/result identities, unchanged prior failures
+and identity/executable guards, private modes, offline self-tests and whitespace.
+Full diff reviewed and final document hashes retained privately; discovery exit2
+remains blocked. Notes uncommitted; no new inspection/retry/G2 authority.

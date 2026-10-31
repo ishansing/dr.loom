@@ -115,6 +115,11 @@ Before opening worker handles, establish these relationships:
   bridge through dockerd's owned client. Channelz exposure is not established and
   transport addresses alone are insufficient. Association stays blocked; no new
   live diagnostic, redesign or native admission is authorized.
+  [Ownership/recovery design review](../research/pi/34-p2-runtime-ownership-recovery-design.md)
+  proposes platform-managed dedicated runtime lifetimes rather than a new Loom
+  supervisor. This design-only recommendation does not prove actual client
+  selection/worker containment, adopt a topology or waive any prerequisite.
+  ADR-029 remains Proposed; no live or implementation authority follows.
   [Pinned source trace](../research/pi/21-p2-moby-pid-cgroup-trace.md) confirms
   inspect copies cached `State.Pid`; `RestoreTask` attaches without synchronizing
   that state. Repeated inspect/full ID/StartedAt/RestartCount agreement is not

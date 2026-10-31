@@ -2525,3 +2525,65 @@ Full diff reviewed; final document hashes retained privately after recheck.
 Application/native/typecheck/tests/coverage/dependency checks N/A by source-only
 scope. No live retry, implementation, push/publication, G2 advancement or human
 sign-off; notes remain uncommitted.
+
+## [ADR-029] - 2026-10-31 (Runtime ownership and recovery design)
+
+**Title:** Prefer a platform-owned runtime lifetime over a second Loom supervisor.
+
+**Status:** Proposed. Owner approved design review only after `08cdccb`; no
+ownership change, service creation, implementation or provisioning approval.
+
+**Context & Problem Statement:** Report33 establishes no supported exposed
+dockerd-owned client→transport→process join in the inspected sources. Repeating
+configuration/PID discovery cannot supply that evidence. Existing inventory binds
+endpoint/full container ID but not a runtime lifetime; recovery must not silently
+attach old rows to a replacement backend.
+
+**Options Evaluated:** Keep the current externally selected backend and remain
+blocked; use operator-provisioned platform management for a dedicated, explicit
+rootless Docker topology; or make Loom directly supervise runtime processes.
+Compare identity, transport, crash recovery, storage and lifecycle ownership before
+choosing an implementation. No alternative is claimed to solve containment merely
+by retaining a process handle or sharing a service cgroup.
+
+**Decision & Rationale:** Investigate/recommend the platform-managed design first
+to avoid adding another host process supervisor; recommendation and preconditions
+belong in report34. Platform capability/topology/transport sufficiency must be
+proved in a separately approved slice. Keep current architecture operative and
+native admission blocked; no observer prerequisite is waived by this proposal.
+
+**Consequences & Tech Debt:** Parent owns report34 and independently checked
+research evidence. Owner must explicitly disposition the proposed design and any
+future provisioning/migration/physical qualification. Performance/capacity benefit
+not measured. Preserve current endpoint/data/images/history and prior refusals;
+no automatic restart, new execution, deletion, budget draw or phase authority.
+
+**Design review findings:** current DomainRecord/config hash binds endpoint but
+not runtime lifetime; existing stop-only recovery is identity/config-checked and
+deliberately records unknown, not quiescence. Report34 proposes keeping platform
+lifecycle separate from Loom admission/cleanup, extending the existing preflight
+responsibility rather than adding a generic supervisor module. A manager invocation,
+child handle or service cgroup cannot replace actual transport/worker identity.
+By-construction association is only a hypothesis until effective topology, sole
+receiver authority, namespaces and all reconnect/restart invalidations are proved.
+Durable references cannot serialize live handles. Old rows may not be backfilled
+or rebound to replacement runtimes; lifecycle repair and cross-generation cleanup
+need separate authority. Future unit/integration/physical matrices and all affected
+callers/fixtures/exports are listed; none executed here. Recommendation remains
+Proposed, not acceptance of topology, authority or an implementation package.
+
+**Design source and verification:** seven pinned Moby source files/one listing
+returned by delegate; all seven source bodies independently re-fetched/matched.
+Rootless wrapper, template restart/delegation/kill settings, mode precedence,
+managed-containerd reuse/replacement and shutdown/restore branches substantiate
+separate lifetime/authority obligations. Installed manager/version/unit/capabilities
+and RootlessKit forwarding remain unqualified, not assumed from templates.
+`python3 -I -B <evidence>/validate.py` exits0: four document/24 private-text verified
+Gitleaks8.30.1/default-rule scans without exclusions;58 local links/anchors/seven
+code-line citations; seven sections/29 unique ADRs/canonical casing/Proposed status;
+protected code/tests/fixtures/config/lock/roadmap/reports/probe/review hashes;
+source bounds/manifests/independent matches, private modes and whitespace. Full diff
+reviewed; final document hash manifest retained and separately scanned after recheck.
+Application/native/typecheck/tests/coverage/dependency gates N/A (design only).
+No runtime or data effects, implementation, push/publication, G2 advancement or
+independent human sign-off. Owner disposition remains pending; notes uncommitted.

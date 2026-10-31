@@ -277,6 +277,13 @@ high-risk taxonomy and audit retention (`research/phase-1/06-r11-audit-vocabular
 
 ### 1. Phase Objective & Scope
 
+**Approved ownership/recovery design review — 2026-10-31:** owner “yes” selects
+the proposed design-only review after report33 commit `08cdccb`. Retain rootless
+Docker29.9.2/API1.56; compare platform-managed runtime ownership with direct Loom
+supervision and unchanged attach. Recommend a seam and recovery contract, not a
+runtime migration or identity waiver. No implementation, service/unit creation,
+manager query, live inspection/request, start/stop/restart or provisioning.
+
 **Approved transport-peer feasibility review — 2026-10-31:** owner “yes” approves
 the proposed source-only search for a supported way to correlate dockerd's actual
 downstream transport peer, or an explicit blocker within existing limits. Report32
@@ -506,6 +513,12 @@ profile/schema, automatic retry/reuse/quiescence or provider change.
 
 ### 2. Environment & Upstream State
 
+Ownership review reuses repository launch/inventory/recovery source and pinned
+Moby/vendored evidence. Revalidate relevant upstream rootless startup/supervision
+semantics by bounded public source, not installed-service/config/cache discovery.
+No dependency/runtime/SDK/provider selection change. Manager capabilities and
+dedicated topology remain unqualified proposals, not observed host facts.
+
 Feasibility baseline remains SDK1.4.0 (uninstalled), Docker29.9.2/API1.56 and
 Moby `0367cbeb49b9d98cb0b4f51e95f7b54b4803e76c` including vendored containerd/gRPC.
 Previous temporary source copies are unavailable; re-fetch bounded relevant public
@@ -687,6 +700,13 @@ Lost-reply baseline: native221/3,528 at100% functions/98.59% lines; portable201/
 closes only its response connection after an actual successful stop acknowledgement.
 
 ### 3. Architecture & File Manifest
+
+Design output: `research/pi/34-p2-runtime-ownership-recovery-design.md`, SPEC,
+new proposed ADR-029 and observer-contract pointer. Parent traces `runner.ts`,
+`runner-launch.ts`, store domain admission/history, tests/fixtures and exports;
+research-skill background delegate returns bounded source evidence only. Parent
+owns report/governance; new private0700/0600 notes/source/hash/validation evidence.
+No application/test/schema/lock/unit/config/CLI edits or upstream vendoring.
 
 Feasibility output: `research/pi/33-p2-transport-peer-feasibility.md`, SPEC,
 ADR-028 and minimal observer-contract pointer only. Research-skill background
@@ -1016,6 +1036,13 @@ uncertain-stop/post-delta/native-observation facts in existing private result da
 
 ### 4. Test Plan & Coverage Matrix
 
+Design validation: map every proposed invariant to its responsible existing module,
+future acceptance/fault case and unresolved prerequisite. Cover controller/manager/
+daemon/runtime death, endpoint replacement, uncertain create/stop, stale generation,
+concurrent recovery, no budget replay and preserved old inventory. Check fresh
+source facts and local citations; no runtime or synthetic test execution required
+for documentation-only design, and no future matrix case reported as passed.
+
 Feasibility validation is documentary: trace public Docker system/debug/metrics
 surfaces and pinned gRPC/containerd connection introspection, registration and
 embedded transport; distinguish process-local objects from exposed supported APIs.
@@ -1245,6 +1272,14 @@ an operation that never executed. Repeat the same recovery corpus three times.
 
 ### 5. Security, Observability & Edge Cases
 
+Ownership is not transport-peer or containment proof. Distinguish manager invocation,
+live process handle, effective topology, actual client transport, current worker
+identity and writer-domain lifetime. Preserve accepted trusted-host/account scope
+without treating arbitrary same-UID responders as authenticated. No raw config/env/
+credential/cache/user-data reads; public source only, identity encoding/no redirects,
+256KiB/file/20-second request bound. No fallback/auto-restart/adoption or recovery
+authority implied by a design recommendation; redact source diagnostics.
+
 Source-only review must account for lazy connections/reconnects, custom/embedded
 dialers, proxies/FD inheritance, snapshot vs continuity and peer vs handler. Neither
 configured address, server-reported version, fresh probe nor same UID/cgroup proves
@@ -1445,6 +1480,13 @@ Finally restores only private proxy mode before existing owned cleanup on failur
 
 ### 6. Blast Radius & Rollback Plan
 
+Design only: all existing runtimes, paths, images, stopped containers, workspace,
+domain histories and failure evidence remain untouched. No shared-daemon takeover
+or legacy-row backfill; any future topology needs separate owner provisioning,
+capacity/storage/migration/rollback approval. Proposed ADR stays Proposed until
+explicit disposition. No push/publication, implementation, G2/reuse/reset/phase
+advancement; rollback is this task's documentation only.
+
 Feasibility is documentation-only on the existing feature branch. Preserve prior
 refusals and metadata-only success; no runtime/provider/dependency/config/storage
 effects, push/publication or G2 advancement. If no supported witness is established,
@@ -1598,6 +1640,13 @@ effects and evidence. Even confirmed stopped remains unknown/unqualified and all
 reuse/reset/native-action fences survive; no production recovery code changes.
 
 ### 7. Definition of Done (DoD)
+
+Ownership design DoD: `git diff --check`; pinned Gitleaks8.30.1 over four changed
+documents/private text; verify source hashes/bounds, repository citations, local
+links/anchors, seven active sections/29 unique ADRs/canonical casing and protected
+reports/probe/review/code bytes. Review full diff; retain final document hashes and
+exact check results. Application lint/typecheck/tests/coverage/dependency/native
+gates N/A (design only), not passes. No automatic commit or follow-on execution.
 
 Feasibility DoD: `git diff --check`; verified pinned Gitleaks8.30.1 over changed
 documents and private text; local Markdown links/anchors, seven active sections,
@@ -3650,6 +3699,42 @@ protected review and research25–29/probe bytes; source hashes/bounds/private m
 `git diff --check`. Full task diff reviewed; final document hashes retained privately.
 App/native/typecheck/coverage/dependency/collector checks N/A/not run.
 Notes uncommitted, no publication/human approval or phase closure.
+
+#### Runtime ownership/recovery design execution — 2026-10-31
+
+Owner “yes” selects design-only option2 after report33 commit `08cdccb`. Seven
+active sections updated first. Report34/Proposed ADR-029/observer pointer recommend
+platform-owned dedicated runtime lifetime over another Loom supervisor, conditional
+on actual identity/topology/continuity proof. Current runtime unchanged and no
+observer prerequisite waived. Ownership is not transport or worker-containment
+proof; manager invocation, rootless wrapper, dockerd and containerd lifetimes differ.
+
+Parent traces existing runner preflight, launch/shared stop, inventory hashing and
+admission, crash-recovery fixtures and index exports. Domain records bind endpoint
+and full container ID, not backend lifetime; stop-only records unknown. Proposed
+future seam extends existing preflight responsibility with immutable new-domain
+runtime evidence and ephemeral retained handles, never serializable PID authority.
+No legacy-row backfill, same-path replacement adoption, automatic runtime lifecycle
+or new budget/execution. Separate schema/provisioning/migration/rollback approval
+would be needed; all future unit/integration/physical matrix cases remain unrun.
+
+Delegate returns seven pinned Moby source files/one listing; parent independently
+re-fetches all seven sources, exact hash matches. Checked rootless wrapper/unit
+template, mode selection/managed containerd reuse and replacement, shutdown wait
+mismatch and restore branches. Installed unit/manager/RootlessKit details unqueried,
+capabilities unqualified. Identity-encoded HTTPS/no redirects/20-second/256KiB bounds;
+new private0700/0600 evidence only, no upstream execution/install. No live runtime/
+API/process/proc/FD/socket/manager/worker inspection, lifecycle or data move.
+
+`python3 -I -B <evidence>/validate.py` exits0: four document/24 private-text verified
+Gitleaks8.30.1/default-rule scans (no exclusion),58 local links/anchors/seven code-line
+citations, seven active sections/29 unique ADRs/canonical casing/Proposed ADR-029,
+protected code/tests/fixtures/config/lock/roadmap/prior reports/probe/review hashes,
+source bounds/manifests/independent matches, private modes and whitespace. Full diff
+reviewed; final document hash manifest retained and separately scanned after recheck.
+Application lint/typecheck/tests/coverage/dependency/native checks N/A for design-only
+scope. No implementation/ADR adoption, push/publication, G2/reuse/reset/phase
+authority; changes uncommitted.
 
 #### Source-only transport-peer feasibility execution — 2026-10-31
 

@@ -277,6 +277,12 @@ high-risk taxonomy and audit retention (`research/phase-1/06-r11-audit-vocabular
 
 ### 1. Phase Objective & Scope
 
+**Approved transport-peer feasibility review — 2026-10-31:** owner “yes” approves
+the proposed source-only search for a supported way to correlate dockerd's actual
+downstream transport peer, or an explicit blocker within existing limits. Report32
+committed as `e9cfd67`; its one live allowance is consumed. No live API/proc/FD/
+socket/runtime inspection, new probe connection, implementation or lifecycle.
+
 **Approved API metadata diagnostic — 2026-10-30:** owner “commit and start”
 commits research30/31 as `1fdbf67` and selects the proposed one-request metadata
 diagnostic, including transient receipt of the full bounded `/info` response.
@@ -500,6 +506,12 @@ profile/schema, automatic retry/reuse/quiescence or provider change.
 
 ### 2. Environment & Upstream State
 
+Feasibility baseline remains SDK1.4.0 (uninstalled), Docker29.9.2/API1.56 and
+Moby `0367cbeb49b9d98cb0b4f51e95f7b54b4803e76c` including vendored containerd/gRPC.
+Previous temporary source copies are unavailable; re-fetch bounded relevant public
+source over HTTPS with identity encoding, no redirects, execution/install/vendor.
+Do not reinterpret current upstream main or research as selected-build evidence.
+
 API slice: retain selected Docker29.9.2/API1.56, archive-verified dockerd bytes and
 installed Python standard library. Reuse immutable private reader/helpers and
 verified-members input from research29 with one shared Blocked class. No dependency
@@ -675,6 +687,13 @@ Lost-reply baseline: native221/3,528 at100% functions/98.59% lines; portable201/
 closes only its response connection after an actual successful stop acknowledgement.
 
 ### 3. Architecture & File Manifest
+
+Feasibility output: `research/pi/33-p2-transport-peer-feasibility.md`, SPEC,
+ADR-028 and minimal observer-contract pointer only. Research-skill background
+delegate returns evidence plus a Markdown note under new `/tmp/opencode` evidence;
+parent independently checks critical claims and owns the repository report. New
+private0700/0600 source/hash/validation records; preserve all existing reports,
+probe, protected review and synthetic/failure evidence. No application/test edits.
 
 New private0700 API evidence key,0600 collector/tests/copies/manifests. New
 `research/pi/32-p2-containerd-api-metadata.md`, SPEC/ADR-028 and observer pointer;
@@ -997,6 +1016,12 @@ uncertain-stop/post-delta/native-observation facts in existing private result da
 
 ### 4. Test Plan & Coverage Matrix
 
+Feasibility validation is documentary: trace public Docker system/debug/metrics
+surfaces and pinned gRPC/containerd connection introspection, registration and
+embedded transport; distinguish process-local objects from exposed supported APIs.
+Cross-check load-bearing claims against exact source, record unread interfaces
+and failed lookups. No application/native/E2E/coverage test invented for research.
+
 API test-first: synthetic valid response initially fails at unimplemented parser;
 then Content-Length/chunked framing, header/body/metadata bounds, partial/error/
 compression/duplicate headers+JSON, malformed fields/control characters, timeout,
@@ -1220,6 +1245,14 @@ an operation that never executed. Repeat the same recovery corpus three times.
 
 ### 5. Security, Observability & Edge Cases
 
+Source-only review must account for lazy connections/reconnects, custom/embedded
+dialers, proxies/FD inheritance, snapshot vs continuity and peer vs handler. Neither
+configured address, server-reported version, fresh probe nor same UID/cgroup proves
+client selection. No ptrace/eBPF, FD scan, credentials/cache/user-data inspection,
+larger task bound, supervision redesign or live collector follows from findings.
+Public source fetch bounds:256KiB/file,20-second/request, finite file manifest;
+fail closed on redirects/compression/oversize, log sanitized source status only.
+
 One15-second internal/25-second outer attempt;16KiB aggregate HTTP metadata,
 at most256KiB body (+1 sentinel ceiling; declared oversized lengths/chunks refuse
 before payload allocation); identity encoding, no redirects/retries/negotiation.
@@ -1412,6 +1445,12 @@ Finally restores only private proxy mode before existing owned cleanup on failur
 
 ### 6. Blast Radius & Rollback Plan
 
+Feasibility is documentation-only on the existing feature branch. Preserve prior
+refusals and metadata-only success; no runtime/provider/dependency/config/storage
+effects, push/publication or G2 advancement. If no supported witness is established,
+record blocker and next owner decision, not a guessed diagnostic or architecture
+change. Reversal is limited to this task's new documentation, never old evidence.
+
 Exactly one approved API allowance; prior failures/evidence immutable. New private
 collector closes only its own FDs/socket/timer; no signals to other processes,
 workspace/container/runtime/permission changes or provider/SDK access. No push,
@@ -1559,6 +1598,13 @@ effects and evidence. Even confirmed stopped remains unknown/unqualified and all
 reuse/reset/native-action fences survive; no production recovery code changes.
 
 ### 7. Definition of Done (DoD)
+
+Feasibility DoD: `git diff --check`; verified pinned Gitleaks8.30.1 over changed
+documents and private text; local Markdown links/anchors, seven active sections,
+unique ADRs/canonical spelling, source bounds/hashes/private modes and protected
+report/probe/review hashes. Record exact commands/results and any unavailable gate.
+Application lint/typecheck/tests/coverage/dependency audit N/A (no code/dependencies).
+Review full diff, retain final document hashes; no automatic commit or live retry.
 
 API slice DoD commands: isolated `python3 -I -B <evidence>/test.py` red then green,
 isolated compile/helper tests, one `python3 -I -B <evidence>/check.py` with25-second
@@ -3604,6 +3650,43 @@ protected review and research25–29/probe bytes; source hashes/bounds/private m
 `git diff --check`. Full task diff reviewed; final document hashes retained privately.
 App/native/typecheck/coverage/dependency/collector checks N/A/not run.
 Notes uncommitted, no publication/human approval or phase closure.
+
+#### Source-only transport-peer feasibility execution — 2026-10-31
+
+Owner “yes” approves source-only feasibility after report32 commit `e9cfd67`.
+Seven active sections updated first; no live API/process/proc/FD/socket/containerd/
+worker inspection or follow-on collector. Selected runtime/SDK/provider/lifecycle
+unchanged. Parent owns report33 and governance; background researcher returns
+private source evidence only, with six critical files independently re-fetched.
+
+Pinned Moby/vendored source provides containerd PID/Pidns/UUID introspection but
+no inspected externally exposed Docker bridge to that response on its owned
+client. Client.Server helper returns UUID only. Channelz transport instrumentation
+exists; standard service/admin packages absent from vendor manifest, no exposed
+query interface established. Address methods do not independently attest process
+identity or continuity. System/debug/metrics and embedded dual-endpoint semantics
+do not close the join. This is a bounded evidence blocker, not global impossibility.
+Matching upstream gRPC service explanation is tag-only, not baseline-vendored.
+
+Parent32 bounded HTTPS source/listing attempts:24 source bodies/four listings,
+four404s. Delegate reports ten successful bodies/three404s. Identity encoding,
+no source redirects,20-second timeout/256KiB ceiling; source/hash/original delegate
+note/task-start/protected evidence retained0700/0600 under new `/tmp/opencode`
+directories. Pinned scanner separately restored from verified release hashes with
+trusted asset redirects only; no Loom dependency/install or upstream source execution.
+Report33/ADR-028/observer pointer record missing client→responder witness and owner
+handoff; no live retry, guessed locator, larger task bound, ptrace/eBPF, FD scan,
+supervision redesign, G2/reuse/reset/quiescence/action completion follows.
+
+`python3 -I -B <evidence>/validate.py` exits0: four document/53 private-text pinned
+Gitleaks scans,46 local links/anchors, seven sections/28 unique ADRs/canonical casing,
+all protected report/probe/review hashes, source bounds/manifests/matches, private
+modes and `git diff --check`. Initial scanner refusal: two protected research SHA256
+values in starting manifest; verified false positives, exact secret-value allowlist
+only for that file. Scanner report mode corrected0644→0600 before successful gate.
+Full diff reviewed; final document hashes retained privately after recheck.
+Application lint/typecheck/tests/coverage/dependency/native gates N/A for research.
+Notes uncommitted; no push/publication or human sign-off.
 
 #### Approved API metadata execution — 2026-10-30
 

@@ -110,6 +110,11 @@ Before opening worker handles, establish these relationships:
   succeeds with one `/v1.56/info` request and repeated daemon guards, retaining only
   safe field-validation status. Configured-address metadata is not actual transport
   or runtime identity; no containerd connection/locator retry or admission follows.
+  [Source-only active-peer feasibility review](../research/pi/33-p2-transport-peer-feasibility.md)
+  finds containerd PID/namespace introspection but no established supported external
+  bridge through dockerd's owned client. Channelz exposure is not established and
+  transport addresses alone are insufficient. Association stays blocked; no new
+  live diagnostic, redesign or native admission is authorized.
   [Pinned source trace](../research/pi/21-p2-moby-pid-cgroup-trace.md) confirms
   inspect copies cached `State.Pid`; `RestoreTask` attaches without synchronizing
   that state. Repeated inspect/full ID/StartedAt/RestartCount agreement is not

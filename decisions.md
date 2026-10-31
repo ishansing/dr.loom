@@ -2475,3 +2475,53 @@ whitespace all pass. Full diff reviewed; final document hashes retained privatel
 No live rerun; metadata exit0 is not downstream association or G2 proof. App/native/
 typecheck/coverage/dependency gates N/A by scope. New notes uncommitted; no push,
 publication, lifecycle, reuse/reset or completion authority.
+
+**Approved transport-peer feasibility review — 2026-10-31:** after report32 commit
+`e9cfd67`, owner “yes” selects source-only investigation for a supported active
+dockerd→runtime correlation interface or explicit blocker. Update seven active
+sections first; research-skill delegate returns evidence privately, parent owns
+report33/governance and independently checks critical source claims. Retain pinned
+Moby/vendored sources, selected runtime and all prior evidence. Earlier temporary
+sources unavailable: bounded relevant public HTTPS reads only, no redirects or
+upstream execution/build/install. No live requests/process/FD/socket inspection,
+new collector, ptrace/eBPF, supervision redesign or lifecycle. Metadata allowance
+remains consumed; G2/containment/reuse/reset/completion authority unchanged.
+
+**Feasibility tooling restoration:** prior temporary source and Gitleaks copies
+are absent. Restore only the previously pinned Gitleaks8.30.1 scanner under new
+`/tmp/opencode/loom-gitleaks-8.30.1`, not a Loom dependency/install. Archive SHA256
+`551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb` and checksums
+`061476c21adaf5441516f96f185c1a4706a83cd6329b9b38762271b3d4a52fae` verified before
+execution. GitHub release redirects explicitly restricted to HTTPS github.com and
+release-assets.githubusercontent.com; signed redirect URLs not retained. This
+security-gate download is separate from bounded source reads; no runtime binaries
+downloaded/executed or upstream source built. Existing evidence remains untouched.
+
+**Transport-peer feasibility result — 2026-10-31:** source review establishes a
+richer containerd introspection response (UUID/PID/PID-namespace inode); the public
+Client.Server helper preserves UUID only. No supported external Docker bridge to
+that RPC through its owned downstream client was established. Standard Channelz
+service/admin packages are absent from M's vendor manifest; internal collection
+is not external registration. Its transport addresses alone are not authenticated
+process identity or interval continuity. Inspected system/debug/metrics/embedded
+registrations supply no sufficient witness; scope is bounded, not global absence
+or impossibility. Six critical delegate files independently re-fetched and matched;
+tag-only upstream service explanation is not a compiled/vendored endpoint claim.
+Report33 records explicit blocker and next owner choice of separately scoped
+upstream observation contract or architecture design review, neither selected now.
+No live request/inspection, new probe, implementation, redesign or runtime change;
+all prior refusals/metadata-only success and G2/authority fences remain unchanged.
+
+**Feasibility verification/disposition:** isolated private validation exits0 for
+four document/53 private-text pinned Gitleaks scans,46 local links/anchors, seven
+active sections/28 unique ADRs/canonical casing, protected reports/probe/review,
+source bounds/hashes/independent matches, private modes and whitespace. Initial
+scanner exit1 finds two generic-api-key matches in starting.json: exact unchanged
+research-document SHA256 values, not credentials. Retain redacted report and
+disposition; exact secret-value allowlist used only on that manifest with default
+rules extended, no exclusions for other files. Scanner report created0644 and
+corrected0600 before mode gate; no secret finding or original evidence removed.
+Full diff reviewed; final document hashes retained privately after recheck.
+Application/native/typecheck/tests/coverage/dependency checks N/A by source-only
+scope. No live retry, implementation, push/publication, G2 advancement or human
+sign-off; notes remain uncommitted.

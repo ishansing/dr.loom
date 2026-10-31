@@ -277,6 +277,12 @@ high-risk taxonomy and audit retention (`research/phase-1/06-r11-audit-vocabular
 
 ### 1. Phase Objective & Scope
 
+**Source-only ownership-feasibility continuation — 2026-10-31:** owner “continue”
+after design commit `40a28c4` selects further source-only feasibility, not adoption
+of Proposed ADR-029. Check rootless wrapper/manager identity and managed/external/
+embedded topology evidence against report34's proof obligations. No selected mode,
+provisioning, runtime/manager query, process/FD/socket inspection or implementation.
+
 **Approved ownership/recovery design review — 2026-10-31:** owner “yes” selects
 the proposed design-only review after report33 commit `08cdccb`. Retain rootless
 Docker29.9.2/API1.56; compare platform-managed runtime ownership with direct Loom
@@ -513,6 +519,11 @@ profile/schema, automatic retry/reuse/quiescence or provider change.
 
 ### 2. Environment & Upstream State
 
+Reuse pinned Moby/vendored source and recorded RootlessKit3.3.0 revision
+`888c3189e9cdf34dcdb19011e1c7c34eb94b5393`. Any manager reference source must be
+identified as reference-only, not an installed-version/capability assertion. No
+runtime/library selection change, current-main substitution or source execution.
+
 Ownership review reuses repository launch/inventory/recovery source and pinned
 Moby/vendored evidence. Revalidate relevant upstream rootless startup/supervision
 semantics by bounded public source, not installed-service/config/cache discovery.
@@ -700,6 +711,13 @@ Lost-reply baseline: native221/3,528 at100% functions/98.59% lines; portable201/
 closes only its response connection after an actual successful stop acknowledgement.
 
 ### 3. Architecture & File Manifest
+
+Add `research/pi/35-p2-owned-topology-feasibility.md`; update SPEC/ADR-029 and
+observer pointer only. Research-skill delegate returns private source evidence;
+parent owns final report and independently checks critical claims. New private
+0700/0600 source/manifests/validation under `/tmp/opencode`; all code/tests/lock/
+config/runtime/storage and historical reports unchanged. No manager abstraction,
+experimental feature activation, unit file, migration or schema.
 
 Design output: `research/pi/34-p2-runtime-ownership-recovery-design.md`, SPEC,
 new proposed ADR-029 and observer-contract pointer. Parent traces `runner.ts`,
@@ -1036,6 +1054,12 @@ uncertain-stop/post-delta/native-observation facts in existing private result da
 
 ### 4. Test Plan & Coverage Matrix
 
+Source-only feasibility matrix: manager PID/invocation vs rootless child; embedded
+dialer vs external/managed socket; process lifetime vs receiver/worker lifetime;
+restart and observation gaps. Classify each join established-in-source, unknown or
+unsupported by inspected interface; no host or synthetic test claims. Validate
+citations/source hashes, document links/anchors and preserved historical evidence.
+
 Design validation: map every proposed invariant to its responsible existing module,
 future acceptance/fault case and unresolved prerequisite. Cover controller/manager/
 daemon/runtime death, endpoint replacement, uncertain create/stop, stale generation,
@@ -1272,6 +1296,12 @@ an operation that never executed. Repeat the same recovery corpus three times.
 
 ### 5. Security, Observability & Edge Cases
 
+No active diagnostic, new connection, FD scan, ptrace/eBPF, credentials/cache/user
+data or raw installed config/env access. Only bounded public HTTPS source/reference
+reads (identity encoding, no redirects,256KiB/file,20-second/request). Embedded
+topology may remove an interprocess join in source but is not approved, build-proved
+or qualified; do not waive worker/cgroup/recovery gates or authenticate self-report.
+
 Ownership is not transport-peer or containment proof. Distinguish manager invocation,
 live process handle, effective topology, actual client transport, current worker
 identity and writer-domain lifetime. Preserve accepted trusted-host/account scope
@@ -1480,6 +1510,12 @@ Finally restores only private proxy mode before existing owned cleanup on failur
 
 ### 6. Blast Radius & Rollback Plan
 
+Documentation-only continuation, no adoption of platform ownership or embedded/
+external topology, no daemon restart/change, install, migration, publication or
+phase advancement. Preserve old runtime state/images/containers/workspace/history
+and all prior evidence. Return an explicit actionable decision/blocker if source
+cannot satisfy the contract; do not automatically create another observer/supervisor.
+
 Design only: all existing runtimes, paths, images, stopped containers, workspace,
 domain histories and failure evidence remain untouched. No shared-daemon takeover
 or legacy-row backfill; any future topology needs separate owner provisioning,
@@ -1640,6 +1676,13 @@ effects and evidence. Even confirmed stopped remains unknown/unqualified and all
 reuse/reset/native-action fences survive; no production recovery code changes.
 
 ### 7. Definition of Done (DoD)
+
+Topology-feasibility DoD: `git diff --check`; verified pinned Gitleaks8.30.1 over
+four changed documents/private text; source bounds/hash/independent checks; local
+links/anchors/seven active sections/29 unique ADRs/Proposed ADR-029/canonical casing;
+protected code/report/probe/review hashes/private modes. Record exact commands and
+limits, review full diff, retain final document hashes. Application/native/lint/
+typecheck/tests/coverage/dependency gates N/A to documentation, not passes.
 
 Ownership design DoD: `git diff --check`; pinned Gitleaks8.30.1 over four changed
 documents/private text; verify source hashes/bounds, repository citations, local
@@ -3699,6 +3742,34 @@ protected review and research25–29/probe bytes; source hashes/bounds/private m
 `git diff --check`. Full task diff reviewed; final document hashes retained privately.
 App/native/typecheck/coverage/dependency/collector checks N/A/not run.
 Notes uncommitted, no publication/human approval or phase closure.
+
+#### Source-only owned-topology feasibility execution — 2026-10-31
+
+Owner “continue” after design commit `40a28c4`. Report35 compares manager/rootless,
+managed/external/embedded and worker joins. Pinned Moby's experimental embedded mode
+passes one embedded object's bound `Dial` into client construction; the client then
+uses `net.Pipe` connections queued on that object's listener, removing the primary
+dockerd→separate-containerd process join **only if** selected build/mode and the
+full construction are proved. This is not current-runtime evidence or activation.
+External Unix/ttrpc interfaces, shims, worker identity and cgroup/containment joins
+remain; recovery/continuity obligations are unchanged.
+
+RootlessKit delegate returns ten bodies/126,863 bytes; parent independently re-fetches
+five critical files and matches hashes. `child_pid`/API `childPID` is the RootlessKit
+child supervisor (`cmd.Process.Pid`), published before readiness, not inner dockerd;
+the activation helper rewrites `LISTEN_PID`/`LISTEN_PIDFDID`, not `MAINPID`; reviewed
+wrapper/RootlessKit paths show no inner-PID notification forwarding. Dockerd's own
+emitter and installed manager behavior remain unknown. MainPID/invocation/childPID
+stay launch/unit anchors, not transport-peer or worker-containment proof.
+
+`python3 -I -B <evidence>/validate.py` exits0: four document/38 private-text verified
+Gitleaks8.30.1/default-rule scans without exclusions;50 local links/anchors (upstream
+pinned source links excluded from local resolution); seven active sections/29 unique
+ADRs/canonical casing/Proposed ADR-029; protected code/tests/fixtures/config/lock/
+roadmap/prior reports/probe/review hashes; all source bounds/manifests/independent
+matches plus semantic checks of the load-bearing client/dialer, `net.Pipe`, child-PID
+and activation ranges; private modes and whitespace. Full diff reviewed; final
+document hash manifest retained and separately scanned after recheck.
 
 #### Runtime ownership/recovery design execution — 2026-10-31
 

@@ -2587,3 +2587,49 @@ reviewed; final document hash manifest retained and separately scanned after rec
 Application/native/typecheck/tests/coverage/dependency gates N/A (design only).
 No runtime or data effects, implementation, push/publication, G2 advancement or
 independent human sign-off. Owner disposition remains pending; notes uncommitted.
+
+**Source-only feasibility continuation — 2026-10-31:** after design commit
+`40a28c4`, owner “continue” selects report34's next source-only feasibility work.
+ADR-029 remains Proposed; this is not adoption of platform ownership, embedded or
+external mode. Update seven active sections; trace manager/rootless child identity
+and topology transport claims against pinned source/reference documents. Delegate
+returns evidence only; parent owns report35 and independent verification. No live
+request/manager/proc/FD/socket inspection, feature activation, provisioning,
+implementation, lifecycle, migration or runtime/authority change. Preserve all
+prior evidence and G2/reuse/reset/completion fences.
+
+**Owned-topology feasibility findings:** [Report35](research/pi/35-p2-owned-topology-feasibility.md)
+finds pinned Moby's experimental embedded mode can, **if selected and proved
+applicable**, remove the primary dockerd→separate-containerd process join: the
+embedded object's bound `Dial` is installed as the client dialer and returns
+`net.Pipe` connections queued on that object's listener. This is source-level
+candidate evidence only, not current-runtime/build proof, activation or a contract
+amendment; external Unix/ttrpc, shims, workers and cgroup/containment joins remain.
+RootlessKit evidence shows `childPID` is the child supervisor, not inner dockerd;
+activation rewrites `LISTEN_PID`/`LISTEN_PIDFDID`, not `MAINPID`; reviewed wrapper/
+RootlessKit paths contain no inner-PID notification forwarding. Dockerd's own
+emitter and installed manager behavior remain unknown. Manager/invocation/child/
+readiness metadata stays a unit/launch anchor, never transport or worker proof.
+Owner decision remains: assess the embedded candidate source-only, reject it and
+retain the explicit external/managed association blocker, or commission an upstream
+identity interface. No mode/ownership selection follows from this continuation.
+
+**Owned-topology source and verification:** [Report35](research/pi/35-p2-owned-topology-feasibility.md)
+records the pinned source chain: embedded startup installs its bound `Dial`, client
+construction appends it as the gRPC context dialer, and the in-memory listener
+accepts `net.Pipe` ends; the Linux libcontainerd wrapper passes the same client to
+container creation. The claim is limited to that inspected primary path and remains
+unproved on the selected build/host. RootlessKit ten bodies/126,863 bytes; five
+critical files independently re-fetched/matched. `child_pid`/API `childPID` is the
+child supervisor, not inner dockerd; activation rewrites listener PID/PIDFDID, not
+MAINPID; wrapper/RootlessKit review shows no inner-PID notification forwarding.
+Dockerd emitter/installed manager remain unknown, not disproved. `python3 -I -B
+<evidence>/validate.py` exits0: four document/38 private-text verified Gitleaks8.30.1/
+default-rule scans without exclusions;50 local links/anchors; seven sections/29 unique
+ADRs/canonical casing/Proposed status; protected code/tests/fixtures/config/lock/
+roadmap/reports/probe/review hashes; source bounds/manifests/independent/semantic
+checks, private modes and whitespace. Full diff reviewed; final document hash manifest
+retained and separately scanned after recheck. Application/native/typecheck/tests/
+coverage/dependency gates N/A (source only). No runtime/data effects, feature
+activation, implementation, push/publication, G2 advancement or human sign-off.
+Owner disposition remains pending; notes uncommitted.

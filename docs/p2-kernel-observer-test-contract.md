@@ -120,6 +120,11 @@ Before opening worker handles, establish these relationships:
   supervisor. This design-only recommendation does not prove actual client
   selection/worker containment, adopt a topology or waive any prerequisite.
   ADR-029 remains Proposed; no live or implementation authority follows.
+  [Owned-topology source feasibility](../research/pi/35-p2-owned-topology-feasibility.md)
+  traces an experimental embedded in-memory client/server path that could remove
+  one interprocess association join if separately selected and proved applicable.
+  No feature activation, selected-build proof, contract amendment or worker/
+  containment qualification follows; ADR-029 stays Proposed.
   [Pinned source trace](../research/pi/21-p2-moby-pid-cgroup-trace.md) confirms
   inspect copies cached `State.Pid`; `RestoreTask` attaches without synchronizing
   that state. Repeated inspect/full ID/StartedAt/RestartCount agreement is not

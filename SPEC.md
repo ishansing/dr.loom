@@ -277,6 +277,12 @@ high-risk taxonomy and audit retention (`research/phase-1/06-r11-audit-vocabular
 
 ### 1. Phase Objective & Scope
 
+**Approved Bun transport audit — 2026-11-04:** owner “start with 1” selects one
+bounded source-only audit after `d695ccb`: Bun native FD adoption/ownership and
+HTTP agent/request/attach lifecycle at the recorded revision. Stop if qualification
+requires private internals, unproved handoff or a substantial custom bridge. No
+implementation, upstream submission, runtime change or physical experiment.
+
 **Approved acquisition-design continuation — 2026-11-04:** owner “commit and
 continue” commits report37 as `3eab2ec` and continues the owned-platform supported
 acquisition design (not an upstream change). Evaluate concrete launch provenance
@@ -537,6 +543,12 @@ profile/schema, automatic retry/reuse/quiescence or provider change.
 
 ### 2. Environment & Upstream State
 
+Bun audit pins `38afee6c84fcf48c0edb2466aa4b27d287a59c30` (recorded Bun1.4.4),
+not fresh installed/build proof; selected Docker/Pi/SDK/provider choices unchanged.
+Reuse hash-checked net/FFI source and scanner, fetch only missing official pinned
+files. Each public body <=256KiB, identity/no redirects/20-second operation timeout;
+refuse oversized bodies before use and record incomplete paths without widening.
+
 Acquisition design retains pinned Moby/runtime/provider/SDK selections and reuses
 hash-checked local evidence. Systemd reference must resolve a fixed tag to commit,
 be labeled reference-only and never assert installed capability/version. Any
@@ -754,6 +766,13 @@ Lost-reply baseline: native221/3,528 at100% functions/98.59% lines; portable201/
 closes only its response connection after an actual successful stop acknowledgement.
 
 ### 3. Architecture & File Manifest
+
+Add `research/pi/39-p2-bun-transport-feasibility-audit.md`; update SPEC/ADR-029/
+observer pointer only. Research-skill delegate traces native descriptor path,
+parent HTTP agent/request/hijack and existing callers; parent checks evidence and
+owns final documents. New private0700/0600 `loom-bun-transport-audit` and
+`loom-bun-native-delegate` under `/tmp/opencode`; existing evidence/code/tests/
+exports/lock/config/schema/unit/runtime data unchanged. No native binding/helper.
 
 Add `research/pi/38-p2-owned-platform-acquisition-design.md`; update SPEC/ADR-029/
 observer pointer only. Delegate checks supported manager launch/identity metadata;
@@ -1123,6 +1142,12 @@ uncertain-stop/post-delta/native-observation facts in existing private result da
 
 ### 4. Test Plan & Coverage Matrix
 
+Audit matrix: fd adoption versus dup/close/error ownership, socket-kind checks,
+credential access/public hook, HTTP connect-before-send, pooled reuse/reconnect,
+abort/timeouts and upgrade/attach ownership. Source tests may be read but never
+executed; mark unread/unsupported semantics explicitly. Record a bounded yes/no/
+conditional conclusion rather than imply code or physical conformance passed.
+
 Compare fixed owned launch with attach-to-existing; ordinary daemon-created Unix
 listener with inherited/activation/proxy/FD transfer; manager invocation with inner
 rootless daemon identity; actual same-FD pre-send validation with pathname re-open.
@@ -1383,6 +1408,12 @@ an operation that never executed. Repeat the same recovery corpus three times.
 
 ### 5. Security, Observability & Edge Cases
 
+No private `_handle`/native symbol dependence is accepted as a public contract;
+numeric FD/PID/recycled handle and preflight boolean cannot mint request authority.
+No FFI/dlopen/compiler invocation, probe connection, FD scan, ptrace/eBPF, host/
+artifact/process/manager/runtime/config/env/credential/cache/user-data inspection.
+Unknown effect outcomes, launch provenance and independent worker gates unchanged.
+
 Trusted operator/kernel scope stays fixed: manager metadata/proc argv/environment
 is not self-authenticating launch attestation, and peer credentials describe socket
 creation/listen semantics rather than arbitrary later FD handler. No FD scan,
@@ -1616,6 +1647,12 @@ Finally restores only private proxy mode before existing owned cleanup on failur
 
 ### 6. Blast Radius & Rollback Plan
 
+Source-only audit can stop the local direction; no transport switch, dependency
+upgrade, native helper/observer/proxy, supervision change, schema/migration or
+contract activation follows. No effects on workspace/images/stopped containers/
+runtime/history/failures. Upstream evidence direction is a separate owner choice;
+no automatic commit/push/publication/experiment/spending/G2/phase authority.
+
 Acquisition design may reject a candidate, never provision or enable it. Preserve
 all runtime/workspace/images/stopped containers/history/failures. New dependency,
 kernel helper/native binding/process supervisor, schema/migration or contract
@@ -1800,6 +1837,13 @@ effects and evidence. Even confirmed stopped remains unknown/unqualified and all
 reuse/reset/native-action fences survive; no production recovery code changes.
 
 ### 7. Definition of Done (DoD)
+
+Bun-audit DoD: verified Gitleaks on four documents/private text; source revision/
+hash/bounds/load-bearing citation checks; links/anchors/seven sections/29 ADRs/
+Proposed status/canonical casing, protected tracked hashes/private modes;
+`git diff --check`, full diff review and final document hashes. Record limits and
+scanner exceptions. App lint/typecheck/tests/coverage/dependency/native gates N/A
+(source-only documents); no live/cancellation/FD-ownership conformance claim.
 
 Acquisition-design DoD: hash-verified Gitleaks scans on four docs/private text;
 validate source/revision/bounds/hash/citations and applicable local links/anchors,
@@ -3887,6 +3931,46 @@ protected review and research25–29/probe bytes; source hashes/bounds/private m
 `git diff --check`. Full task diff reviewed; final document hashes retained privately.
 App/native/typecheck/coverage/dependency/collector checks N/A/not run.
 Notes uncommitted, no publication/human approval or phase closure.
+
+#### Bounded Bun transport audit execution — 2026-11-04
+
+Owner “start with 1” selects one bounded source-only audit at baseline `d695ccb`.
+Parent reads pinned HTTP export/agent/client/outgoing sources: request custom factory
+can defer socket delivery through callback/no return; truthy return is immediate,
+not an awaited Promise. `socket` event handling precedes flush without waiting for
+async validation. Global agent keep-alive/pool reuse can bypass creation checks;
+`request(...)` is not necessarily a fresh connection. Request `signal` is stripped
+from connector options; pending connector cleanup/deadline remains its own duty.
+Upgrade detaches the same JS socket/head from agent/parser, not a new native identity
+witness. Existing `dockerJson`/attach/shared cleanup callers unchanged. No code or
+executed native/app/HTTP conformance test; future matrix only.
+
+Native trace reaches private Rust connector→Listener→socket_body→SocketGroup C
+forwarder. Delegate8 new bodies/nine retained incl reused net; parent matches four
+native bodies independently, then reads four lower native bodies, plus four HTTP
+bodies (parent12 successful). C/poll path stores its supplied descriptor and routes
+close through it, with no explicit dup; C poll-registration failure frees poll
+memory without closing there. Pre-C FD conversion/full upper failure/reconnect/GC
+and public peer/descriptor lifecycle contract remain unqualified. fdIsRawSocket
+is Windows conversion, not Linux credential checking; truthy native FD selection
+does not select0. No native socket-kind/ownership/abort test executed.
+Outcome: stop local workaround under the agreed unqualified-handoff/private-
+internals rule, not a global claim Bun cannot support it. Carry precise missing
+contracts to a separately selected upstream direction; no automatic new local
+probe/pass or FFI/helper/private-handle implementation.
+`python3 -I -B /tmp/opencode/loom-bun-transport-audit/validate.py` exits0: four
+document/37 private-text verified Gitleaks8.30.1 scans;61 local links/anchors/two
+code-line citations/26 pinned-source ranges;155 protected tracked-file hashes,
+four HTTP/two reused/nine delegate/four lower-native hashes and four independently
+matched native bodies; seven sections/29 unique ADRs/Proposed status/canonical
+casing/private modes and `git diff --check`. Starting manifest alone uses the same
+six exact previously verified protected-file SHA256 false-positive exceptions;
+default rules elsewhere. Full diff reviewed; final document hashes retained and
+separately scanned after recheck. No executed ownership/HTTP/ABI qualification.
+No installed/version/artifact/runtime/process/manager/FD/socket/config/env/cache/
+credential/user-data inspection, new connection, FFI/source execution/build/install,
+collector/helper/proxy, lifecycle/provider spend/commit/push/publication or phase
+effects. Launch provenance and independent worker gates remain open; ADR-029 Proposed.
 
 #### Owned-platform acquisition-design execution — 2026-11-04
 

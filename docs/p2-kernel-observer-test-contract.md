@@ -140,6 +140,11 @@ Before opening worker handles, establish these relationships:
   same-owned-connection qualification. Manager records are corroboration, not inner
   configuration attestation; selected transport ownership remains unqualified.
   The conditional construction is not implemented or authorized for live use.
+  [Bounded Bun transport audit](../research/pi/39-p2-bun-transport-feasibility-audit.md)
+  traces HTTP factory gating, pooled reuse, aborts and upgrade ownership separately
+  from native peer/descriptor acquisition. An asynchronous `socket` listener or
+  early factory return is not a before-send identity gate. No transport or native
+  observer implementation/physical allowance follows from source feasibility.
   [Pinned source trace](../research/pi/21-p2-moby-pid-cgroup-trace.md) confirms
   inspect copies cached `State.Pid`; `RestoreTask` attaches without synchronizing
   that state. Repeated inspect/full ID/StartedAt/RestartCount agreement is not

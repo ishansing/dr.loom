@@ -2784,3 +2784,54 @@ declaration/manager file and docs404 remain explicit. Full diff reviewed; final
 document hashes separately scanned/retained. App lint/typecheck/tests/coverage/
 dependency/native gates N/A (design only). No lifecycle/provisioning/implementation,
 phase/effect/authority advancement, commit/push/publication; notes uncommitted.
+
+**Approved bounded Bun transport audit — 2026-11-04:** owner “start with 1” after
+`d695ccb` selects one source-only native FD/HTTP ownership feasibility audit at
+`38afee6c84fcf48c0edb2466aa4b27d287a59c30`, not implementation/upgrade. Stop if
+only private internals, unqualified handoff or substantial custom bridge works.
+Update seven active sections; delegate native descriptor semantics, parent HTTP/
+attach/callers and independent verification; parent owns report39/governance.
+No runtime/artifact/process/manager/FD/socket/config/env/credential/cache/user-data
+inspection, new connection, FFI/build/install/source execution, lifecycle/provisioning,
+provider/spend, commit/push/publication or phase authority. Launch provenance and
+worker/init/cgroup/writer gates remain open; ADR-029 stays Proposed.
+
+**Bun HTTP source findings — 2026-11-04:** report39's HTTP half finds a custom
+`createConnection` callback/no-return path that can defer socket assignment, but
+does not supply credentials or native ownership. Early socket return/truthy Promise
+is not an async gate; `socket` event then flush does not await validation. Global
+keep-alive agent may reuse sockets without invoking creation, so new request call
+does not imply new connection. Pending factory needs its own deadline/cancellation
+and descriptor cleanup; HTTP upgrade hands the same JS socket/head to the caller,
+not stronger peer identity. No implementation selected/tested. Native audit and
+documentary/security checks pending; current authority/architecture unchanged.
+
+**Bun native source/disposition — 2026-11-04:** bounded audit stops local workaround
+direction, not a global absence/impossibility finding. Delegate8 new bodies/nine
+retained incl reused net; parent independently matches four native files and reads
+four HTTP/four lower native bodies (parent12 successful). Connector passes through
+private Rust and C/poll adoption. Lower C uses supplied descriptor/no explicit dup,
+close routes through it; registration failure frees poll memory without close at
+that C boundary. Pre-C FD conversion/all upper unwind/reconnect/GC and public
+ownership/peer-credential lifecycle remain unqualified. `fdIsRawSocket` selects
+Windows conversion, not Linux identity; truthy native fd selection excludes0.
+Peer address is not UID/GID/PID; native FD getter existence does not establish
+supported Node descriptor/credential API. Public declarations/docs/tests unread,
+no universal absence claim. Positive HTTP factory cannot supply missing native
+contract or trusted launch provenance. No private-handle/FFI/helper/bridge/code
+selected; upstream evidence-contract direction needs separate owner choice.
+
+**Bun audit verification — 2026-11-04:** [Report39](research/pi/39-p2-bun-transport-feasibility-audit.md)
+preserves positive HTTP/native-ingress source facts without composing them into a
+qualified transport. `python3 -I -B /tmp/opencode/loom-bun-transport-audit/validate.py`
+exits0: four document/37 private-text verified Gitleaks8.30.1 scans;61 local links/
+anchors/two code-line/26 source citation ranges;155 protected tracked hashes,
+four HTTP/two reused/nine delegate/four lower-native source hashes/four independent
+native matches; seven active sections/29 unique ADRs/Proposed status/canonical
+casing/private modes/whitespace. Starting manifest alone uses six exact previously
+verified protected-file SHA256 exceptions, default rules elsewhere; no blanket
+exclusion. Full diff reviewed; final document hashes separately scanned/retained.
+App lint/typecheck/tests/coverage/dependency/native gates N/A (source documents),
+not ownership/cancellation/HTTP conformance. No implementation, live/artifact/runtime
+inspection, native loading/build/install, lifecycle, spending, commit/push/publication
+or G2/phase/authority advancement. Notes uncommitted; upstream direction unselected.

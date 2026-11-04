@@ -125,6 +125,11 @@ Before opening worker handles, establish these relationships:
   one interprocess association join if separately selected and proved applicable.
   No feature activation, selected-build proof, contract amendment or worker/
   containment qualification follows; ADR-029 stays Proposed.
+  [Embedded-candidate assessment](../research/pi/36-p2-embedded-candidate-assessment.md)
+  evaluates build/rootless/recovery evidence and drafts an in-process alternative
+  for future owner review only. No new admission branch is active; trusted effective
+  mode/client/server validity, independent init/cgroup/delegation and all-writers
+  proof remain required. A dockerd lifetime alone is not server health or cleanup.
   [Pinned source trace](../research/pi/21-p2-moby-pid-cgroup-trace.md) confirms
   inspect copies cached `State.Pid`; `RestoreTask` attaches without synchronizing
   that state. Repeated inspect/full ID/StartedAt/RestartCount agreement is not

@@ -277,6 +277,12 @@ high-risk taxonomy and audit retention (`research/phase-1/06-r11-audit-vocabular
 
 ### 1. Phase Objective & Scope
 
+**Approved embedded-candidate assessment — 2026-11-04:** owner “Start with the
+recommended approach” selects source-only experimental embedded-containerd
+assessment after `a612c20`. Assess build inclusion, rootless compatibility,
+failure/recovery and proposed observer-contract changes. Not mode/ownership
+adoption, contract amendment, artifact inspection, provisioning or implementation.
+
 **Source-only ownership-feasibility continuation — 2026-10-31:** owner “continue”
 after design commit `40a28c4` selects further source-only feasibility, not adoption
 of Proposed ADR-029. Check rootless wrapper/manager identity and managed/external/
@@ -519,6 +525,18 @@ profile/schema, automatic retry/reuse/quiescence or provider change.
 
 ### 2. Environment & Upstream State
 
+Embedded assessment retains Docker29.9.2/API1.56, pinned Moby
+`0367cbeb49b9d98cb0b4f51e95f7b54b4803e76c` and its vendored dependencies;
+SDK1.4.0 remains uninstalled/providers disabled. Reuse hash-checked private source
+if present; bounded official pinned reads otherwise. Source build defaults/tests
+do not prove selected executable flags, compatibility or reproducibility.
+Prior temporary source/scanner directories are unavailable; no installed Gitleaks
+was found. Restore only the previously hash-pinned Gitleaks8.30.1/checksums into
+private evidence, not Loom dependencies: bounded20MiB archive/256KiB checksums,
+identity encoding/20-second operation timeout. Manually allow only HTTPS GitHub
+release→`release-assets.githubusercontent.com` redirect; never log signed URL.
+Execute the scanner only after both known hashes and archive member are verified.
+
 Reuse pinned Moby/vendored source and recorded RootlessKit3.3.0 revision
 `888c3189e9cdf34dcdb19011e1c7c34eb94b5393`. Any manager reference source must be
 identified as reference-only, not an installed-version/capability assertion. No
@@ -711,6 +729,12 @@ Lost-reply baseline: native221/3,528 at100% functions/98.59% lines; portable201/
 closes only its response connection after an actual successful stop acknowledgement.
 
 ### 3. Architecture & File Manifest
+
+Add `research/pi/36-p2-embedded-candidate-assessment.md`; update SPEC, ADR-029 and
+observer pointer only. Research-skill delegate investigates build/rootless/test
+evidence privately; parent traces recovery and contract consequences, checks critical
+claims and owns repository documents. New private0700/0600 evidence only. Preserve
+application/tests/config/lock/schema/units, existing reports and physical evidence.
 
 Add `research/pi/35-p2-owned-topology-feasibility.md`; update SPEC/ADR-029 and
 observer pointer only. Research-skill delegate returns private source evidence;
@@ -1054,6 +1078,12 @@ uncertain-stop/post-delta/native-observation facts in existing private result da
 
 ### 4. Test Plan & Coverage Matrix
 
+Embedded source matrix: inclusion/exclusion tags and packaging defaults; rootless
+bootstrap/snapshot/task/event test scope; server/client failure/reconnect; daemon/
+controller crash and surviving shims; durable generation and unknown outcomes.
+Distinguish tests present from tests executed; do not run/build upstream code.
+Document future acceptance faults and unsupported/unknown claims explicitly.
+
 Source-only feasibility matrix: manager PID/invocation vs rootless child; embedded
 dialer vs external/managed socket; process lifetime vs receiver/worker lifetime;
 restart and observation gaps. Classify each join established-in-source, unknown or
@@ -1296,6 +1326,13 @@ an operation that never executed. Repeat the same recovery corpus three times.
 
 ### 5. Security, Observability & Edge Cases
 
+Source assessment does not waive trusted daemon/handler identity, effective mode,
+current init/original cgroup/OCI/delegation or writer lifetime. Draft an in-process
+evidence alternative only, no contract activation or duplicated dockerd pidfd as
+containerd proof. Public HTTPS: identity encoding, redirects disabled,256KiB/body,
+20-second network-operation timeout; not an end-to-end deadline. No live runtime/
+manager/process/proc/FD/socket/API, credentials/config/env/cache/user-data access.
+
 No active diagnostic, new connection, FD scan, ptrace/eBPF, credentials/cache/user
 data or raw installed config/env access. Only bounded public HTTPS source/reference
 reads (identity encoding, no redirects,256KiB/file,20-second/request). Embedded
@@ -1510,6 +1547,12 @@ Finally restores only private proxy mode before existing owned cleanup on failur
 
 ### 6. Blast Radius & Rollback Plan
 
+Documentation only; no feature enablement, build/install, restart, new daemon,
+container lifecycle, workspace/storage reuse/migration/deletion, grants or spending.
+Retain ADR-029 Proposed and current backend unchanged. Return candidate suitability
+and next bounded owner decision, not automatic experiment approval. No push/commit,
+publication or G2/reuse/reset/completion/phase advancement without authorization.
+
 Documentation-only continuation, no adoption of platform ownership or embedded/
 external topology, no daemon restart/change, install, migration, publication or
 phase advancement. Preserve old runtime state/images/containers/workspace/history
@@ -1676,6 +1719,13 @@ effects and evidence. Even confirmed stopped remains unknown/unqualified and all
 reuse/reset/native-action fences survive; no production recovery code changes.
 
 ### 7. Definition of Done (DoD)
+
+Embedded-assessment DoD: `git diff --check`; hash-verified Gitleaks8.30.1 on four
+documents/private text; verify source manifests/bounds/critical citations, local
+links/anchors, seven active sections/29 ADRs/canonical casing/Proposed status and
+unchanged tracked code/config/history/review bytes/private modes. Review full diff,
+retain command results/final hashes; app lint/typecheck/tests/coverage/dependency/
+native gates N/A (source-only documentation), never qualification passes.
 
 Topology-feasibility DoD: `git diff --check`; verified pinned Gitleaks8.30.1 over
 four changed documents/private text; source bounds/hash/independent checks; local
@@ -3742,6 +3792,51 @@ protected review and research25–29/probe bytes; source hashes/bounds/private m
 `git diff --check`. Full task diff reviewed; final document hashes retained privately.
 App/native/typecheck/coverage/dependency/collector checks N/A/not run.
 Notes uncommitted, no publication/human approval or phase closure.
+
+#### Embedded-candidate assessment execution — 2026-11-04
+
+Owner approves source-only assessment after `a612c20`; report36 finds a conditional
+candidate, **not ready for activation/physical qualification**. Default inspected
+bake/build path does not add `no_embedded_containerd`; disabled builds explicitly
+refuse. Actual selected/release build flags remain unproved. Parent reads four
+Linux-capable embedded test bodies: synthetic plugin lifecycle/registration cleanup,
+ttrpc request cancellation and graph/startup/cancellation. Graph test skips other
+startup failures; none proves end-to-end rootless task/snapshot/events/resource or
+crash conformance. Broader integration/CI/release/issue history not exhausted.
+
+Recovery source leaves shims untouched on embedded shutdown; one failed serve loop
+logs without this wrapper closing admission. Server health/object validity is not
+dockerd process lifetime; shutdown/plugin-close/wait is not all-writers proof.
+Root/default-state directory writes need a full future touched-path/view manifest.
+Report36 drafts future in-process mode/client/server validity requirements while
+retaining independent worker/init/final-OCI/original-cgroup/delegation gates. Current
+contract unchanged, no duplicate daemon pidfd masquerading as a runtime handle.
+
+Prior temporary source/scanner copies unavailable. Parent17 pinned bodies; delegate
+11 retained bodies/148,794 bytes, with four critical source exact matches independently
+checked. Delegate rejected one recursive listing after a262145-byte overflow-sentinel
+read, one byte above body budget; no retention/use and no flawless compliance claim.
+All retained bodies below256KiB, no redirects/identity encoding/20-second operation
+timeouts. Pinned Gitleaks8.30.1/checksums restored privately from known exact hashes;
+only checked HTTPS GitHub release-assets redirect allowed, signed URL not retained.
+No dependency/source execution; scanner alone executed after byte verification.
+
+`python3 -I -B /tmp/opencode/loom-embedded-assessment/validate.py` exits0: four
+document/42 private-text Gitleaks8.30.1 scans;55 local links/anchors and24 upstream
+source citation ranges;152 unchanged tracked hashes, seven sections/29 unique ADRs/
+canonical casing/Proposed status; retained source hashes/bounds, four independent
+delegate matches, four test-body source checks and private modes; `git diff --check`.
+Initial scanner exit1 flags six protected-file SHA256 values in `starting.json`;
+each verified against file bytes, exact-value allowlist applied to that manifest
+only/default rules elsewhere, redacted findings retained. Acquisition-sentinel
+deviation remains recorded; these checks do not retrospectively waive it. Full diff
+reviewed; final document hashes retained and separately scanned after recheck.
+Next bounded proposal: trusted owned-launch/mode/health evidence contract before
+any physical experiment. No current backend,
+runtime/storage/container or contract changes; no artifact/runtime inspection,
+build/install, feature activation, provider/spend, commit/push/publication or G2
+advancement. Application lint/typecheck/tests/coverage/dependency/native gates N/A
+(source-only documents), not passes. ADR-029 Proposed; owner disposition pending.
 
 #### Source-only owned-topology feasibility execution — 2026-10-31
 

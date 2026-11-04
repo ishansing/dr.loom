@@ -2633,3 +2633,55 @@ retained and separately scanned after recheck. Application/native/typecheck/test
 coverage/dependency gates N/A (source only). No runtime/data effects, feature
 activation, implementation, push/publication, G2 advancement or human sign-off.
 Owner disposition remains pending; notes uncommitted.
+
+**Approved embedded-candidate assessment — 2026-11-04:** owner “Start with the
+recommended approach” after `a612c20` approves source-only evaluation of the
+experimental embedded mode, not adoption/activation or an observer-contract change.
+Assess pinned build inclusion/rootless compatibility/test scope and recovery;
+delegate returns private evidence, parent independently checks load-bearing claims
+and writes report36/governance. Seven active sections updated before research.
+No executable/runtime/manager/API/proc/FD/socket inspection, build/install/source
+execution, lifecycle, provisioning, workspace/storage migration or spending.
+Current backend/history/evidence and all worker/cgroup/authority gates unchanged;
+ADR-029 remains Proposed. No commit/push/publication or G2 advancement authorized.
+
+**Embedded assessment findings — 2026-11-04:** report36 is a conditional candidate,
+not activation-ready. Inspected bake/build defaults allow embedded inclusion unless
+overridden/excluded, but selected/release flags remain unproved. Parent reads four
+embedded test bodies; graph test skips some startup failures and no read test proves
+rootless end-to-end task/snapshot/events/resource/recovery. Delegate's bounded note
+lacked these test bodies; parent filled that source gap, not a qualification gap.
+Embedding removes one interprocess join conditionally, not the need for a trusted
+effective-mode/client/server validity witness or independent worker/cgroup proof.
+One failed server loop only logs in the wrapper; shutdown leaves shims untouched,
+plugin closes/waits do not attest quiescence. State setup includes default runtime
+state as well as selected directories; no future existing-storage reuse is implied.
+Next bounded proposal is a trusted owned-launch/mode/health evidence contract;
+it may conclude an upstream observation interface is needed. No automatic physical
+experiment, contract adoption or native observer implementation follows.
+
+**Evidence/tooling limits:** parent17 pinned source bodies, delegate11 retained
+bodies/148,794 bytes, four load-bearing source exact matches independently checked.
+Delegate's rejected recursive listing read262145 bytes including one overflow
+sentinel byte above budget; not retained/used. Preserve deviation, do not report
+perfect bounds compliance. Prior temporary sources/scanner unavailable; known
+Gitleaks8.30.1 archive/checksums hash-verified/restored privately with bounded
+GitHub release-assets redirect, signed URLs withheld. No dependency installation or
+upstream runtime source execution. Documentation/security gates pending; current
+backend/data/history/authority unchanged, no build/activation/lifecycle/inspection/
+spend/commit/push/publication/G2 effects. ADR-029 remains Proposed.
+
+**Embedded assessment verification — 2026-11-04:** [Report36](research/pi/36-p2-embedded-candidate-assessment.md)
+records source-level suitability, recovery limits and an inactive draft evidence
+alternative. `python3 -I -B /tmp/opencode/loom-embedded-assessment/validate.py` exits0:
+four document/42 private-text Gitleaks8.30.1 scans;55 local links/anchors/24 upstream
+source citation ranges;152 protected tracked hashes; seven sections/29 unique ADRs/
+canonical casing/Proposed status; retained source bounds/hashes, four independent
+delegate matches/four test bodies checked, private modes and whitespace. Initial
+secret scan exit1 is six known protected-file SHA256 false positives in starting
+manifest; hashes verified against actual bytes, exact values allowlisted only for
+that manifest with default rules otherwise, redacted findings retained. No blanket
+exclusion. Rejected one-byte source overflow remains recorded, not retroactively
+qualified by gates. Full diff reviewed; final document hashes separately scanned/
+retained. Application/native/lint/typecheck/tests/coverage/dependency gates N/A for
+source-only documents. No physical or release qualification; notes uncommitted.

@@ -277,6 +277,12 @@ high-risk taxonomy and audit retention (`research/phase-1/06-r11-audit-vocabular
 
 ### 1. Phase Objective & Scope
 
+**Approved acquisition-design continuation — 2026-11-04:** owner “commit and
+continue” commits report37 as `3eab2ec` and continues the owned-platform supported
+acquisition design (not an upstream change). Evaluate concrete launch provenance
+and actual-request connection evidence; return supported construction or explicit
+blocker. No implementation, platform/mode adoption, physical or live allowance.
+
 **Approved evidence-contract continuation — 2026-11-04:** owner “commit and
 continue” commits report36 as `ff57e61` and selects the proposed owned-launch/
 mode/health evidence contract. Draft evidence ownership, dispatch validity,
@@ -531,6 +537,13 @@ profile/schema, automatic retry/reuse/quiescence or provider change.
 
 ### 2. Environment & Upstream State
 
+Acquisition design retains pinned Moby/runtime/provider/SDK selections and reuses
+hash-checked local evidence. Systemd reference must resolve a fixed tag to commit,
+be labeled reference-only and never assert installed capability/version. Any
+Python/kernel transport references are evidence, not permission to build a bridge.
+Bound public source reads to256KiB/body, identity/no redirects/20-second operation
+timeout; no source/build/install execution or artifact/host inventory query.
+
 Evidence-contract review reuses report36's hash-checked pinned Moby sources and
 scanner. Check only missing load-bearing config/reload/client-lifetime facts via
 bounded official pinned source (256KiB/body, identity/no redirects,20-second network
@@ -741,6 +754,18 @@ Lost-reply baseline: native221/3,528 at100% functions/98.59% lines; portable201/
 closes only its response connection after an actual successful stop acknowledgement.
 
 ### 3. Architecture & File Manifest
+
+Add `research/pi/38-p2-owned-platform-acquisition-design.md`; update SPEC/ADR-029/
+observer pointer only. Delegate checks supported manager launch/identity metadata;
+parent traces pinned Moby ordinary/activation listeners and actual-request transport
+requirements, independently checks claims and owns final report. New private
+`/tmp/opencode/loom-acquisition-design` and delegate's actual directory
+`/tmp/opencode/loom-acquisition-delegate0700` (literal suffix), directory0700/
+files0600 evidence; preserve old docs/code/tests/config/lock/units/data unchanged.
+Delegate disclosed a harness-managed spool excerpt outside its directory; do not
+claim all harness storage was confined there. Recorded Bun1.4.4/`38afee6c8` may
+be resolved and read source-only for transport-interface feasibility, not inspected
+as a fresh installed-version fact. Refuse oversized type declarations/listings.
 
 Add `research/pi/37-p2-owned-runtime-evidence-contract.md`; update SPEC/ADR-029/
 observer pointer only. Parent traces existing backend/HTTP/launch/recovery seam and
@@ -1098,6 +1123,12 @@ uncertain-stop/post-delta/native-observation facts in existing private result da
 
 ### 4. Test Plan & Coverage Matrix
 
+Compare fixed owned launch with attach-to-existing; ordinary daemon-created Unix
+listener with inherited/activation/proxy/FD transfer; manager invocation with inner
+rootless daemon identity; actual same-FD pre-send validation with pathname re-open.
+Map each construction prerequisite to evidence/owner/refusal and future fault test.
+No manager/process/socket/runtime inspection or test execution in this design slice.
+
 Evidence-contract matrix maps build/launch/handler/mode/client/server/worker facts
 to source, owner and refusal. Cover config reload, object health loss without
 process exit, preflight→dispatch change, in-flight uncertainty/controller crash,
@@ -1352,6 +1383,12 @@ an operation that never executed. Repeat the same recovery corpus three times.
 
 ### 5. Security, Observability & Edge Cases
 
+Trusted operator/kernel scope stays fixed: manager metadata/proc argv/environment
+is not self-authenticating launch attestation, and peer credentials describe socket
+creation/listen semantics rather than arbitrary later FD handler. No FD scan,
+ptrace/eBPF, new collector/proxy/connection, widened discovery, credentials/cache/
+user-data access or health-as-identity shortcut. No new transport API is implemented.
+
 Contract stays inactive; no caller-supplied PID/path/generation/verified flag can
 authenticate a runtime. Build/launch evidence is distinct from object validity,
 worker containment and service availability. No assumption of omniscient continuous
@@ -1579,6 +1616,12 @@ Finally restores only private proxy mode before existing owned cleanup on failur
 
 ### 6. Blast Radius & Rollback Plan
 
+Acquisition design may reject a candidate, never provision or enable it. Preserve
+all runtime/workspace/images/stopped containers/history/failures. New dependency,
+kernel helper/native binding/process supervisor, schema/migration or contract
+activation requires separate owner scope. No commit/push/publication, upstream
+submission, mode change, lifecycle, provider spending or G2/phase advancement.
+
 Design-only; existing backend/data/images/containers/workspace and prior failures
 untouched. Proposed evidence contract grants no effect or lifecycle capability.
 No new upstream endpoint/proxy, mode activation, native observer, data migration,
@@ -1757,6 +1800,13 @@ effects and evidence. Even confirmed stopped remains unknown/unqualified and all
 reuse/reset/native-action fences survive; no production recovery code changes.
 
 ### 7. Definition of Done (DoD)
+
+Acquisition-design DoD: hash-verified Gitleaks scans on four docs/private text;
+validate source/revision/bounds/hash/citations and applicable local links/anchors,
+seven active sections/29 ADRs/Proposed status/canonical casing/private modes and
+all other tracked-file hashes; `git diff --check`, full diff review/final hashes.
+Record blocked/partial reference lookups; never equate absence of one interface
+with impossibility. App lint/typecheck/tests/coverage/dependency/native gates N/A.
 
 Evidence-contract DoD: `git diff --check`; verified pinned Gitleaks on four changed
 documents/private text; source/hash/citation checks, local links/anchors/seven active
@@ -3837,6 +3887,48 @@ protected review and research25–29/probe bytes; source hashes/bounds/private m
 `git diff --check`. Full task diff reviewed; final document hashes retained privately.
 App/native/typecheck/coverage/dependency/collector checks N/A/not run.
 Notes uncommitted, no publication/human approval or phase closure.
+
+#### Owned-platform acquisition-design execution — 2026-11-04
+
+Owner “commit and continue” commits report37 as `3eab2ec`, then continues source-
+only owned-platform acquisition design. Report38 finds no drop-in mechanism for
+current attach; sketches conditional dedicated launch + ordinary daemon-created
+Unix listener + same-owned-operation-connection validation before request bytes.
+Pinned Moby source separates Unix create/bind/permissions/listen and HTTP Serve
+from inherited activation FDs; rootless wrapper/namespace/FD-handoff joins remain
+prerequisites. Credentials alone do not become current-handler attestation.
+
+Reference-only systemd v258 resolves to `781d9d0789379d1ea1f2ecefb804d41e9c8b6c38`;
+ExecStart/MainPID/ExecMainPID corroborate manager launch/status, not effective inner
+config/binary/FD handler. Exact Unit InvocationID/lifecycle contract remains unread
+after delegate's cumulative-budget refusal; no global absence claim. Delegate8
+bodies/189,728 bytes, raw sources not persisted. Parent independently re-fetches/
+matches/retains five critical ref/source bodies. Delegate actual directory has
+literal `0700` suffix, permissions0700/0600; harness auto-spool outside disclosed.
+
+Recorded Bun1.4.4 short ref resolves to
+`38afee6c84fcf48c0edb2466aa4b27d287a59c30`, not fresh executable/build proof.
+Two source bodies expose FD-option/native-adoption paths and FFI primitives but
+do not establish a supported peer-qualified HTTP/attach transport.373,514-byte
+type declaration not fetched; guessed docs path404, no current-main substitution.
+No FFI loaded, compiled code, native/helper/proxy/transport implementation or
+source/global API-absence claim. Actual launch provenance and supported ownership
+of each operation descriptor remain explicit blockers, not permission to improvise.
+
+`python3 -I -B /tmp/opencode/loom-acquisition-design/validate.py` exits0: four
+document/26 private-text verified Gitleaks8.30.1 scans;60 local links/anchors/two
+code-line citations/14 pinned-source citation ranges;154 protected tracked-file
+hashes,14 retained source/reference hashes/five independent manager/ref matches;
+seven active sections/29 unique ADRs/Proposed status/canonical casing, private modes
+and `git diff --check`. Six previously verified exact SHA256 false positives are
+allowlisted only for starting manifest/default rules elsewhere. Reference-only
+capability, raw-source persistence/spool limitations and refused file/docs404 remain
+explicit, not manufactured passes. Full diff reviewed; final document hashes
+retained and separately scanned after recheck. No live/artifact/process/manager/FD/socket
+inspection, collector/new connection, provisioning, mode activation, lifecycle,
+provider/spending, commit/push/publication or G2/phase/authority changes. Existing
+worker/init/OCI/cgroup/delegation/writer-domain gates intact; application lint/
+typecheck/tests/coverage/dependency/native checks N/A (source/design only).
 
 #### Owned-runtime evidence-contract execution — 2026-11-04
 

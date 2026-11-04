@@ -135,6 +135,11 @@ Before opening worker handles, establish these relationships:
   effect outcomes. It requires every actual request connection to remain bound to
   the qualified invocation, not just a preflight probe. The draft is inactive and
   supplies no acquisition method, observer admission or physical allowance.
+  [Owned-platform acquisition design](../research/pi/38-p2-owned-platform-acquisition-design.md)
+  distinguishes daemon-created Unix listeners from activation/FD handoff and sketches
+  same-owned-connection qualification. Manager records are corroboration, not inner
+  configuration attestation; selected transport ownership remains unqualified.
+  The conditional construction is not implemented or authorized for live use.
   [Pinned source trace](../research/pi/21-p2-moby-pid-cgroup-trace.md) confirms
   inspect copies cached `State.Pid`; `RestoreTask` attaches without synchronizing
   that state. Repeated inspect/full ID/StartedAt/RestartCount agreement is not

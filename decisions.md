@@ -2737,3 +2737,50 @@ hashes separately scanned/retained. App lint/typecheck/tests/coverage/dependency
 native gates N/A (design only), no executed qualification. No live effects,
 implementation, further commit/push/publication or G2/reuse/reset/phase authority.
 Notes uncommitted; acquisition mechanism/owner decision remain open.
+
+**Approved acquisition-design continuation — 2026-11-04:** owner “commit and
+continue” commits report37 as `3eab2ec`, continues the owned-platform acquisition
+design first, not upstream modification. Evaluate supported launch records and
+actual-operation connection identity under current trust assumptions; return a
+concrete construction or scoped blocker, not more native execution. Seven active
+sections updated first. Delegate manager-reference evidence/parent Moby-listener
+trace and independent verification; parent report38/governance ownership. No
+live/artifact/process/manager/FD/socket inspection, collector/proxy/connection,
+implementation, build/install/source execution, provisioning, lifecycle/spend or
+phase authority. ADR-029 remains Proposed; no follow-on commit/push/publication.
+
+**Acquisition-design findings — 2026-11-04:** report38 sketches conditional owned
+dedicated launch with ordinary dockerd-created listener and same-owned-operation
+connection checks before send; it is not current-runtime acquisition or a selected
+implementation. Moby's socket/bind/listen/HTTP Serve branch differs from activation
+FD acquisition; ordinary construction/no-handoff/namespace/handler applicability
+must be proved rather than promoting peer credentials into stronger attestation.
+Systemd reference-only v258 commit `781d9d0789379d1ea1f2ecefb804d41e9c8b6c38`
+offers manager launch/status corroboration, not executed inner configuration/binary/
+FD ownership or atomic join. Exact Unit InvocationID/lifecycle remains unverified.
+Delegate8 bodies/189,728 bytes, no raw retained; parent independently matches five
+critical ref/source bodies. Actual output directory `loom-acquisition-delegate0700`
+has literal suffix, mode0700/files0600; harness spool outside directory disclosed.
+Recorded Bun ref resolves to `38afee6c84fcf48c0edb2466aa4b27d287a59c30`; read
+JS net/FFI sources do not establish safe public peer-qualified HTTP/attach adoption.
+Native FD internals/full declarations/HTTP path unqualified; oversized type file
+not fetched, guessed docs404 preserved. No claim Bun cannot support it; no private
+_handle hack, FFI compilation, helper or dependency selected. Authenticated executed
+launch and supported actual-request descriptor ownership remain concrete blockers.
+Documentation/security verification pending; no implementation/live effects or
+new physical/authority allowance follows. ADR-029 remains Proposed.
+
+**Acquisition-design verification — 2026-11-04:** [Report38](research/pi/38-p2-owned-platform-acquisition-design.md)
+retains conditional construction and specific acquisition blockers; no drop-in
+mechanism or native experiment claimed. `python3 -I -B
+/tmp/opencode/loom-acquisition-design/validate.py` exits0: four document/26 private-
+text verified Gitleaks8.30.1 scans;60 local links/anchors/two code-line/14 pinned
+source citation ranges;154 protected tracked hashes;14 retained source/reference
+hashes/five independent manager/ref matches; seven active sections/29 unique ADRs/
+Proposed status/canonical casing/private modes/whitespace. Starting manifest alone
+uses six previously verified exact SHA256 false-positive exceptions; default rules
+elsewhere. Manager reference-only, delegate raw-source/spool limits, refused large
+declaration/manager file and docs404 remain explicit. Full diff reviewed; final
+document hashes separately scanned/retained. App lint/typecheck/tests/coverage/
+dependency/native gates N/A (design only). No lifecycle/provisioning/implementation,
+phase/effect/authority advancement, commit/push/publication; notes uncommitted.

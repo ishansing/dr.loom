@@ -130,6 +130,11 @@ Before opening worker handles, establish these relationships:
   for future owner review only. No new admission branch is active; trusted effective
   mode/client/server validity, independent init/cgroup/delegation and all-writers
   proof remain required. A dockerd lifetime alone is not server health or cleanup.
+  [Draft owned-runtime evidence contract](../research/pi/37-p2-owned-runtime-evidence-contract.md)
+  separates construction/connection identity from sampled availability and uncertain
+  effect outcomes. It requires every actual request connection to remain bound to
+  the qualified invocation, not just a preflight probe. The draft is inactive and
+  supplies no acquisition method, observer admission or physical allowance.
   [Pinned source trace](../research/pi/21-p2-moby-pid-cgroup-trace.md) confirms
   inspect copies cached `State.Pid`; `RestoreTask` attaches without synchronizing
   that state. Repeated inspect/full ID/StartedAt/RestartCount agreement is not

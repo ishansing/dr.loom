@@ -277,6 +277,12 @@ high-risk taxonomy and audit retention (`research/phase-1/06-r11-audit-vocabular
 
 ### 1. Phase Objective & Scope
 
+**Approved evidence-contract continuation — 2026-11-04:** owner “commit and
+continue” commits report36 as `ff57e61` and selects the proposed owned-launch/
+mode/health evidence contract. Draft evidence ownership, dispatch validity,
+invalidation/recovery/refusal and future acceptance cases; no implementation,
+topology/contract adoption, physical experiment or new live allowance.
+
 **Approved embedded-candidate assessment — 2026-11-04:** owner “Start with the
 recommended approach” selects source-only experimental embedded-containerd
 assessment after `a612c20`. Assess build inclusion, rootless compatibility,
@@ -525,6 +531,12 @@ profile/schema, automatic retry/reuse/quiescence or provider change.
 
 ### 2. Environment & Upstream State
 
+Evidence-contract review reuses report36's hash-checked pinned Moby sources and
+scanner. Check only missing load-bearing config/reload/client-lifetime facts via
+bounded official pinned source (256KiB/body, identity/no redirects,20-second network
+operation timeout). No artifact/installed-config/runtime/manager inspection or
+source execution. Runtime/SDK/provider/dependency choices unchanged.
+
 Embedded assessment retains Docker29.9.2/API1.56, pinned Moby
 `0367cbeb49b9d98cb0b4f51e95f7b54b4803e76c` and its vendored dependencies;
 SDK1.4.0 remains uninstalled/providers disabled. Reuse hash-checked private source
@@ -729,6 +741,14 @@ Lost-reply baseline: native221/3,528 at100% functions/98.59% lines; portable201/
 closes only its response connection after an actual successful stop acknowledgement.
 
 ### 3. Architecture & File Manifest
+
+Add `research/pi/37-p2-owned-runtime-evidence-contract.md`; update SPEC/ADR-029/
+observer pointer only. Parent traces existing backend/HTTP/launch/recovery seam and
+owns draft; research-skill delegate returns private config/reload/client facts,
+parent independently checks them. No code/test/schema/config/lock/unit/exports
+changes; preserve all tracked history and existing private evidence. New0700/0600
+working evidence under `/tmp/opencode/loom-evidence-contract` and delegate-only
+`/tmp/opencode/loom-contract-delegate`.
 
 Add `research/pi/36-p2-embedded-candidate-assessment.md`; update SPEC, ADR-029 and
 observer pointer only. Research-skill delegate investigates build/rootless/test
@@ -1078,6 +1098,12 @@ uncertain-stop/post-delta/native-observation facts in existing private result da
 
 ### 4. Test Plan & Coverage Matrix
 
+Evidence-contract matrix maps build/launch/handler/mode/client/server/worker facts
+to source, owner and refusal. Cover config reload, object health loss without
+process exit, preflight→dispatch change, in-flight uncertainty/controller crash,
+replacement/legacy bindings and concurrent recovery. Separate pre-dispatch samples
+from impossible atomic remote cancellation; no test presence/execution conflation.
+
 Embedded source matrix: inclusion/exclusion tags and packaging defaults; rootless
 bootstrap/snapshot/task/event test scope; server/client failure/reconnect; daemon/
 controller crash and surviving shims; durable generation and unknown outcomes.
@@ -1326,6 +1352,12 @@ an operation that never executed. Repeat the same recovery corpus three times.
 
 ### 5. Security, Observability & Edge Cases
 
+Contract stays inactive; no caller-supplied PID/path/generation/verified flag can
+authenticate a runtime. Build/launch evidence is distinct from object validity,
+worker containment and service availability. No assumption of omniscient continuous
+health or atomic check+remote effect. Preserve unknown outcomes and no-replay fences.
+No runtime/manager/API/proc/FD/socket, credentials/cache/env/user data inspection.
+
 Source assessment does not waive trusted daemon/handler identity, effective mode,
 current init/original cgroup/OCI/delegation or writer lifetime. Draft an in-process
 evidence alternative only, no contract activation or duplicated dockerd pidfd as
@@ -1547,6 +1579,12 @@ Finally restores only private proxy mode before existing owned cleanup on failur
 
 ### 6. Blast Radius & Rollback Plan
 
+Design-only; existing backend/data/images/containers/workspace and prior failures
+untouched. Proposed evidence contract grants no effect or lifecycle capability.
+No new upstream endpoint/proxy, mode activation, native observer, data migration,
+phase/authority advancement or automatic commit/push/publication. Unsupported
+evidence must stop the proposal, never trigger a workaround or permission expansion.
+
 Documentation only; no feature enablement, build/install, restart, new daemon,
 container lifecycle, workspace/storage reuse/migration/deletion, grants or spending.
 Retain ADR-029 Proposed and current backend unchanged. Return candidate suitability
@@ -1719,6 +1757,13 @@ effects and evidence. Even confirmed stopped remains unknown/unqualified and all
 reuse/reset/native-action fences survive; no production recovery code changes.
 
 ### 7. Definition of Done (DoD)
+
+Evidence-contract DoD: `git diff --check`; verified pinned Gitleaks on four changed
+documents/private text; source/hash/citation checks, local links/anchors/seven active
+sections/29 ADRs/Proposed status/canonical casing, unchanged tracked history/private
+modes. Record exact exceptions/failures/results, review full diff and final hashes.
+Application lint/typecheck/tests/coverage/dependency/native gates N/A (design only),
+not qualification. No new executed physical or synthetic acceptance claim.
 
 Embedded-assessment DoD: `git diff --check`; hash-verified Gitleaks8.30.1 on four
 documents/private text; verify source manifests/bounds/critical citations, local
@@ -3792,6 +3837,47 @@ protected review and research25–29/probe bytes; source hashes/bounds/private m
 `git diff --check`. Full task diff reviewed; final document hashes retained privately.
 App/native/typecheck/coverage/dependency/collector checks N/A/not run.
 Notes uncommitted, no publication/human approval or phase closure.
+
+#### Owned-runtime evidence-contract execution — 2026-11-04
+
+Owner “commit and continue” commits report36 as `ff57e61`, then selects report37's
+inactive owned-launch/mode/health evidence contract. Parent traces current pathname-
+based `dockerJson`, image-only backend preflight, separate attach transport, all
+create/inspect/start/shared stop paths and durable domain/hash fields. A probe's
+identity check cannot automatically bind later request connections. Proposed seam
+stays in existing backend/transport module; no generic manager/supervisor/registry,
+caller-mintable verified flag or PID/generation capability.
+
+Draft distinguishes qualified construction/identity from service availability and
+effect outcome. No omniscient continuous-health lease, atomic precheck+remote effect
+or socket-abort rollback. Availability error closes new dispatch without falsely
+asserting a new identity; possibly dispatched effects remain unknown, never blindly
+replayed. Current-init/final-OCI/original-cgroup/delegation/writer proof stays separate;
+legacy rows may not be rebound or backfilled. All acceptance matrix cases unexecuted.
+
+Pinned reload source supports startup-selected binding only under the inspected
+route: feature map can reload without reselecting mode/client/dialer/address;
+false/absent startup feature does not exclude executable-not-found embedded fallback.
+Current feature/config/log/notification is not effective-startup attestation.
+Runtime definitions, live-restore and namespace/timeout assumptions can separately
+change; material drift closes affected admission even with the same transport.
+Delegate16 reused/four new source bodies; parent checks20 hashes and independently
+re-fetches/matches all four new files. No global mutation audit/health guarantee.
+Concrete authenticated startup/construction and actual-request connection evidence
+remain unestablished; specify supported acquisition or return unsupported before
+any code/physical experiment.
+`python3 -I -B /tmp/opencode/loom-evidence-contract/validate.py` exits0: four
+document/16 private-text verified Gitleaks8.30.1 scans;61 local links/anchors/six
+code-line citations/eight pinned-source citation ranges;153 protected tracked-file
+hashes;20 source hashes/four independent source matches; seven sections/29 unique
+ADRs/Proposed status/canonical casing, private modes and `git diff --check`.
+Six previously verified exact protected-file SHA256 values allowlisted for starting
+manifest only/default rules elsewhere, no broader scanner exclusion. Full diff
+reviewed; final document hashes retained and separately scanned after recheck.
+No app/schema/CLI/config/profile/contract activation, live/artifact inspection,
+runtime/container lifecycle, provisioning, provider/spend or phase effects. ADR-029
+Proposed; application lint/typecheck/tests/coverage/dependency/native gates N/A to
+design documents, not passes. No automatic follow-on commit/push/publication.
 
 #### Embedded-candidate assessment execution — 2026-11-04
 

@@ -2685,3 +2685,55 @@ exclusion. Rejected one-byte source overflow remains recorded, not retroactively
 qualified by gates. Full diff reviewed; final document hashes separately scanned/
 retained. Application/native/lint/typecheck/tests/coverage/dependency gates N/A for
 source-only documents. No physical or release qualification; notes uncommitted.
+
+**Approved evidence-contract continuation — 2026-11-04:** owner “commit and
+continue” commits report36 as `ff57e61`, then selects the proposed trusted owned-
+launch/mode/health evidence contract. Draft report37, not runtime/contract adoption
+or implementation. Update all seven active sections before research; delegate
+returns narrowly scoped pinned config/reload/client-lifetime facts, parent checks
+critical sources and owns report/governance. Existing backend/schema/profile/
+worker/cgroup/unknown-outcome requirements unchanged. No live/artifact inspection,
+provider/spend/build/install/source execution, physical experiment, lifecycle,
+commit/push/publication or G2 advancement follows. ADR-029 remains Proposed.
+
+**Evidence-contract design findings — 2026-11-04:** draft report37 locates the
+future interface in existing backend/transport module; current `dockerJson` and
+attach address endpoints independently and backend preflight returns image ID, not
+a retained runtime capability. Therefore actual request connections need binding,
+not only one successful probe. No new supervisor/generic registry/schema introduced.
+Build/launch/handler/construction validity, sampled availability and effect outcome
+are distinct: service failure need not mean a different identity, but closes new
+dispatch and cannot prove a possibly dispatched effect absent. Precheck is not an
+atomic remote guard, abort is not rollback, health success not a future lease.
+Preserve immutable new-domain reference requirement/no legacy backfill, independently
+authorized identity-qualified stop-only recovery and all worker/cgroup/writer gates.
+No evidence acquisition method assumed; contract remains inactive until sources
+and owner approve one. Source addendum/documentary checks pending.
+
+**Reload evidence — 2026-11-04:** report37 records that inspected daemon reload
+can replace feature maps while retaining startup-selected primary client/dialer/
+address binding; not literal object immutability or global mutation proof. Current
+feature values/log/reload notification cannot attest the actual startup branch;
+false/absent startup feature may still embed after missing executable fallback.
+Reload can alter runtime/default/namespace/live-restore/timeout assumptions without
+changing primary transport; close affected admission on unknown/material drift.
+Separate identity validity from availability and uncertain effects. Delegate16
+reused/four new pinned sources; parent verifies20 hashes and independently matches
+the four new bodies. No new exposed observation mechanism established. Next owner
+choice: concrete supported acquisition design under owned platform launch for
+startup/construction plus actual-request identity, or an upstream observation
+contract. No generic metadata retry/provisioning/code/native experiment follows.
+
+**Evidence-contract verification — 2026-11-04:** [Report37](research/pi/37-p2-owned-runtime-evidence-contract.md)
+is an inactive draft, not an acquired capability or native observer change.
+`python3 -I -B /tmp/opencode/loom-evidence-contract/validate.py` exits0: four
+document/16 private-text verified Gitleaks8.30.1 scans;61 local links/anchors/six
+repository code-line/eight upstream source citation ranges;153 protected tracked
+hashes,20 source hashes/four independent matches; seven sections/29 unique ADRs/
+Proposed status/canonical casing, private modes and whitespace. Starting manifest
+only uses the same six exact verified SHA256 false-positive exceptions; default
+rules everywhere else, no blanket exclusion. Full diff reviewed; final document
+hashes separately scanned/retained. App lint/typecheck/tests/coverage/dependency/
+native gates N/A (design only), no executed qualification. No live effects,
+implementation, further commit/push/publication or G2/reuse/reset/phase authority.
+Notes uncommitted; acquisition mechanism/owner decision remain open.

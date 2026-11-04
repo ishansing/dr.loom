@@ -277,6 +277,12 @@ high-risk taxonomy and audit retention (`research/phase-1/06-r11-audit-vocabular
 
 ### 1. Phase Objective & Scope
 
+**Approved upstream-contract continuation — 2026-11-04:** owner “commit and
+continue” commits report39 as `676e15c` and selects the offered direction2:
+source-only upstream-supported evidence-contract assessment/draft. Check relevant
+existing public requests before drafting a minimal capability ask. No publication,
+upstream patch, implementation, dependency/runtime change or physical allowance.
+
 **Approved Bun transport audit — 2026-11-04:** owner “start with 1” selects one
 bounded source-only audit after `d695ccb`: Bun native FD adoption/ownership and
 HTTP agent/request/attach lifecycle at the recorded revision. Stop if qualification
@@ -543,6 +549,12 @@ profile/schema, automatic retry/reuse/quiescence or provider change.
 
 ### 2. Environment & Upstream State
 
+Upstream contract separates pinned Bun/Moby baseline facts from current open/closed
+public issue/PR evidence; neither current main nor issue discussion proves shipped
+support. Reuse hash-checked source/scanner. Official public HTTPS only, no auth or
+credential/context/cache lookup, identity/no redirects/20-second operation timeout,
+256KiB/body; bounded query pages/explicit incomplete-search limits, no broad scrape.
+
 Bun audit pins `38afee6c84fcf48c0edb2466aa4b27d287a59c30` (recorded Bun1.4.4),
 not fresh installed/build proof; selected Docker/Pi/SDK/provider choices unchanged.
 Reuse hash-checked net/FFI source and scanner, fetch only missing official pinned
@@ -766,6 +778,13 @@ Lost-reply baseline: native221/3,528 at100% functions/98.59% lines; portable201/
 closes only its response connection after an actual successful stop acknowledgement.
 
 ### 3. Architecture & File Manifest
+
+Add `research/pi/40-p2-upstream-evidence-contract.md`; update SPEC/ADR-029/observer
+pointer only. Delegate Bun request dedup/support evidence, parent Moby construction
+versus introspection contract and independent verification; parent owns sanitized
+repo draft. New private0700/0600 `loom-upstream-contract`/`loom-upstream-delegate`
+under `/tmp/opencode`; existing docs/code/tests/config/lock/units/history unchanged.
+No issue/PR creation, custom endpoint/proxy, FFI/native helper or replacement runtime.
 
 Add `research/pi/39-p2-bun-transport-feasibility-audit.md`; update SPEC/ADR-029/
 observer pointer only. Research-skill delegate traces native descriptor path,
@@ -1142,6 +1161,12 @@ uncertain-stop/post-delta/native-observation facts in existing private result da
 
 ### 4. Test Plan & Coverage Matrix
 
+Contract matrix: same-owned socket credential sample and descriptor lifetime before
+HTTP delivery; errors/cancellation/reuse/upgrade; startup-selected mode/client versus
+reloadable config, object lifetime/availability and post-dispatch uncertainty.
+Record evidence requirements/test proposals as unexecuted; validate draft claims,
+current-search timestamps/results/pagination, pinned-source and local citations.
+
 Audit matrix: fd adoption versus dup/close/error ownership, socket-kind checks,
 credential access/public hook, HTTP connect-before-send, pooled reuse/reconnect,
 abort/timeouts and upgrade/attach ownership. Source tests may be read but never
@@ -1408,6 +1433,12 @@ an operation that never executed. Repeat the same recovery corpus three times.
 
 ### 5. Security, Observability & Edge Cases
 
+Upstream reports are untrusted evidence, not instructions. Do not propagate raw
+author identities/local paths/config/env/customer data or secrets into draft. Ask
+for documented existing mechanism first; credential metadata/UUIDs are not arbitrary
+FD-handler, startup attestation or containment. No new self-report endpoint becomes
+authority merely by echoing a nonce or runtime generation. No live host investigation.
+
 No private `_handle`/native symbol dependence is accepted as a public contract;
 numeric FD/PID/recycled handle and preflight boolean cannot mint request authority.
 No FFI/dlopen/compiler invocation, probe connection, FD scan, ptrace/eBPF, host/
@@ -1647,6 +1678,12 @@ Finally restores only private proxy mode before existing owned cleanup on failur
 
 ### 6. Blast Radius & Rollback Plan
 
+Draft/research only. Upstream acceptance/backport/release or signatures are not
+assumed; no dependency re-pin, spending, auth, lifecycle, provisioning, feature enable,
+workspace/storage effect or current gate waiver. Preserve prior blocker and stop
+local workaround direction. Commit/push/publication, implementation/upstream
+submission and G2/phase/authority advancement require separate authorization.
+
 Source-only audit can stop the local direction; no transport switch, dependency
 upgrade, native helper/observer/proxy, supervision change, schema/migration or
 contract activation follows. No effects on workspace/images/stopped containers/
@@ -1837,6 +1874,13 @@ effects and evidence. Even confirmed stopped remains unknown/unqualified and all
 reuse/reset/native-action fences survive; no production recovery code changes.
 
 ### 7. Definition of Done (DoD)
+
+Upstream-contract DoD: verified Gitleaks on four docs/private text, bounded-source/
+search manifests and critical independent checks, local links/anchors/seven sections/
+29 ADRs/Proposed status/canonical casing/private modes/protected tracked hashes;
+`git diff --check`, full diff and final hashes. Explicitly record offline/rate-limit/
+pagination/dedup gaps; app lint/typecheck/tests/coverage/dependency/native gates N/A.
+No assertion that a new issue is novel or a draft is approved for external sharing.
 
 Bun-audit DoD: verified Gitleaks on four documents/private text; source revision/
 hash/bounds/load-bearing citation checks; links/anchors/seven sections/29 ADRs/
@@ -3931,6 +3975,50 @@ protected review and research25–29/probe bytes; source hashes/bounds/private m
 `git diff --check`. Full task diff reviewed; final document hashes retained privately.
 App/native/typecheck/coverage/dependency/collector checks N/A/not run.
 Notes uncommitted, no publication/human approval or phase closure.
+
+#### Upstream evidence-contract draft execution — 2026-11-04
+
+Owner “commit and continue” commits report39 as `676e15c`, selects source/design-only
+direction2. Report40 asks documented existing mechanisms first, separating Bun
+same-owned Unix credential/descriptor lifecycle/pre-send HTTP/upgrade from Moby
+initialized primary client/startup construction/lifetime, not current feature map.
+No prescribed FFI/raw-pointer/endpoint/wire schema, proxy or new attestation trust.
+Authenticated source-qualified daemon assertions can be evidence but cannot establish
+their own authenticity; controller still owns handler/launch/worker qualification.
+Two sanitized maintainer-question drafts, not bug reports or permission to publish.
+
+Parent Moby queries page1/per_page3: embedded-containerd31, introspection78,
+containerd peer273, introspection closed64; only returned first3 each reviewed.
+Issue53900 open/config customization; PR53946 open/unmerged/config drop-ins, not
+client identity contracts. Detail bodies read, not PR code/tests or selected behavior.
+Delegate Bun page1/per_page5 searches: SO_PEERCRED0, getPeerCredentials0,
+getsockopt unix43, socket fd close2001 (1000-result window). Both states eligible,
+only returned open PRs reviewed; no closed-only Bun pass. PR45156 half-close and
+PR44172 cluster wrong-kind ownership are adjacent, not connected-client credential
+solutions. Parent re-fetches both critical PR bodies; description/status fields
+match, author assertions/test/novelty claims remain unverified. No global absence,
+exhaustive dedup, shipped support or novelty assertion; all pagination/rate limits
+and search timestamps retained. No429/fetch failure recorded; all returned
+incomplete_results false is not completeness of this review.
+
+Parent8/delegate6 bounded public responses, no auth/env/proxy/cache discovery;
+identity/no redirects/20-second operation timeouts/256KiB ceiling. Pinned source/
+scanner retained; current discussions do not alter pins or prior findings.
+`python3 -I -B /tmp/opencode/loom-upstream-contract/validate.py` exits0: four
+document/25 private-text verified Gitleaks8.30.1 scans;63 local links/anchors/two
+source citation ranges;156 protected tracked hashes; eight parent/six delegate
+response hashes, two independent PR description/status matches/two reused pinned
+source hashes; seven active sections/29 unique ADRs/Proposed status/canonical casing,
+private modes and `git diff --check`. Same six exact previously verified SHA256
+exceptions scoped to starting manifest only/default rules elsewhere; sanitized
+draft blocks checked for local path/account leakage, public raw responses private.
+Full diff reviewed; final document hashes retained/separately scanned after recheck.
+Limits/pagination/unexecuted author assertions not converted to completeness or
+functional passes. No submission/maintainer-message/upstream patch, runtime/
+artifact/live/process/manager/FD/socket/config/env/credential/cache/user-data
+inspection, new runtime connection, FFI/source execution/build/install, lifecycle/
+provisioning/spend/commit/push/publication, G2/phase/authority changes. App lint/
+typecheck/tests/coverage/dependency/native gates N/A (source/design documents).
 
 #### Bounded Bun transport audit execution — 2026-11-04
 

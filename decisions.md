@@ -2835,3 +2835,49 @@ App lint/typecheck/tests/coverage/dependency/native gates N/A (source documents)
 not ownership/cancellation/HTTP conformance. No implementation, live/artifact/runtime
 inspection, native loading/build/install, lifecycle, spending, commit/push/publication
 or G2/phase/authority advancement. Notes uncommitted; upstream direction unselected.
+
+**Approved upstream-contract continuation — 2026-11-04:** owner “commit and
+continue” commits report39 as `676e15c`, selects offered direction2 for source-only
+upstream-supported evidence-contract assessment and sanitized draft, not submission
+or code. Update all seven active sections; bounded official public dedup searches
+across open/closed requests plus pinned source claims. Delegate Bun evidence only,
+parent Moby/design/independent checks and repository deliverable ownership. No auth/
+credential/cache lookup, host/runtime/artifact/FD/socket inspection, source execution,
+build/install, FFI/helper/proxy, upstream patch/publication or phase/effect authority.
+Current provider/runtime/storage/history unchanged; ADR-029 remains Proposed.
+
+**Upstream-contract findings — 2026-11-04:** report40 separates Bun supported
+same-owned Unix credential/descriptor cancellation/adoption/HTTP gate/upgrade from
+Moby initialized-primary-client/startup-construction/reload/reconnect/lifetime
+observations; controller trust/launch/handler/worker proofs remain independent.
+Ask for existing documented mechanisms before new code; no FFI/raw-pointer/proxy/
+endpoint/ABI/wire schema demanded. Two sanitized unsubmitted maintainer questions,
+not reproduced bugs or independent attestation from nonce/UUID/address/self-report.
+Parent Moby searches page1/per_page3 totals31/78/273/64 (last closed-only);
+issue53900 open and PR53946 open/unmerged concern config customization/drop-ins,
+not a selected identity contract. Delegate Bun page1/per_page5 totals0/0/43/2001; only
+returned results, no closed-only pass,1000-result search window limits broad query.
+Related PR45156 adopted half-close/PR44172 cluster wrong-kind ownership both open/
+unmerged; parent independently matches description/status fields, not functional
+correctness or tests. No shipped support/API absence/new-request novelty or complete
+dedup claim. Parent8/delegate6 bounded unauthenticated public responses, all hashes/
+limits/pagination/timestamps retained; public account metadata/raw logs stay private.
+No current-main/pin change or external publication/implementation authority.
+Documentary/security gates pending; local workaround stopped, ADR-029 Proposed.
+
+**Upstream-contract verification — 2026-11-04:** [Report40](research/pi/40-p2-upstream-evidence-contract.md)
+contains sanitized unsubmitted Bun/Moby guidance questions and an unexecuted
+acceptance matrix, not implementation or proof of novel issues. `python3 -I -B
+/tmp/opencode/loom-upstream-contract/validate.py` exits0: four document/25 private-
+text verified Gitleaks8.30.1 scans;63 local links/anchors/two source citation ranges;
+156 protected tracked hashes; eight parent/six delegate response hashes/two independent
+PR description/status matches/two reused pinned sources; seven sections/29 unique
+ADRs/Proposed status/canonical casing/private modes/whitespace. Starting manifest
+alone uses six exact previously verified SHA256 exceptions, default rules elsewhere.
+Sanitized draft blocks checked for local path/account leakage; raw responses private.
+Full diff reviewed; final document hashes separately scanned/retained. Search
+pagination/terminology/state limits and author assertions remain unverified beyond
+reported metadata; app lint/typecheck/tests/coverage/dependency/native checks N/A
+(source/design docs). No publication/contact/patch, live effects, pin/dependency
+change, spending, commit/push, G2/phase/reuse/reset/authority advancement. Drafts
+await owner review; notes uncommitted, local workaround direction still stopped.

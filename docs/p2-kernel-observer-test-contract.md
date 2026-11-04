@@ -145,6 +145,11 @@ Before opening worker handles, establish these relationships:
   from native peer/descriptor acquisition. An asynchronous `socket` listener or
   early factory return is not a before-send identity gate. No transport or native
   observer implementation/physical allowance follows from source feasibility.
+  [Unsubmitted upstream evidence-contract draft](../research/pi/40-p2-upstream-evidence-contract.md)
+  separates supported same-socket credential/ownership semantics from initialized
+  client/startup-construction observation. Related open PRs/current searches are
+  not pinned support or authentication. No issue submission, code, dependency
+  upgrade, new runtime query or admission/containment waiver follows.
   [Pinned source trace](../research/pi/21-p2-moby-pid-cgroup-trace.md) confirms
   inspect copies cached `State.Pid`; `RestoreTask` attaches without synchronizing
   that state. Repeated inspect/full ID/StartedAt/RestartCount agreement is not

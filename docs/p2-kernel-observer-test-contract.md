@@ -145,6 +145,10 @@ Before opening worker handles, establish these relationships:
   from native peer/descriptor acquisition. An asynchronous `socket` listener or
   early factory return is not a before-send identity gate. No transport or native
   observer implementation/physical allowance follows from source feasibility.
+  [Startup-reconciliation design](../research/pi/42-p2-startup-reconciliation-design.md)
+  keeps startup read-only (audit-and-fence) with explicit per-domain stop-only
+  recovery as the sole recovery effect. No automatic dispatch, adoption,
+  quiescence or fence release follows; native admission remains blocked.
   [Unsubmitted upstream evidence-contract draft](../research/pi/40-p2-upstream-evidence-contract.md)
   separates supported same-socket credential/ownership semantics from initialized
   client/startup-construction observation. Related open PRs/current searches are

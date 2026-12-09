@@ -277,6 +277,12 @@ high-risk taxonomy and audit retention (`research/phase-1/06-r11-audit-vocabular
 
 ### 1. Phase Objective & Scope
 
+**Startup-reconciliation design — 2026-12-09:** “commit and continue” after
+report41 selects a design-only contract for production startup reconciliation.
+Define audit/fence/stop-only behavior reusing existing semantics; no automatic
+recovery implementation, CLI verb, schema change or live dispatch. Native
+admission stays blocked on upstream transport evidence regardless of design.
+
 **Approved image-signature research — 2026-12-09:** owner selects source-only
 research on verifying the `oven/bun:1.4.4-slim` provenance attestation
 (Sigstore/cosign policy, signing identity, offline limits). No tool install,
@@ -561,6 +567,12 @@ profile/schema, automatic retry/reuse/quiescence or provider change.
 
 ### 2. Environment & Upstream State
 
+Design traces current launcher/store/CLI source on this branch only. No Docker
+lab, daemon, socket, process or runtime inspection; upstream Bun/Moby issues
+(50322/54399) remain open without replies at design time and are not treated
+as shipped contracts. Backend qualification prerequisites from report37/38
+still apply unchanged.
+
 Signature research reuses the verified registry facts (index/amd64 digests and
 attestation referrer recorded 2026-12-09) plus official Sigstore/Docker/BuildKit
 docs and the pinned Bun release workflow as public evidence. No cosign/other
@@ -803,6 +815,11 @@ Lost-reply baseline: native221/3,528 at100% functions/98.59% lines; portable201/
 closes only its response connection after an actual successful stop acknowledgement.
 
 ### 3. Architecture & File Manifest
+
+Add `research/pi/42-p2-startup-reconciliation-design.md`; update SPEC, observer
+pointer and decisions only. Parent traces `runner-launch.ts` admission/stop-only
+paths, store unresolved inventory and CLI surface. No code/tests/schema/config/
+lockfile changes.
 
 Add `research/pi/41-p2-image-signature-verification.md`; update SPEC, the P2
 contract manifest row and decisions pointer only. Delegate researches
@@ -1196,6 +1213,11 @@ uncertain-stop/post-delta/native-observation facts in existing private result da
 
 ### 4. Test Plan & Coverage Matrix
 
+Design matrix (unexecuted): startup audit with zero/one/many unresolved domains,
+bound vs unbound creates, foreign/corrupt inventory, backend unavailable or
+replaced, lost stop ACK, concurrent operators, kill/lease revoked. Future
+implementation must prove no start/retry/extra budget/quiescence in all cases.
+
 Research validation: bind attestation digest/subject, builder run/workflow and
 signing identity to primary sources; state what cosign/keyless verification
 would require (network, identity, policy fields) and what remains unverified
@@ -1478,6 +1500,12 @@ an operation that never executed. Repeat the same recovery corpus three times.
 
 ### 5. Security, Observability & Edge Cases
 
+Startup must never authenticate a replacement backend by pathname, adopt by
+name/labels, revive leases, or convert stopped/unknown into quiescence.
+Reconciliation output is redacted inventory state only; raw backend errors and
+identities beyond durable bound IDs are not persisted. Authority to stop stays
+separate from authority to execute.
+
 An attestation's presence is not authenticity: signature, certificate identity,
 transparency-log inclusion and builder/workflow binding must each be verified
 or recorded unverified. No tool download/execution, image pull, container run,
@@ -1735,6 +1763,11 @@ Finally restores only private proxy mode before existing owned cleanup on failur
 
 ### 6. Blast Radius & Rollback Plan
 
+Design only; no startup hook, CLI verb, scheduler, daemon/container lifecycle or
+data migration. Existing explicit stop-only recovery remains the sole recovery
+effect and is unchanged. A future implementation needs its own SPEC/test-first
+package and lab qualification; rollback is discarding this design.
+
 Research/docs only; registry state, images, workspace, containers and runtime
 are untouched. No trust policy is adopted and the image remains unqualified for
 untrusted runtime until a separately approved verification run succeeds.
@@ -1942,6 +1975,11 @@ effects and evidence. Even confirmed stopped remains unknown/unqualified and all
 reuse/reset/native-action fences survive; no production recovery code changes.
 
 ### 7. Definition of Done (DoD)
+
+Reconciliation-design DoD: report42 traces current admission/stop-only/store/CLI
+seams, states startup audit/fence/explicit-stop contract with refusal cases;
+SPEC/decisions/observer pointer updated; `git diff --check` and lint pass. No
+implementation claim; app tests/coverage/native gates N/A (design docs).
 
 Signature-research DoD: report41 binds attestation→builder→workflow→signing
 identity from primary sources or records each missing link; SPEC/contract row

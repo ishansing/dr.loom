@@ -2901,6 +2901,14 @@ Builder signing — so no Fulcio identity can be pinned from source and
 attestation-signature existence/Docker Hub discovery remain unknown. Command
 shape recorded unexecuted with strict Rekor/SCT defaults; image stays
 unqualified for untrusted runtime. No install/pull/run/commit authority implied.
+
+**Startup-reconciliation design — 2026-12-09:** [Report42](research/pi/42-p2-startup-reconciliation-design.md)
+recommends audit-and-fence at startup with explicit per-domain stop-only
+recovery as the sole recovery effect. No automatic start/adopt/delete/retry,
+batch dispatch, lease revival, budget draw, quiescence or fence release.
+Implementation (read-only audit surface, eventual CLI verb) stays blocked
+behind upstream transport evidence and a separate test-first/lab package;
+existing busy-fence and `stopSyntheticDomain` semantics unchanged.
 ## [ADR-030] - 2026-12-09 (Collaboration and multi-agent readiness)
 
 **Title:** One integrator, one writer per worktree, AGENTS.md canonical.

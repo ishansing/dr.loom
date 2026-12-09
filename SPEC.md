@@ -277,6 +277,12 @@ high-risk taxonomy and audit retention (`research/phase-1/06-r11-audit-vocabular
 
 ### 1. Phase Objective & Scope
 
+**Approved image-signature research — 2026-12-09:** owner selects source-only
+research on verifying the `oven/bun:1.4.4-slim` provenance attestation
+(Sigstore/cosign policy, signing identity, offline limits). No tool install,
+image pull, container run, dependency re-pin or trust decision. Record a
+bounded verification procedure or explicit blocker in report41.
+
 **Approved upstream publication — 2026-12-09:** owner approves publishing both
 sanitized report40 maintainer questions (Bun same-socket credentials/ownership;
 Moby initialized-client evidence) after the collaboration-readiness merge.
@@ -555,6 +561,13 @@ profile/schema, automatic retry/reuse/quiescence or provider change.
 
 ### 2. Environment & Upstream State
 
+Signature research reuses the verified registry facts (index/amd64 digests and
+attestation referrer recorded 2026-12-09) plus official Sigstore/Docker/BuildKit
+docs and the pinned Bun release workflow as public evidence. No cosign/other
+tool is installed or executed; no registry auth beyond anonymous pull-scope
+metadata already used. Current-main/workflow claims never prove the pinned
+release's signing path without revision binding.
+
 Publication re-checks dedup immediately before posting with authenticated `gh`
 search (bounded queries/results recorded); pinned Bun/Moby source facts stay
 unchanged and current issue state never proves shipped support. No credentials,
@@ -790,6 +803,11 @@ Lost-reply baseline: native221/3,528 at100% functions/98.59% lines; portable201/
 closes only its response connection after an actual successful stop acknowledgement.
 
 ### 3. Architecture & File Manifest
+
+Add `research/pi/41-p2-image-signature-verification.md`; update SPEC, the P2
+contract manifest row and decisions pointer only. Delegate researches
+Sigstore/cosign policy privately; parent binds it to the pinned Bun release
+workflow and registry attestation facts. No code/tests/lock/config changes.
 
 Publication package: two upstream issues created from report40 drafts (bodies
 staged privately under `/tmp/opencode`), plus SPEC/decisions records of numbers,
@@ -1178,6 +1196,11 @@ uncertain-stop/post-delta/native-observation facts in existing private result da
 
 ### 4. Test Plan & Coverage Matrix
 
+Research validation: bind attestation digest/subject, builder run/workflow and
+signing identity to primary sources; state what cosign/keyless verification
+would require (network, identity, policy fields) and what remains unverified
+without executing it. No signature, vulnerability or runtime pass is claimed.
+
 Publication validation: pre-post dedup searches, `gh issue create` URL/number
 capture, post-create state read-back, `git diff --check` and repo lint. Contract
 acceptance cases remain proposed/unexecuted; no upstream test/code is run and no
@@ -1455,6 +1478,12 @@ an operation that never executed. Repeat the same recovery corpus three times.
 
 ### 5. Security, Observability & Edge Cases
 
+An attestation's presence is not authenticity: signature, certificate identity,
+transparency-log inclusion and builder/workflow binding must each be verified
+or recorded unverified. No tool download/execution, image pull, container run,
+credential/cache inspection or trust-store modification. A failed/unknown
+verification keeps the pending gate closed.
+
 Published text is the sanitized drafts only: no author identities beyond the
 posting account, local paths, raw configs/env, credentials, caches, customer data
 or private logs. Issues ask for existing documented mechanisms first and claim
@@ -1706,6 +1735,11 @@ Finally restores only private proxy mode before existing owned cleanup on failur
 
 ### 6. Blast Radius & Rollback Plan
 
+Research/docs only; registry state, images, workspace, containers and runtime
+are untouched. No trust policy is adopted and the image remains unqualified for
+untrusted runtime until a separately approved verification run succeeds.
+Rollback is reverting the research docs.
+
 External effect is limited to two public issues; they can be commented/closed
 by maintainers or the posting account if wrong. No dependency, runtime, data,
 workspace or phase effects. Local workaround direction stays stopped regardless
@@ -1908,6 +1942,11 @@ effects and evidence. Even confirmed stopped remains unknown/unqualified and all
 reuse/reset/native-action fences survive; no production recovery code changes.
 
 ### 7. Definition of Done (DoD)
+
+Signature-research DoD: report41 binds attestation→builder→workflow→signing
+identity from primary sources or records each missing link; SPEC/contract row
+updated; `git diff --check` and repo lint pass. No verification execution or
+trust claim. App tests/coverage/dependency/native gates N/A (research docs).
 
 Publication DoD: dedup re-check recorded; both issues created and read back
 (number/URL/state); SPEC execution record + decisions entry updated; `git diff
@@ -4058,6 +4097,18 @@ artifact/live/process/manager/FD/socket/config/env/credential/cache/user-data
 inspection, new runtime connection, FFI/source execution/build/install, lifecycle/
 provisioning/spend/commit/push/publication, G2/phase/authority changes. App lint/
 typecheck/tests/coverage/dependency/native gates N/A (source/design documents).
+
+#### Image signature research execution — 2026-12-09
+
+Owner selects source-only signature research. Delegate (8 official bodies)
+establishes SLSA v1 predicate token `slsaprovenance1`, keyless identity+issuer
+requirements and strict Rekor/SCT defaults; parent re-fetches and hash-matches
+the cosign command doc. Binding to the pinned workflow stops verification:
+no cosign step, no `id-token: write`, plain build-push-action (not GitHub
+Builder signing), so no parent-bound Fulcio identity exists to pin and any
+attestation signature/discovery on Docker Hub remains unknown. Report41
+records the not-executed command shape and scoped blocker; image remains
+unqualified. No install/execution/pull/run.
 
 #### Image provenance re-check execution — 2026-12-09
 

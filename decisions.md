@@ -2892,6 +2892,15 @@ Unix credentials before HTTP delivery) and [Moby #54399](https://github.com/moby
 local paths/configs/secrets/logs, code, pins, runtime inspection or authority
 change. Replies remain untrusted until checked against pinned source; local
 workaround direction stays stopped and ADR-029 remains Proposed.
+
+**Image signature research — 2026-12-09:** [Report41](research/pi/41-p2-image-signature-verification.md)
+finds the `oven/bun:1.4.4-slim` SLSA provenance attestation present but signature
+verification not established. Pinned workflow has GPG asset signing only — no
+cosign step, no OIDC `id-token`, plain build-push-action rather than GitHub
+Builder signing — so no Fulcio identity can be pinned from source and
+attestation-signature existence/Docker Hub discovery remain unknown. Command
+shape recorded unexecuted with strict Rekor/SCT defaults; image stays
+unqualified for untrusted runtime. No install/pull/run/commit authority implied.
 ## [ADR-030] - 2026-12-09 (Collaboration and multi-agent readiness)
 
 **Title:** One integrator, one writer per worktree, AGENTS.md canonical.

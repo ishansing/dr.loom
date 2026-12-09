@@ -2892,3 +2892,51 @@ Unix credentials before HTTP delivery) and [Moby #54399](https://github.com/moby
 local paths/configs/secrets/logs, code, pins, runtime inspection or authority
 change. Replies remain untrusted until checked against pinned source; local
 workaround direction stays stopped and ADR-029 remains Proposed.
+## [ADR-030] - 2026-12-09 (Collaboration and multi-agent readiness)
+
+**Title:** One integrator, one writer per worktree, AGENTS.md canonical.
+
+**Status:** Accepted. Owner approved the recommended minimal package on
+2026-12-09 after reviewing the plan. ADR numbers 022–029 are already used on the
+in-flight `feat/p2-isolated-runner` branch, so this record uses ADR-030 to avoid
+a numbering collision when both branches reach `master`.
+
+**Context & Problem Statement:** Loom already has a strong agent playbook,
+seven-section SPEC governance, ADRs, roadmap gates, an Ishan reviewer profile
+and CI. It lacked a newcomer entry point, contributor workflow, PR/issue
+templates, and explicit rules for parallel human/agent worktrees, shared-file
+ownership, task packets and portable-vs-lab test separation. Without those,
+parallel harnesses risk colliding on SPEC/decisions/schema/lockfiles or
+presenting lab/advisory evidence as qualification.
+
+**Options Evaluated:** (1) Recommended minimal package — README, CONTRIBUTING,
+PR/bug templates, small CI hardening, one AGENTS pointer, SPEC record and this
+ADR. (2) Docs-only — defer CI/templates/ADR; cheaper now but leaves PR evidence
+and numbering implicit. (3) Full harness overhaul — new models/configs, several
+custom agents, CODEOWNERS and scheduled automation; rejected as boilerplate
+before any demonstrated need, and owners/permissions are not yet supplied.
+
+**Decision & Rationale:** Adopt option 1. Keep `AGENTS.md` as the single
+canonical instruction source for every harness; harnesses get thin pointers, not
+copied rules. One integrator owns integration and shared governance (`SPEC.md`,
+`decisions.md`, roadmap, CI, lockfiles, schema/store, public exports); every
+writer gets one worktree/branch and an explicit path allowlist; researchers and
+reviewers are read-only from a fixed SHA. Portable CI tests are the parallel-safe
+default; lab-gated evals are integrator-only with dedicated private state. No
+application, schema, dependency, runtime, provider or upstream-submission change
+is authorized by this ADR.
+
+**Consequences & Tech Debt:** New contributors/agents get a short orientation
+path into the heavyweight governance corpus without weakening it. CODEOWNERS,
+branch-protection settings and harness-specific adapters remain deferred until
+maintainer handles and at least two supported harnesses are actually used;
+adding them now would invent ownership and duplicate rules. Verification for
+this package is recorded in the SPEC execution record; an exit-zero check is
+never reported as phase/gate qualification.
+
+**Verification — 2026-12-09:** on `chore/collaboration-readiness` from refreshed
+`origin/master` `bd397e7`, lint/typecheck/143 portable tests (100% functions,
+98.11% lines)/drill/audit and YAML/link checks pass as recorded in SPEC.
+Lab-gated evals and Gitleaks were not run (no private lab state; scanner binary
+unavailable) and are limitations, not passes. Local verification used Bun
+1.4.5 while CI pins 1.4.4. No commit/push/PR or phase authority follows.

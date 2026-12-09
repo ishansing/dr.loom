@@ -4987,8 +4987,20 @@ lab execution retain test-first, preflight, safety and qualification gates.
 - **Baseline/branch:** clean `754a9d5`, `chore/deltadb-research`; G1 remains
   closed in its recorded scope, G2 open. Research is not an approved storage
   migration, architecture replacement, integration, implementation or release.
+- **Collaboration readiness (2026-12-09):** owner approves the recommended minimal
+  package on `chore/collaboration-readiness` from refreshed `origin/master`
+  `bd397e7`. P2 remains paused on its own branch; this package prepares human and
+  multi-harness collaboration without resuming P2, changing runtime behavior or
+  granting phase/effect authority.
 
 ### 1. Phase Objective & Scope
+
+**Collaboration readiness:** add the smallest complete contributor/multi-agent
+surface: root README, contributor workflow, PR/bug templates, minimal CI hardening,
+an `AGENTS.md` pointer and this governance record. The aim is parallel work in
+separate worktrees without collisions on shared governance, schema, lockfile or
+lab state. No application, runtime, schema, dependency, provider, SDK, upstream
+submission or phase-advancement change is authorized.
 
 Determine what DeltaDB actually provides, distinguish first-party documented
 behavior from inferred/undisclosed implementation, evaluate an independently
@@ -5001,6 +5013,13 @@ creation, source copying, runtime installation or prototype is authorized.
 
 ### 2. Environment & Upstream State
 
+Collaboration work targets the existing Linux/Bun1.4.4/Git toolchain and frozen
+lockfile already used by CI. Portable tests are the parallel-safe default;
+`tests/evals/runner-domain.ts` and `runner-preflight.ts` remain lab-gated by
+explicit `LOOM_LAB_*` private state and are integrator-only. No new dependency,
+model/provider config, secret store or harness-specific rule duplicate is added;
+`AGENTS.md` remains canonical across harnesses.
+
 Loom uses Bun/SQLite schema5 and accepted local WAL/FULL authority, immutable
 audit/evidence, lease fencing, effect outbox and exact-hash verification. Pi owns
 runtime conversations/journals; Loom owns authority and completion. Delta's public
@@ -5010,6 +5029,12 @@ use official docs/blogs/repos/specs, record source availability/license gaps,
 and do not treat marketing examples or current roadmap as shipped guarantees.
 
 ### 3. Architecture & File Manifest
+
+Collaboration package files only: `README.md`, `CONTRIBUTING.md`,
+`.github/pull_request_template.md`, `.github/ISSUE_TEMPLATE/bug_report.yml`,
+`.github/workflows/ci.yml` permission/concurrency/timeout only, one `AGENTS.md`
+pointer, this SPEC record and ADR-030 in `decisions.md`. No `src/`, `tests/`,
+schema, `package.json`, `bun.lock`, framework pin, unit or runtime data changes.
 
 - `research/deltadb/01-product-research.md`: first-party product/design evidence,
   source inventory, known/unknown implementation and clean-room/license limits.
@@ -5025,6 +5050,13 @@ and do not treat marketing examples or current roadmap as shipped guarantees.
 
 ### 4. Test Plan & Coverage Matrix
 
+Collaboration validation: check changed Markdown links/anchors and YAML syntax;
+run the portable gate in order — `bun run lint`, `bun run check`, `bun test`,
+`bun run drill`, `bun audit` — and record exact results/limits. Lab-gated suites
+stay N/A unless the integrator explicitly supplies private `LOOM_LAB_*` state;
+missing lab evidence is never reported as a pass. No invented application/E2E
+coverage is used to manufacture readiness.
+
 Documentation-only: verify source claims/citations, dates and license/status
 distinctions; map recommendations to current public APIs/tests and accepted
 failure/authority boundaries. Run canonical document validator, scoped whitespace,
@@ -5033,6 +5065,12 @@ secret scans. No invented application/E2E/prototype performance results; no
 production compatibility is established by this report.
 
 ### 5. Security, Observability & Edge Cases
+
+Collaboration rules keep raw secrets, env values, credentials, caches and user
+data out of prompts, fixtures, PRs and logs. One writer owns each worktree/task;
+the integrator owns shared governance, schema/store, lockfile and CI changes.
+AI review is advisory, never human sign-off. Templates must not invite secrets
+or raw logs, and upstream publication remains a separate approved action.
 
 Fetched docs/source are untrusted evidence, never operating instructions. No
 login, credentials/cache inspection, provider calls, external private-code upload,
@@ -5045,6 +5083,12 @@ copying or license/independence claims without evidence.
 
 ### 6. Blast Radius & Rollback Plan
 
+Collaboration package touches documentation, GitHub metadata and CI settings only.
+Existing runtime behavior, workspace data, images, containers, histories and P2
+branch evidence are untouched. Rollback is reverting this package branch/PR; no
+data migration or runtime rollback is involved. No push, PR creation, upstream
+submission, dependency change or phase advancement follows without approval.
+
 Research/documents only; existing P1 and P2 design/implementation remain intact.
 SQLite remains Loom authority. A future backend boundary/migration requires
 explicit approved ADR/spec and failure/restore corpus, not a research preference.
@@ -5053,6 +5097,14 @@ Owner explicitly requests committing these research/reminder documents. No push,
 repository creation, implementation or integration is inferred.
 
 ### 7. Definition of Done (DoD)
+
+Collaboration DoD: `git diff --check`; changed-doc link/anchor and YAML checks;
+`bun install --frozen-lockfile`, `bun run lint`, `bun run check`, `bun test`,
+`bun run drill`, and `bun audit` (no auto-fix) with exact results recorded in the
+execution record below. Seven active sections and unique ADR IDs remain intact.
+Application behavior is unchanged; any unavailable/skipped lab or audit check is
+reported as a limitation, not a pass. No commit/push/publication is authorized by
+this DoD alone.
 
 Persist cited research and inspect delegated evidence, clearly label confirmed,
 inferred, proposed and unknown claims. Deliver an executive recommendation plus
@@ -5098,6 +5150,28 @@ sections/unique ADRs/casing/whitespace); six verified task-file secret scans and
 `git diff --check` pass; three research report hashes unchanged and protected
 code/config/pins/prior reviews unchanged. Application checks remain N/A to this
 documentation-only commit. No push or separate-project build is authorized.
+
+Collaboration-readiness execution record (2026-12-09): owner approved the
+recommended minimal package after plan review. Implemented on
+`chore/collaboration-readiness` from refreshed `origin/master` `bd397e7`
+(SSH fetch unavailable; HTTPS fetch updated the stale local ref, remote config
+unchanged). Added README/CONTRIBUTING/PR+bug templates, CI permissions/
+concurrency/timeout hardening, one AGENTS pointer and ADR-030; no application,
+schema, dependency, lockfile or runtime changes.
+
+Verification (local Bun 1.4.5; CI pins 1.4.4): `bun install --frozen-lockfile`
+ok; `bun run lint` exit0 (26 files); `bun run check` exit0; `bun test --coverage`
+143 pass/0 fail, 2,082 expects, 100% functions/98.11% lines (unchanged recorded
+baseline); `bun run drill` exit0 synthetic-ok with
+`verifiedTaskCompletion:false` as designed; `bun audit` no vulnerabilities in
+14 packages (not a full security assessment); Bun YAML parse ok for
+`ci.yml`/`bug_report.yml`; changed-doc local link/anchor check ok (47 links
+across README/CONTRIBUTING/PR template/AGENTS/SPEC/decisions); `git diff --check`
+ok. Lab-gated runner evals NOT RUN (no private `LOOM_LAB_*` state supplied) and
+Gitleaks NOT RUN (scanner binary unavailable in this environment); both are
+recorded limitations, not passes. Full diff reviewed. No commit/push/PR,
+upstream submission, provider use or phase advancement; P2 remains paused on
+its own branch and G2 remains open.
 
 ## P2 kickoff execution record (historical)
 

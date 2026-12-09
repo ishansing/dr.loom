@@ -2881,3 +2881,14 @@ reported metadata; app lint/typecheck/tests/coverage/dependency/native checks N/
 (source/design docs). No publication/contact/patch, live effects, pin/dependency
 change, spending, commit/push, G2/phase/reuse/reset/authority advancement. Drafts
 await owner review; notes uncommitted, local workaround direction still stopped.
+
+**Approved upstream publication — 2026-12-09:** owner approves publishing both
+report40 questions after collaboration PR #7 merged. Pre-post `gh` dedup: Bun
+`SO_PEERCRED`/`getPeerCredentials`/“peer credentials” socket searches returned 0;
+Moby bounded searches returned only unrelated/adjacent results. Created and read
+back OPEN: [Bun #50322](https://github.com/oven-sh/bun/issues/50322) (same-owned
+Unix credentials before HTTP delivery) and [Moby #54399](https://github.com/moby/moby/issues/54399)
+(initialized containerd client observation/lifetime). Sanitized text only; no
+local paths/configs/secrets/logs, code, pins, runtime inspection or authority
+change. Replies remain untrusted until checked against pinned source; local
+workaround direction stays stopped and ADR-029 remains Proposed.

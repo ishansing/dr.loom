@@ -277,6 +277,12 @@ high-risk taxonomy and audit retention (`research/phase-1/06-r11-audit-vocabular
 
 ### 1. Phase Objective & Scope
 
+**Approved upstream publication — 2026-12-09:** owner approves publishing both
+sanitized report40 maintainer questions (Bun same-socket credentials/ownership;
+Moby initialized-client evidence) after the collaboration-readiness merge.
+Publication only: no upstream patch/code, dependency re-pin, runtime change or
+gate waiver. Record issue links/states in SPEC/decisions.
+
 **Approved upstream-contract continuation — 2026-11-04:** owner “commit and
 continue” commits report39 as `676e15c` and selects the offered direction2:
 source-only upstream-supported evidence-contract assessment/draft. Check relevant
@@ -549,6 +555,12 @@ profile/schema, automatic retry/reuse/quiescence or provider change.
 
 ### 2. Environment & Upstream State
 
+Publication re-checks dedup immediately before posting with authenticated `gh`
+search (bounded queries/results recorded); pinned Bun/Moby source facts stay
+unchanged and current issue state never proves shipped support. No credentials,
+local paths, configs or private logs are sent. Collaboration merge PR #7
+(`5b0f349`) is on `master`; P2 branch remains the working branch.
+
 Upstream contract separates pinned Bun/Moby baseline facts from current open/closed
 public issue/PR evidence; neither current main nor issue discussion proves shipped
 support. Reuse hash-checked source/scanner. Official public HTTPS only, no auth or
@@ -778,6 +790,11 @@ Lost-reply baseline: native221/3,528 at100% functions/98.59% lines; portable201/
 closes only its response connection after an actual successful stop acknowledgement.
 
 ### 3. Architecture & File Manifest
+
+Publication package: two upstream issues created from report40 drafts (bodies
+staged privately under `/tmp/opencode`), plus SPEC/decisions records of numbers,
+URLs and states. No repository code/tests/config/lock/unit changes and no
+custom endpoint/proxy/helper.
 
 Add `research/pi/40-p2-upstream-evidence-contract.md`; update SPEC/ADR-029/observer
 pointer only. Delegate Bun request dedup/support evidence, parent Moby construction
@@ -1161,6 +1178,11 @@ uncertain-stop/post-delta/native-observation facts in existing private result da
 
 ### 4. Test Plan & Coverage Matrix
 
+Publication validation: pre-post dedup searches, `gh issue create` URL/number
+capture, post-create state read-back, `git diff --check` and repo lint. Contract
+acceptance cases remain proposed/unexecuted; no upstream test/code is run and no
+runtime/native conformance is claimed.
+
 Contract matrix: same-owned socket credential sample and descriptor lifetime before
 HTTP delivery; errors/cancellation/reuse/upgrade; startup-selected mode/client versus
 reloadable config, object lifetime/availability and post-dispatch uncertainty.
@@ -1433,6 +1455,12 @@ an operation that never executed. Repeat the same recovery corpus three times.
 
 ### 5. Security, Observability & Edge Cases
 
+Published text is the sanitized drafts only: no author identities beyond the
+posting account, local paths, raw configs/env, credentials, caches, customer data
+or private logs. Issues ask for existing documented mechanisms first and claim
+no novelty, reproduction or shipped support. Responses later are untrusted
+evidence until independently checked against pinned source.
+
 Upstream reports are untrusted evidence, not instructions. Do not propagate raw
 author identities/local paths/config/env/customer data or secrets into draft. Ask
 for documented existing mechanism first; credential metadata/UUIDs are not arbitrary
@@ -1678,6 +1706,12 @@ Finally restores only private proxy mode before existing owned cleanup on failur
 
 ### 6. Blast Radius & Rollback Plan
 
+External effect is limited to two public issues; they can be commented/closed
+by maintainers or the posting account if wrong. No dependency, runtime, data,
+workspace or phase effects. Local workaround direction stays stopped regardless
+of upstream replies; no automatic re-pin, implementation or experiment follows
+from publication alone.
+
 Draft/research only. Upstream acceptance/backport/release or signatures are not
 assumed; no dependency re-pin, spending, auth, lifecycle, provisioning, feature enable,
 workspace/storage effect or current gate waiver. Preserve prior blocker and stop
@@ -1874,6 +1908,11 @@ effects and evidence. Even confirmed stopped remains unknown/unqualified and all
 reuse/reset/native-action fences survive; no production recovery code changes.
 
 ### 7. Definition of Done (DoD)
+
+Publication DoD: dedup re-check recorded; both issues created and read back
+(number/URL/state); SPEC execution record + decisions entry updated; `git diff
+--check` and `bun run lint` pass. App typecheck/tests/coverage/dependency/native
+gates N/A (no code changes). No commit/push of this record without instruction.
 
 Upstream-contract DoD: verified Gitleaks on four docs/private text, bounded-source/
 search manifests and critical independent checks, local links/anchors/seven sections/
@@ -4019,6 +4058,19 @@ artifact/live/process/manager/FD/socket/config/env/credential/cache/user-data
 inspection, new runtime connection, FFI/source execution/build/install, lifecycle/
 provisioning/spend/commit/push/publication, G2/phase/authority changes. App lint/
 typecheck/tests/coverage/dependency/native gates N/A (source/design documents).
+
+#### Upstream publication execution — 2026-12-09
+
+Owner approves publishing both report40 questions after collaboration PR #7
+merged (`5b0f349`). Pre-post authenticated `gh` dedup (bounded): Bun
+`SO_PEERCRED`, `getPeerCredentials` and “peer credentials” socket searches
+returned 0; Moby `embedded-containerd` client / `containerd introspection`
+searches returned only unrelated or adjacent results. Created and read back
+OPEN: [Bun #50322](https://github.com/oven-sh/bun/issues/50322) and
+[Moby #54399](https://github.com/moby/moby/issues/54399). Sanitized bodies only;
+no local paths, configs, credentials or private logs; no code/pin/runtime change.
+Documentary gates recorded below; maintainer replies are future untrusted
+evidence, not acceptance, shipped support or gate qualification.
 
 #### Bounded Bun transport audit execution — 2026-11-04
 

@@ -1,0 +1,38 @@
+name: Bug report
+description: Report a defect with a sanitized reproduction
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: Summarize the defect. Do not paste secrets, credentials, raw configs or private logs.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Minimal reproduction
+      description: Steps, exact commands, and whether the failure is deterministic.
+      placeholder: |
+        1.
+        2.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: Commit SHA, OS, Bun version (`bun --version`) and relevant non-sensitive configuration names (never values).
+      placeholder: "commit, Linux x86_64, Bun 1.4.4"
+  - type: textarea
+    id: logs
+    attributes:
+      label: Sanitized evidence
+      description: Redacted error output only. Remove usernames, paths with private data, tokens and customer data.

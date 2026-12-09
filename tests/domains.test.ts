@@ -896,3 +896,40 @@ test("abrupt supervisor exit retains admitted uncertainty and rolls back partial
 		rmSync(dir, { recursive: true, force: true });
 	}
 });
+
+test("startup audit lists unresolved domains redacted and fenced without writes", () => {
+	const db = ready();
+	try {
+		expect(s.auditUnresolvedDomains(db)).toEqual({
+			domains: [],
+			fenced: false,
+		});
+		s.admitDomain(db, ctx, input, policy);
+		const unbound = s.auditUnresolvedDomains(db);
+		expect(unbound).toEqual({
+			domains: [
+				{
+					domainId: input.domainId,
+					runId: ctx.runId,
+					threadId: ctx.threadId,
+					containerId: null,
+					lastKind: "admitted",
+					deadlineMs: input.deadlineMs,
+				},
+			],
+			fenced: true,
+		});
+		expect(JSON.stringify(unbound)).not.toContain("/fixture/");
+		s.recordDomainObservation(db, input.domainId, {
+			kind: "created",
+			containerId: "c".repeat(64),
+			evidenceRef: "trace:audit-created",
+		});
+		expect(s.auditUnresolvedDomains(db).domains[0]).toMatchObject({
+			containerId: "c".repeat(64),
+			lastKind: "created",
+		});
+	} finally {
+		db.close();
+	}
+});

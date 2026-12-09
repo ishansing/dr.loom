@@ -277,6 +277,11 @@ high-risk taxonomy and audit retention (`research/phase-1/06-r11-audit-vocabular
 
 ### 1. Phase Objective & Scope
 
+**Startup audit implementation — 2026-12-09:** “commit and continue” after
+report42 selects the smallest slice: a read-only store-level unresolved-domain
+audit projection with tests. No CLI verb, launcher dispatch, schema or backend
+contact; explicit stop-only remains the only recovery effect.
+
 **Startup-reconciliation design — 2026-12-09:** “commit and continue” after
 report41 selects a design-only contract for production startup reconciliation.
 Define audit/fence/stop-only behavior reusing existing semantics; no automatic
@@ -567,6 +572,10 @@ profile/schema, automatic retry/reuse/quiescence or provider change.
 
 ### 2. Environment & Upstream State
 
+Audit implementation is portable store logic over existing inventory (no Docker
+lab/socket/process contact) and is verified by the synthetic test suite. Future
+CLI exposure needs its own scope decision.
+
 Design traces current launcher/store/CLI source on this branch only. No Docker
 lab, daemon, socket, process or runtime inspection; upstream Bun/Moby issues
 (50322/54399) remain open without replies at design time and are not treated
@@ -815,6 +824,10 @@ Lost-reply baseline: native221/3,528 at100% functions/98.59% lines; portable201/
 closes only its response connection after an actual successful stop acknowledgement.
 
 ### 3. Architecture & File Manifest
+
+Implementation files: `src/store.ts` (audit projection), `src/index.ts` (export),
+`tests/domains.test.ts` (acceptance tests), plus SPEC/decisions records. No CLI,
+launcher, schema, config or lockfile changes.
 
 Add `research/pi/42-p2-startup-reconciliation-design.md`; update SPEC, observer
 pointer and decisions only. Parent traces `runner-launch.ts` admission/stop-only
@@ -1213,6 +1226,10 @@ uncertain-stop/post-delta/native-observation facts in existing private result da
 
 ### 4. Test Plan & Coverage Matrix
 
+Audit tests (test-first): empty inventory unfenced; admitted unbound domain
+listed fenced with redacted fields only; created-bound domain shows container ID;
+resolved/quiescent excluded. Then full lint/typecheck/test/drill/audit gates.
+
 Design matrix (unexecuted): startup audit with zero/one/many unresolved domains,
 bound vs unbound creates, foreign/corrupt inventory, backend unavailable or
 replaced, lost stop ACK, concurrent operators, kill/lease revoked. Future
@@ -1500,6 +1517,10 @@ an operation that never executed. Repeat the same recovery corpus three times.
 
 ### 5. Security, Observability & Edge Cases
 
+Audit projection excludes endpoint, config roots/hashes, owner credentials and
+raw events; it performs no writes and no backend dispatch. Extra/foreign input
+shapes are rejected by the existing store validation path.
+
 Startup must never authenticate a replacement backend by pathname, adopt by
 name/labels, revive leases, or convert stopped/unknown into quiescence.
 Reconciliation output is redacted inventory state only; raw backend errors and
@@ -1763,6 +1784,9 @@ Finally restores only private proxy mode before existing owned cleanup on failur
 
 ### 6. Blast Radius & Rollback Plan
 
+Blast radius is one additive read-only export; existing admission/stop/CLI
+behavior unchanged and no stored data changes. Rollback is removing the export.
+
 Design only; no startup hook, CLI verb, scheduler, daemon/container lifecycle or
 data migration. Existing explicit stop-only recovery remains the sole recovery
 effect and is unchanged. A future implementation needs its own SPEC/test-first
@@ -1975,6 +1999,10 @@ effects and evidence. Even confirmed stopped remains unknown/unqualified and all
 reuse/reset/native-action fences survive; no production recovery code changes.
 
 ### 7. Definition of Done (DoD)
+
+Audit-implementation DoD: red test first, then `bun test tests/domains.test.ts`,
+`bun run lint`, `bun run check`, full `bun test`, `bun run drill`, `bun audit`,
+`git diff --check` with exact results recorded. No CLI/live/native claim.
 
 Reconciliation-design DoD: report42 traces current admission/stop-only/store/CLI
 seams, states startup audit/fence/explicit-stop contract with refusal cases;
@@ -4135,6 +4163,15 @@ artifact/live/process/manager/FD/socket/config/env/credential/cache/user-data
 inspection, new runtime connection, FFI/source execution/build/install, lifecycle/
 provisioning/spend/commit/push/publication, G2/phase/authority changes. App lint/
 typecheck/tests/coverage/dependency/native gates N/A (source/design documents).
+
+#### Startup audit implementation execution — 2026-12-09
+
+Test-first: new domains test failed with `auditUnresolvedDomains is not a
+function` (23 other tests pass), then implemented redacted read-only
+`auditUnresolvedDomains` in `src/store.ts` + index export. Verification:
+targeted 24 pass; full `bun test --coverage` 202 pass/0 fail (was 201);
+lint/check/drill/audit/diff-check pass after formatting fixes. No CLI verb,
+dispatch, schema or backend contact. Upstream issues still OPEN/no replies.
 
 #### Image signature research execution — 2026-12-09
 

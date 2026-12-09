@@ -3316,6 +3316,34 @@ export function listDomains(
 	)();
 }
 
+export interface DomainAuditEntry {
+	domainId: string;
+	runId: string;
+	threadId: string;
+	containerId: string | null;
+	lastKind: DomainKind;
+	deadlineMs: number;
+}
+export interface DomainAudit {
+	domains: DomainAuditEntry[];
+	fenced: boolean;
+}
+
+/** Read-only startup audit: unresolved inventory projection, no writes or dispatch. */
+export function auditUnresolvedDomains(db: Database): DomainAudit {
+	const domains = listDomains(db)
+		.filter((domain) => domain.unresolved)
+		.map((domain) => ({
+			domainId: domain.domainId,
+			runId: domain.runId,
+			threadId: domain.threadId,
+			containerId: domain.containerId,
+			lastKind: domain.events.at(-1)!.kind,
+			deadlineMs: domain.deadlineMs,
+		}));
+	return { domains, fenced: domains.length > 0 };
+}
+
 /** Observations from a trusted supervisor remain recordable after kill/lease loss. */
 export function recordDomainObservation(
 	db: Database,

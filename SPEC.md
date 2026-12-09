@@ -4059,6 +4059,16 @@ inspection, new runtime connection, FFI/source execution/build/install, lifecycl
 provisioning/spend/commit/push/publication, G2/phase/authority changes. App lint/
 typecheck/tests/coverage/dependency/native gates N/A (source/design documents).
 
+#### Image provenance re-check execution — 2026-12-09
+
+Bounded registry-only re-check (anonymous pull scope, no pull/run/container):
+`oven/bun:1.4.4-slim` index digest still matches the contract record and the
+amd64 manifest has one referrer attestation (SLSA provenance v1; builder Actions
+run `39761233959` attempt 1, head SHA = pinned Bun revision). GitHub now reports
+that run at attempt 3/`failure`, so provenance is recorded as present-but-unverified,
+not a pass. Signature verification and vulnerability scan remain pending;
+contract row updated. No lab/container/provider effects.
+
 #### Upstream publication execution — 2026-12-09
 
 Owner approves publishing both report40 questions after collaboration PR #7

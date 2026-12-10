@@ -277,6 +277,14 @@ high-risk taxonomy and audit retention (`research/phase-1/06-r11-audit-vocabular
 
 ### 1. Phase Objective & Scope
 
+**Direct-sandbox workaround plan — 2026-12-10:** user requested documenting
+the recommended workaround approach for implementation. Define an ordered
+design-only plan (`report44` + Proposed `ADR-031`) bypassing `Bun #50322`,
+`Moby #54399`, and unsigned `oven/bun:1.4.4-slim` via a direct-child R-15
+sandbox (`Firecracker + jailer` if `/dev/kvm` exists, else direct `crun`/
+namespaces + cgroup v2) and GPG-signed Bun binary rootfs/image build. Docs
+only: no code, host probing, dependency, schema, or `G2` authority change.
+
 **Vulnerability-scan research — 2026-12-10:** “commit and continue” after the
 CLI audit selects source-only research on scanning `oven/bun:1.4.4-slim` by
 digest (scanner policy, DB freshness, offline limits). No scanner install,
@@ -582,6 +590,12 @@ profile/schema, automatic retry/reuse/quiescence or provider change.
 
 ### 2. Environment & Upstream State
 
+Workaround plan traces current `src/runner.ts`, `src/runner-launch.ts`,
+`src/store.ts`, `research/phase-2/19-r15-sandbox.md`, and `report33`–`43` on
+`feat/p2-isolated-runner`. Host `/dev/kvm`, cgroup v2 delegation, and
+`firecracker`/`crun` availability were not probed; `Bun #50322` and `Moby
+#54399` remain open without replies and `oven/bun:1.4.4-slim` stays unqualified.
+
 Scan research reuses verified registry digest facts only. Official
 Trivy/Grype/Sigstore-adjacent docs are evidence; current tool versions never
 prove the pinned image's vulnerability state without an executed scan.
@@ -841,6 +855,10 @@ Lost-reply baseline: native221/3,528 at100% functions/98.59% lines; portable201/
 closes only its response connection after an actual successful stop acknowledgement.
 
 ### 3. Architecture & File Manifest
+
+Add `research/pi/44-p2-direct-sandbox-workaround-plan.md`; update `SPEC.md`,
+`decisions.md` (Proposed `ADR-031`), and `docs/p2-kernel-observer-test-contract.md`
+pointer only. No `src/`, `tests/`, `package.json`, lockfile, or schema changes.
 
 Add `research/pi/43-p2-image-vulnerability-scan-research.md`; update SPEC,
 contract manifest row and decisions pointer only. No code/tests/lock changes.
@@ -1249,6 +1267,12 @@ uncertain-stop/post-delta/native-observation facts in existing private result da
 
 ### 4. Test Plan & Coverage Matrix
 
+Plan defines red → green acceptance matrix for future WP-0–WP-2 approval
+(tampered digest/hash, missing KVM/cgroup delegation, read-only/tmpfs/PID/net
+enforcement, detached-descendant `SIGKILL` + `cgroup.procs` quiescence,
+controller crash + `loom audit` + explicit stop-only recovery). No new tests
+executed in this docs-only slice; existing repo checks verified below.
+
 Research validation: bind scan target to immutable digest, scanner/DB
 provenance and freshness requirements from primary docs; mark every execution
 requirement (tool pin, DB fetch, registry access) unresolved. No scan result
@@ -1549,6 +1573,11 @@ an operation that never executed. Repeat the same recovery corpus three times.
 
 ### 5. Security, Observability & Edge Cases
 
+Direct-child driver must preserve `writeGate` (`kill -> deadline -> grant ->
+policy -> lease`), busy fences, read-only `/input` + rootfs, 64 MiB tmpfs,
+256 PIDs, no network, nonzero UID, dropped capabilities, and explicit
+stop-only recovery without auto-adoption or inferred quiescence on missing state.
+
 A vulnerability list is time-sensitive evidence, not provenance or runtime
 qualification; stale DBs and mutable tags are refused. No scanner binary is
 downloaded or executed and no image layers are pulled in this slice.
@@ -1823,6 +1852,10 @@ Finally restores only private proxy mode before existing owned cleanup on failur
 
 ### 6. Blast Radius & Rollback Plan
 
+Docs/design only; runtime, schema, lab state, and `ADR-006` remain unchanged
+until owner approves WP-0 and adopts `ADR-031`. Keeping existing Docker paths
+behind an internal `DomainBackend` seam preserves rollback of WP-2 later.
+
 Research/docs only; registry/image/lab state untouched and the image remains
 unqualified. An executed scan later needs its own approved slice (tool pin,
 DB provenance, pull policy, severity gate) — not implied here.
@@ -2045,6 +2078,12 @@ effects and evidence. Even confirmed stopped remains unknown/unqualified and all
 reuse/reset/native-action fences survive; no production recovery code changes.
 
 ### 7. Definition of Done (DoD)
+
+Workaround-plan DoD: `report44` defines ordered WP-0–WP-2 packages, GPG-verified
+artifact build, R-15 backend seam, fallback, and acceptance/rollback criteria;
+`SPEC.md`, Proposed `ADR-031` in `decisions.md`, and observer pointer updated;
+`bun run lint`, link/section/ADR checks, and `git diff --check` pass. No code
+or physical qualification claimed; app typecheck/coverage/audit N/A (docs only).
 
 Scan-research DoD: report43 binds digest→scanner/DB requirements from primary
 docs or records blockers; SPEC/contract/decisions updated; diff-check/lint
@@ -4216,6 +4255,19 @@ artifact/live/process/manager/FD/socket/config/env/credential/cache/user-data
 inspection, new runtime connection, FFI/source execution/build/install, lifecycle/
 provisioning/spend/commit/push/publication, G2/phase/authority changes. App lint/
 typecheck/tests/coverage/dependency/native gates N/A (source/design documents).
+
+#### Direct-sandbox workaround plan execution — 2026-12-10
+
+Added `research/pi/44-p2-direct-sandbox-workaround-plan.md`, Proposed
+[ADR-031](decisions.md#adr-031---2026-12-10-direct-sandbox-workaround-and-gpg-verified-image-plan),
+seven active-phase SPEC sections, and observer-contract pointer. Documented
+WP-0–WP-2 (host check + spike, GPG-signed Bun rootfs/image + frozen-DB scan,
+R-15 `DomainBackend` seam + direct-child driver) plus the `ADR-006` fallback.
+Verification: `bun run lint` (`biome check .`, 39 files), `git diff --check`,
+and Python doc validation (91 local links/anchors/line-ranges excluding
+external `../I2P/README.md`, 31 unique ADRs, 7 active sections) pass. App
+typecheck/tests/coverage/dependency audit N/A (docs only); `gitleaks` absent
+in `PATH` (limitation recorded). No commit/push or authority change.
 
 #### Vulnerability-scan research execution — 2026-12-10
 

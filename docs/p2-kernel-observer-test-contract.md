@@ -149,6 +149,12 @@ Before opening worker handles, establish these relationships:
   keeps startup read-only (audit-and-fence) with explicit per-domain stop-only
   recovery as the sole recovery effect. No automatic dispatch, adoption,
   quiescence or fence release follows; native admission remains blocked.
+  [Direct-sandbox workaround plan](../research/pi/44-p2-direct-sandbox-workaround-plan.md)
+  and Proposed [ADR-031](../decisions.md#adr-031---2026-12-10-direct-sandbox-workaround-and-gpg-verified-image-plan)
+  outline an alternative direct-child (`Firecracker + jailer` / `crun`) and
+  GPG-verified Bun artifact path bypassing `Bun #50322`, `Moby #54399`, and
+  unsigned `oven/bun:1.4.4-slim`; native admission stays blocked until WP-0–WP-2
+  are approved and qualified.
   [Unsubmitted upstream evidence-contract draft](../research/pi/40-p2-upstream-evidence-contract.md)
   separates supported same-socket credential/ownership semantics from initialized
   client/startup-construction observation. Related open PRs/current searches are

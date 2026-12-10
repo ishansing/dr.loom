@@ -2922,6 +2922,13 @@ defines digest-pinned Trivy/Grype procedures with DB freeze-first pinning
 DB signing and anonymous registry pull undocumented; Grype fail-on exit-code
 docs conflict (1 vs 2, parent verified config side). Image remains
 unqualified; an executed scan needs a separately approved pinned slice.
+
+**Direct-sandbox workaround plan — 2026-12-10:** [Report44](research/pi/44-p2-direct-sandbox-workaround-plan.md)
+and Proposed [ADR-031](#adr-031---2026-12-10-direct-sandbox-workaround-and-gpg-verified-image-plan)
+document an ordered implementation plan (WP-0 host capability check + spike,
+WP-1 GPG-verified Bun artifact/rootfs + frozen-DB scan, WP-2 R-15 backend
+seam + direct-child driver) plus an `ADR-006` fallback. Docs only; `ADR-006`
+and native gating stay unchanged until owner approval.
 ## [ADR-030] - 2026-12-09 (Collaboration and multi-agent readiness)
 
 **Title:** One integrator, one writer per worktree, AGENTS.md canonical.
@@ -2970,3 +2977,49 @@ never reported as phase/gate qualification.
 Lab-gated evals and Gitleaks were not run (no private lab state; scanner binary
 unavailable) and are limitations, not passes. Local verification used Bun
 1.4.5 while CI pins 1.4.4. No commit/push/PR or phase authority follows.
+
+## [ADR-031] - 2026-12-10 (Direct-sandbox workaround and GPG-verified image plan)
+
+**Title:** Bypass upstream Docker/Bun blockers via direct-child R-15 sandbox and GPG-signed Bun artifact.
+
+**Status:** Proposed — documented for implementation planning; owner approval
+and WP-0 spike evidence required before superseding/amending ADR-006 or editing code.
+
+**Context & Problem Statement:** P2 native admission and `G2` remain blocked
+across three external dependencies: [Bun #50322](https://github.com/oven-sh/bun/issues/50322)
+(pre-send `SO_PEERCRED` and FD lifecycle in Bun `node:http`),
+[Moby #54399](https://github.com/moby/moby/issues/54399) (initialized `dockerd ->
+containerd` client observation), and unsigned `oven/bun:1.4.4-slim` builds
+([report41](research/pi/41-p2-image-signature-verification.md)). Existing
+synthetic Docker tests and `loom audit` work, but untrusted P2 execution and
+independent quiescence remain stalled.
+
+**Options Evaluated:**
+
+1. Wait indefinitely for upstream `Bun #50322` / `Moby #54399` and Hub image
+   signing (does not by itself close worker containment/quiescence).
+2. Keep `ADR-006` rootless Docker and replace Bun `node:http` with an audited
+   `SO_PEERCRED` transport subprocess talking to Loom-launched embedded
+   `dockerd` (experimental mode, still leaves shim quiescence open).
+3. Pivot worker isolation to a single direct-child R-15 domain
+   (`Firecracker + jailer` when `/dev/kvm` is available, or direct rootless
+   `crun`/namespaces + cgroup v2) and build the worker artifact/rootfs from
+   GPG-signed Bun release binaries + frozen-DB scan (`report43`), keeping
+   existing Docker paths behind an internal `DomainBackend` seam.
+
+**Decision & Rationale:** Propose Option 3 in
+[report44](research/pi/44-p2-direct-sandbox-workaround-plan.md) as the
+primary implementation path, with Option 2 retained as fallback if host or
+deployment policy mandates `dockerd`. Direct-child spawning gives Loom a single
+kernel `pidfd` and dedicated cgroup v2 subtree from birth, eliminating both
+`Bun #50322` and `Moby #54399` while directly answering R-15 quiescence; using
+Bun's GPG-signed release archives (`sign` job in `release.yml`) resolves image
+provenance without Docker Hub `cosign` support.
+
+**Consequences & Tech Debt:** Existing `src/runner.ts` / `src/runner-launch.ts`
+rootless Docker tests remain preserved behind the `DomainBackend` seam until
+retired or retained as a secondary adapter. WP-0 host checks (`/dev/kvm`,
+cgroup v2 delegation, `firecracker`/`crun`) and a passing spike are prerequisites
+before `src/` refactoring. No runtime, schema, dependency, or `G2` state is
+changed by this Proposed record; performance/latency impact is not measured.
+Owner: project owner decides WP-0 authorization; developer owns spike/implementation.

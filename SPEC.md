@@ -277,6 +277,12 @@ high-risk taxonomy and audit retention (`research/phase-1/06-r11-audit-vocabular
 
 ### 1. Phase Objective & Scope
 
+**Scan-research corrections — 2026-12-10:** owner requests committing the
+review and fixing R-001–R-004. Correct report43 and linked contract/plan
+wording only: full inventory before separately approved acceptance policy,
+freshness enforcement, trusted configuration and durable replacement sources.
+No installation, scan, layer pull, runtime change or qualification approval.
+
 **Direct-sandbox workaround plan — 2026-12-10:** user requested documenting
 the recommended workaround approach for implementation. Define an ordered
 design-only plan (`report44` + Proposed `ADR-031`) bypassing `Bun #50322`,
@@ -590,6 +596,10 @@ profile/schema, automatic retry/reuse/quiescence or provider change.
 
 ### 2. Environment & Upstream State
 
+Re-fetch bounded official documentation at recorded revisions; retained
+replacement evidence cannot reconstruct missing historical delegate bodies.
+Documented scanner versions are not installed or selected dependencies.
+
 Workaround plan traces current `src/runner.ts`, `src/runner-launch.ts`,
 `src/store.ts`, `research/phase-2/19-r15-sandbox.md`, and `report33`–`43` on
 `feat/p2-isolated-runner`. Host `/dev/kvm`, cgroup v2 delegation, and
@@ -855,6 +865,10 @@ Lost-reply baseline: native221/3,528 at100% functions/98.59% lines; portable201/
 closes only its response connection after an actual successful stop acknowledgement.
 
 ### 3. Architecture & File Manifest
+
+Correction files: report43 plus its new source ledger, SPEC, decisions,
+`docs/p2-offline-runner-contract.md` and report44's scan step. Preserve the
+committed review unchanged; no application, test, schema or lockfile changes.
 
 Add `research/pi/44-p2-direct-sandbox-workaround-plan.md`; update `SPEC.md`,
 `decisions.md` (Proposed `ADR-031`), and `docs/p2-kernel-observer-test-contract.md`
@@ -1267,6 +1281,10 @@ uncertain-stop/post-delta/native-observation facts in existing private result da
 
 ### 4. Test Plan & Coverage Matrix
 
+Correction validation: check source-ledger hashes/excerpts, links, full
+inventory command shapes, freshness/configuration requirements and R-001–R-004
+traceability with an assert-based document check. App/runtime tests N/A.
+
 Plan defines red → green acceptance matrix for future WP-0–WP-2 approval
 (tampered digest/hash, missing KVM/cgroup delegation, read-only/tmpfs/PID/net
 enforcement, detached-descendant `SIGKILL` + `cgroup.procs` quiescence,
@@ -1573,6 +1591,11 @@ an operation that never executed. Repeat the same recovery corpus three times.
 
 ### 5. Security, Observability & Edge Cases
 
+Do not adopt severity/unfixed exceptions or freshness-age policy in this fix.
+Require trusted explicit scanner configuration and sanitized effective settings;
+never dump ambient environment, credential stores or secret config values.
+Operational errors and historical replay cannot establish scan acceptance.
+
 Direct-child driver must preserve `writeGate` (`kill -> deadline -> grant ->
 policy -> lease`), busy fences, read-only `/input` + rootfs, 64 MiB tmpfs,
 256 PIDs, no network, nonzero UID, dropped capabilities, and explicit
@@ -1852,6 +1875,10 @@ Finally restores only private proxy mode before existing owned cleanup on failur
 
 ### 6. Blast Radius & Rollback Plan
 
+Corrections are documentation-only; rollback the scoped correction diff without
+altering the original review, unrelated sandbox-plan content or runtime/inventory
+state.
+
 Docs/design only; runtime, schema, lab state, and `ADR-006` remain unchanged
 until owner approves WP-0 and adopts `ADR-031`. Keeping existing Docker paths
 behind an internal `DomainBackend` seam preserves rollback of WP-2 later.
@@ -2078,6 +2105,13 @@ effects and evidence. Even confirmed stopped remains unknown/unqualified and all
 reuse/reset/native-action fences survive; no production recovery code changes.
 
 ### 7. Definition of Done (DoD)
+
+Correction DoD: `bun run lint`, assert-based document/source checks and
+`git diff --check`, followed by scoped secret scanning if an already installed
+trusted scanner is available; otherwise record the limitation. Typecheck,
+application tests/coverage and dependency audit N/A (docs/no dependency change).
+Record exact results and leave corrected docs uncommitted unless separately
+requested; the review commit is explicitly authorized.
 
 Workaround-plan DoD: `report44` defines ordered WP-0–WP-2 packages, GPG-verified
 artifact build, R-15 backend seam, fallback, and acceptance/rollback criteria;
@@ -4268,6 +4302,26 @@ and Python doc validation (91 local links/anchors/line-ranges excluding
 external `../I2P/README.md`, 31 unique ADRs, 7 active sections) pass. App
 typecheck/tests/coverage/dependency audit N/A (docs only); `gitleaks` absent
 in `PATH` (limitation recorded). No commit/push or authority change.
+
+#### Scan-research correction execution — 2026-12-10
+
+Committed the unchanged review as `70eac2f`. Corrected report43's R-001–R-004
+procedure and linked contract/report44 wording; the review's findings/disposition
+remain historical and pending human review. Added the replacement source ledger:
+six revision-bound official document bodies plus one revision-resolution response,
+all HTTP 200, unauthenticated/no redirects/identity encoding, 20s request timeouts,
+524288-byte body cap. No original private bodies recovered or falsely revalidated.
+
+Validation: `bun run lint` exits 0 (39 files);
+`python3 -I -B /tmp/opencode/loom-scan-corrections-20261210/validate.py`
+exits 0 (seven source lengths/hashes/citations, two inventory commands,
+R-001–R-004 traceability, 29 local links, target digests, unchanged
+application/tests/package/lock/committed review); `git diff --check` exits 0.
+Full correction diff/source ledger reviewed. `command -v gitleaks` exits 1:
+trusted secret scanner unavailable, no substitute scan claimed and none installed.
+App typecheck/tests/coverage/drill and dependency audit N/A (docs only).
+No scanner/DB/image acquisition, installation, runtime probe, scan, acceptance
+policy adoption, push or G2/phase change. Corrections remain uncommitted.
 
 #### Vulnerability-scan research execution — 2026-12-10
 

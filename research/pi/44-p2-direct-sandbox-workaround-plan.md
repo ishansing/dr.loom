@@ -58,11 +58,16 @@ plan. Execution of WP-0–WP-2 requires explicit owner authorization.
    `bun` binary and required runtime libs, produce a deterministic rootfs (ext4
    image for Firecracker or OCI layout/digest for `crun`), and record its exact
    SHA-256 digest.
-3. **Execute frozen-DB vulnerability scan ([report43](43-p2-image-vulnerability-scan-research.md#L26-L50)):**
-   pin scanner version + binary SHA-256, freeze Trivy/Grype DB snapshot first,
-   scan the exact built digest (never a mutable tag), retain output + exit code,
-   and gate strictly on `exit !== 0` (avoiding the Grype `1` vs `2` doc
-   conflict). Unfixed/accepted vulnerabilities require explicit policy disposition.
+3. **Execute a fresh, frozen-DB vulnerability inventory ([corrected report43](43-p2-image-vulnerability-scan-research.md)):**
+   separately approve scanner/DB provenance, maximum DB age, trusted configuration
+   and the artifact-appropriate scan source before execution. Pin tool/binary and
+   DB identities, enforce freshness without disabling age checks, and retain the
+   complete inventory/output/exit code against the exact built artifact hash.
+   Do not apply fixed-only or severity-output filters to inventory. Inventory
+   exit zero is not acceptance; nonzero/incomplete results block acceptance,
+   distinguishing operational failure from vulnerability-policy rejection.
+   Severity thresholds and dispositions for unfixed/unknown/accepted findings
+   require separate owner approval. No scan or policy adoption is implied here.
 
 ### WP-2 — R-15 backend seam & direct-child runner integration
 

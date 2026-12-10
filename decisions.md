@@ -2923,6 +2923,20 @@ DB signing and anonymous registry pull undocumented; Grype fail-on exit-code
 docs conflict (1 vs 2, parent verified config side). Image remains
 unqualified; an executed scan needs a separately approved pinned slice.
 
+**Scan-research correction — 2026-12-10:** owner requests committing the
+[c09ee2c review](research/reviews/2026-12-10-p2-image-scan-c09ee2c.md) and fixing
+R-001–R-004. Supersede the original report43 procedure, not its historical
+execution record: collect full inventory without fixed-only/severity filtering;
+separately approve acceptance and unfixed/unknown exceptions; freeze a fresh
+DB while preserving age/hash checks; isolate trusted config/environment inputs.
+Retain revision-bound replacement citations, byte counts, hashes and excerpts
+in [the source ledger](research/pi/43-p2-image-vulnerability-scan-sources.md);
+the missing original bodies remain unavailable. Import checksum verification
+is conditional; Java-content absence and DB signing are unestablished. Align
+the contract and report44 scan step. These are documentation remedies, not
+human review disposition, scanner qualification or permission to install,
+fetch DBs/layers, scan, alter runtime or advance G2.
+
 **Direct-sandbox workaround plan — 2026-12-10:** [Report44](research/pi/44-p2-direct-sandbox-workaround-plan.md)
 and Proposed [ADR-031](#adr-031---2026-12-10-direct-sandbox-workaround-and-gpg-verified-image-plan)
 document an ordered implementation plan (WP-0 host capability check + spike,

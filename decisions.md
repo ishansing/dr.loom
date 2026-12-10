@@ -2911,8 +2911,9 @@ behind upstream transport evidence and a separate test-first/lab package;
 existing busy-fence and `stopSyntheticDomain` semantics unchanged.
 
 **Startup audit slice — 2026-12-09:** implemented test-first redacted
-read-only `auditUnresolvedDomains` (store + index export; targeted 24 pass,
-full suite 202 pass, lint/check/drill/audit pass). No CLI verb, dispatch,
+read-only `auditUnresolvedDomains` (store + index export; targeted 24 pass),
+then the `loom audit` CLI verb test-first (read-only; absent DB creates
+nothing; full suite 203 pass; lint/check/drill/audit pass). No dispatch,
 schema or backend contact; explicit stop-only remains sole recovery effect.
 ## [ADR-030] - 2026-12-09 (Collaboration and multi-agent readiness)
 

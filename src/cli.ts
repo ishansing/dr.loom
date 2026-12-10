@@ -5,6 +5,7 @@ import { parseArgs } from "node:util";
 import { checkFrameworkInstallation } from "./framework.ts";
 import { getRunStatus, initRun, recordRunTransition } from "./runs.ts";
 import {
+	auditUnresolvedDomains,
 	engageKill,
 	getKillStatus,
 	type KillInput,
@@ -81,9 +82,15 @@ function main(): void {
 	json = values.json === true;
 	const cmd = values.help ? "help" : (positionals[0] ?? "help");
 	if (
-		!["init", "record", "status", "check-framework", "help", "kill"].includes(
-			cmd,
-		) ||
+		![
+			"init",
+			"record",
+			"status",
+			"check-framework",
+			"help",
+			"kill",
+			"audit",
+		].includes(cmd) ||
 		positionals.length > (cmd === "kill" ? 2 : 1)
 	)
 		throw new CliError("Unknown command; run loom help");
@@ -124,6 +131,7 @@ function main(): void {
 			"json",
 		],
 		status: ["db", "run", "json"],
+		audit: ["db", "json"],
 		"check-framework": ["framework-root", "skills-root", "json"],
 		kill: [
 			"db",
@@ -186,10 +194,17 @@ function main(): void {
 	if (cmd === "help") {
 		emit(
 			{
-				commands: ["init", "record", "status", "check-framework", "kill"],
+				commands: [
+					"init",
+					"record",
+					"status",
+					"check-framework",
+					"kill",
+					"audit",
+				],
 				syntheticOnly: true,
 			},
-			"usage: loom <init|record|status|check-framework|kill> [--json]\ninit/record require --db --run --thread --workspace --owner --epoch and a host-prepared live lease.\ninit: --runbook NAME --goal TEXT --skills-root PATH [--framework-root PATH] [--scale small|standard|greenfield|e2e]\nrecord: --phase NAME --status running|committed|failed|interrupted --resume POINT [--evidence REF ...]\nstatus: --db PATH --run ID (read-only); check-framework: --skills-root PATH [--framework-root PATH]\nkill <status|plan-reset|engage|reset>: --db PATH --scope global|run:ID\nengage/reset require --synthetic --actor human:ID --reason TEXT --evidence REF; reset also --snapshot HASH --cleanup-evidence REF",
+			"usage: loom <init|record|status|check-framework|kill|audit> [--json]\ninit/record require --db --run --thread --workspace --owner --epoch and a host-prepared live lease.\ninit: --runbook NAME --goal TEXT --skills-root PATH [--framework-root PATH] [--scale small|standard|greenfield|e2e]\nrecord: --phase NAME --status running|committed|failed|interrupted --resume POINT [--evidence REF ...]\nstatus: --db PATH --run ID (read-only); audit: --db PATH (read-only unresolved-domain audit); check-framework: --skills-root PATH [--framework-root PATH]\nkill <status|plan-reset|engage|reset>: --db PATH --scope global|run:ID\nengage/reset require --synthetic --actor human:ID --reason TEXT --evidence REF; reset also --snapshot HASH --cleanup-evidence REF",
 		);
 		return;
 	}
@@ -202,6 +217,30 @@ function main(): void {
 		return;
 	}
 	const dbPath = required("db");
+	if (cmd === "audit") {
+		if (!existsSync(dbPath)) {
+			emit(
+				{ domains: [], fenced: false },
+				"Audit: 0 unresolved domains (database absent; no store created)",
+			);
+			return;
+		}
+		const db = openExistingDb(dbPath, true);
+		try {
+			const result = auditUnresolvedDomains(db);
+			const lines = [
+				`Audit: ${result.domains.length} unresolved domain(s)${result.fenced ? " — admission fenced" : ""}`,
+			];
+			for (const domain of result.domains)
+				lines.push(
+					`Domain ${label(domain.domainId)}: ${domain.lastKind}${domain.containerId ? "" : " (unbound)"}`,
+				);
+			emit(result, lines.join("\n"));
+		} finally {
+			db.close();
+		}
+		return;
+	}
 	if (cmd === "kill") {
 		const scope = required("scope");
 		if (scope !== "global" && !/^run:\S+$/.test(scope))

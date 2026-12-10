@@ -418,3 +418,30 @@ test("legacy phase text cannot inject a forged kill-status line into human orien
 		fixture.close();
 	}
 });
+
+test("audit is read-only: absent database stays absent and extra options are rejected", () => {
+	const fixture = frameworkFixture();
+	try {
+		const dbPath = join(fixture.dir, "absent.sqlite");
+		const audit = Bun.spawnSync(
+			[process.execPath, cli, "audit", "--db", dbPath, "--json"],
+			{ cwd: fixture.dir, env: fixtureEnv, stdout: "pipe", stderr: "pipe" },
+		);
+		expect(audit.exitCode).toBe(0);
+		expect(JSON.parse(audit.stdout.toString())).toEqual({
+			domains: [],
+			fenced: false,
+		});
+		expect(existsSync(dbPath)).toBe(false);
+		const invalid = Bun.spawnSync(
+			[process.execPath, cli, "audit", "--db", dbPath, "--run", "x"],
+			{ cwd: fixture.dir, env: fixtureEnv, stdout: "pipe", stderr: "pipe" },
+		);
+		expect(invalid.exitCode).toBe(1);
+		expect(invalid.stderr.toString()).toContain(
+			"Option --run is not valid for audit",
+		);
+	} finally {
+		fixture.close();
+	}
+});

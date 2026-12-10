@@ -37,7 +37,12 @@ loom record --db PATH --run ID --thread ID --workspace ID --owner ID --epoch N
   --phase NAME --status running|committed|failed|interrupted --resume POINT
   [--evidence REF ...] [--json]
 loom status --db PATH --run ID [--json]
+loom audit --db PATH [--json]
 ```
+
+`audit` is read-only: it lists unresolved domains (redacted projection) across
+all runs and reports whether admission is fenced. An absent database yields an
+empty, unfenced audit and creates no store. It performs no recovery dispatch.
 
 `init` registers a new run and its opening transition atomically under the live
 gate. `record` opens one phase per thread; a terminal record must close that same

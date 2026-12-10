@@ -277,6 +277,10 @@ high-risk taxonomy and audit retention (`research/phase-1/06-r11-audit-vocabular
 
 ### 1. Phase Objective & Scope
 
+**CLI audit verb — 2026-12-09:** owner “continue” selects the recommended next
+slice: expose the read-only audit as `loom audit --db PATH [--json]` (absent DB
+creates nothing). No stop/dispatch argument, schema or launcher change.
+
 **Startup audit implementation — 2026-12-09:** “commit and continue” after
 report42 selects the smallest slice: a read-only store-level unresolved-domain
 audit projection with tests. No CLI verb, launcher dispatch, schema or backend
@@ -572,6 +576,9 @@ profile/schema, automatic retry/reuse/quiescence or provider change.
 
 ### 2. Environment & Upstream State
 
+CLI audit uses the existing read-only store open path; portable tests only, no
+lab/backend contact. Help/usage and docs/cli.md updated with the verb.
+
 Audit implementation is portable store logic over existing inventory (no Docker
 lab/socket/process contact) and is verified by the synthetic test suite. Future
 CLI exposure needs its own scope decision.
@@ -824,6 +831,9 @@ Lost-reply baseline: native221/3,528 at100% functions/98.59% lines; portable201/
 closes only its response connection after an actual successful stop acknowledgement.
 
 ### 3. Architecture & File Manifest
+
+CLI files: `src/cli.ts` (audit command/allowed options/help), `tests/cli.test.ts`,
+`docs/cli.md`. No store/launcher/schema changes beyond the prior audit export.
 
 Implementation files: `src/store.ts` (audit projection), `src/index.ts` (export),
 `tests/domains.test.ts` (acceptance tests), plus SPEC/decisions records. No CLI,
@@ -1226,6 +1236,10 @@ uncertain-stop/post-delta/native-observation facts in existing private result da
 
 ### 4. Test Plan & Coverage Matrix
 
+CLI tests (test-first): absent DB audit returns empty/unfenced and creates no
+file; invalid options for audit are rejected; help lists audit. Store cases
+already cover bound/unbound projections.
+
 Audit tests (test-first): empty inventory unfenced; admitted unbound domain
 listed fenced with redacted fields only; created-bound domain shows container ID;
 resolved/quiescent excluded. Then full lint/typecheck/test/drill/audit gates.
@@ -1517,6 +1531,9 @@ an operation that never executed. Repeat the same recovery corpus three times.
 
 ### 5. Security, Observability & Edge Cases
 
+Audit opens the DB read-only (`openExistingDb(..., true)` semantics like status);
+absent DB emits empty audit and creates nothing. No stop/execute option exists.
+
 Audit projection excludes endpoint, config roots/hashes, owner credentials and
 raw events; it performs no writes and no backend dispatch. Extra/foreign input
 shapes are rejected by the existing store validation path.
@@ -1784,6 +1801,9 @@ Finally restores only private proxy mode before existing owned cleanup on failur
 
 ### 6. Blast Radius & Rollback Plan
 
+Blast radius is one additive read-only CLI verb; existing commands unchanged.
+Rollback removes the verb and its tests/docs.
+
 Blast radius is one additive read-only export; existing admission/stop/CLI
 behavior unchanged and no stored data changes. Rollback is removing the export.
 
@@ -1999,6 +2019,9 @@ effects and evidence. Even confirmed stopped remains unknown/unqualified and all
 reuse/reset/native-action fences survive; no production recovery code changes.
 
 ### 7. Definition of Done (DoD)
+
+CLI-audit DoD: red CLI test first, then targeted cli/domains tests, lint,
+typecheck, full test/drill/audit/diff-check with exact results recorded.
 
 Audit-implementation DoD: red test first, then `bun test tests/domains.test.ts`,
 `bun run lint`, `bun run check`, full `bun test`, `bun run drill`, `bun audit`,
@@ -4163,6 +4186,14 @@ artifact/live/process/manager/FD/socket/config/env/credential/cache/user-data
 inspection, new runtime connection, FFI/source execution/build/install, lifecycle/
 provisioning/spend/commit/push/publication, G2/phase/authority changes. App lint/
 typecheck/tests/coverage/dependency/native gates N/A (source/design documents).
+
+#### CLI audit verb execution — 2026-12-09
+
+Test-first CLI test failed on unknown `audit` command, then implemented
+read-only `loom audit --db PATH [--json]` (absent DB creates nothing; extra
+options rejected; help/docs updated). Verification: targeted cli+domains
+35 pass; full suite 203 pass/0 fail; lint/typecheck/drill/audit/diff-check
+pass. No stop/dispatch verb, schema or backend contact.
 
 #### Startup audit implementation execution — 2026-12-09
 

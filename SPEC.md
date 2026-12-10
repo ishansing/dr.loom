@@ -277,6 +277,12 @@ high-risk taxonomy and audit retention (`research/phase-1/06-r11-audit-vocabular
 
 ### 1. Phase Objective & Scope
 
+**Vulnerability-scan research — 2026-12-10:** “commit and continue” after the
+CLI audit selects source-only research on scanning `oven/bun:1.4.4-slim` by
+digest (scanner policy, DB freshness, offline limits). No scanner install,
+image pull, container run or trust decision; record procedure/blocker in
+report43.
+
 **CLI audit verb — 2026-12-09:** owner “continue” selects the recommended next
 slice: expose the read-only audit as `loom audit --db PATH [--json]` (absent DB
 creates nothing). No stop/dispatch argument, schema or launcher change.
@@ -576,6 +582,10 @@ profile/schema, automatic retry/reuse/quiescence or provider change.
 
 ### 2. Environment & Upstream State
 
+Scan research reuses verified registry digest facts only. Official
+Trivy/Grype/Sigstore-adjacent docs are evidence; current tool versions never
+prove the pinned image's vulnerability state without an executed scan.
+
 CLI audit uses the existing read-only store open path; portable tests only, no
 lab/backend contact. Help/usage and docs/cli.md updated with the verb.
 
@@ -831,6 +841,9 @@ Lost-reply baseline: native221/3,528 at100% functions/98.59% lines; portable201/
 closes only its response connection after an actual successful stop acknowledgement.
 
 ### 3. Architecture & File Manifest
+
+Add `research/pi/43-p2-image-vulnerability-scan-research.md`; update SPEC,
+contract manifest row and decisions pointer only. No code/tests/lock changes.
 
 CLI files: `src/cli.ts` (audit command/allowed options/help), `tests/cli.test.ts`,
 `docs/cli.md`. No store/launcher/schema changes beyond the prior audit export.
@@ -1236,6 +1249,11 @@ uncertain-stop/post-delta/native-observation facts in existing private result da
 
 ### 4. Test Plan & Coverage Matrix
 
+Research validation: bind scan target to immutable digest, scanner/DB
+provenance and freshness requirements from primary docs; mark every execution
+requirement (tool pin, DB fetch, registry access) unresolved. No scan result
+is claimed.
+
 CLI tests (test-first): absent DB audit returns empty/unfenced and creates no
 file; invalid options for audit are rejected; help lists audit. Store cases
 already cover bound/unbound projections.
@@ -1531,6 +1549,10 @@ an operation that never executed. Repeat the same recovery corpus three times.
 
 ### 5. Security, Observability & Edge Cases
 
+A vulnerability list is time-sensitive evidence, not provenance or runtime
+qualification; stale DBs and mutable tags are refused. No scanner binary is
+downloaded or executed and no image layers are pulled in this slice.
+
 Audit opens the DB read-only (`openExistingDb(..., true)` semantics like status);
 absent DB emits empty audit and creates nothing. No stop/execute option exists.
 
@@ -1801,6 +1823,10 @@ Finally restores only private proxy mode before existing owned cleanup on failur
 
 ### 6. Blast Radius & Rollback Plan
 
+Research/docs only; registry/image/lab state untouched and the image remains
+unqualified. An executed scan later needs its own approved slice (tool pin,
+DB provenance, pull policy, severity gate) — not implied here.
+
 Blast radius is one additive read-only CLI verb; existing commands unchanged.
 Rollback removes the verb and its tests/docs.
 
@@ -2019,6 +2045,10 @@ effects and evidence. Even confirmed stopped remains unknown/unqualified and all
 reuse/reset/native-action fences survive; no production recovery code changes.
 
 ### 7. Definition of Done (DoD)
+
+Scan-research DoD: report43 binds digest→scanner/DB requirements from primary
+docs or records blockers; SPEC/contract/decisions updated; diff-check/lint
+pass. No scan executed; app gates N/A (research docs).
 
 CLI-audit DoD: red CLI test first, then targeted cli/domains tests, lint,
 typecheck, full test/drill/audit/diff-check with exact results recorded.
@@ -4186,6 +4216,16 @@ artifact/live/process/manager/FD/socket/config/env/credential/cache/user-data
 inspection, new runtime connection, FFI/source execution/build/install, lifecycle/
 provisioning/spend/commit/push/publication, G2/phase/authority changes. App lint/
 typecheck/tests/coverage/dependency/native gates N/A (source/design documents).
+
+#### Vulnerability-scan research execution — 2026-12-10
+
+Delegate (8 official bodies, hashes verified; parent spot-checks Grype
+fail-on config text, page bytes drift noted) defines digest-pinned
+Trivy/Grype shapes, DB freeze/air-gap paths and reproducibility pinning
+(tool+binary hash, DB snapshot identity, argv/env/CWD, exit code). DB signing
+and anonymous pull undocumented; Grype docs conflict on fail-on exit code
+(1 vs 2). No scanner installed/executed, no pull/run, no result claimed.
+Report43 records procedure/blockers; contract row updated.
 
 #### CLI audit verb execution — 2026-12-09
 

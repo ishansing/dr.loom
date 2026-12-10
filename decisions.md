@@ -2915,6 +2915,13 @@ read-only `auditUnresolvedDomains` (store + index export; targeted 24 pass),
 then the `loom audit` CLI verb test-first (read-only; absent DB creates
 nothing; full suite 203 pass; lint/check/drill/audit pass). No dispatch,
 schema or backend contact; explicit stop-only remains sole recovery effect.
+
+**Vulnerability-scan research — 2026-12-10:** [Report43](research/pi/43-p2-image-vulnerability-scan-research.md)
+defines digest-pinned Trivy/Grype procedures with DB freeze-first pinning
+(tool/binary hash, DB snapshot, argv/env, exit code) but executes nothing.
+DB signing and anonymous registry pull undocumented; Grype fail-on exit-code
+docs conflict (1 vs 2, parent verified config side). Image remains
+unqualified; an executed scan needs a separately approved pinned slice.
 ## [ADR-030] - 2026-12-09 (Collaboration and multi-agent readiness)
 
 **Title:** One integrator, one writer per worktree, AGENTS.md canonical.

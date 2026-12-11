@@ -277,6 +277,12 @@ high-risk taxonomy and audit retention (`research/phase-1/06-r11-audit-vocabular
 
 ### 1. Phase Objective & Scope
 
+**WP-0a read-only feasibility check — 2026-12-11:** owner “proceed with the
+recommended solution” selects step 1 only: read-only host-capability and
+process-supervision feasibility for the direct-sandbox workaround. No installs,
+sandbox/process launches (beyond trivial `--version`/API probes), spike, code,
+ADR-006/031 status change or G2 change. Record evidence in report45.
+
 **Scan-research corrections — 2026-12-10:** owner requests committing the
 review and fixing R-001–R-004. Correct report43 and linked contract/plan
 wording only: full inventory before separately approved acceptance policy,
@@ -596,6 +602,11 @@ profile/schema, automatic retry/reuse/quiescence or provider change.
 
 ### 2. Environment & Upstream State
 
+WP-0a probes are metadata reads on this development host only (kernel, UID,
+devices, installed binaries, cgroup2 delegation, namespace sysctls) plus Bun
+spawn-API inspection. Results bind this host/kernel/UID/Bun, not any production
+profile; local Bun 1.4.5 vs CI-pinned 1.4.4 is recorded, not reconciled.
+
 Re-fetch bounded official documentation at recorded revisions; retained
 replacement evidence cannot reconstruct missing historical delegate bodies.
 Documented scanner versions are not installed or selected dependencies.
@@ -865,6 +876,10 @@ Lost-reply baseline: native221/3,528 at100% functions/98.59% lines; portable201/
 closes only its response connection after an actual successful stop acknowledgement.
 
 ### 3. Architecture & File Manifest
+
+WP-0a files: add `research/pi/45-p2-direct-sandbox-feasibility.md`; update this
+SPEC and a dated `decisions.md` pointer only. No `src/`, tests, schema, lockfile,
+ADR status or runner changes.
 
 Correction files: report43 plus its new source ledger, SPEC, decisions,
 `docs/p2-offline-runner-contract.md` and report44's scan step. Preserve the
@@ -1281,6 +1296,10 @@ uncertain-stop/post-delta/native-observation facts in existing private result da
 
 ### 4. Test Plan & Coverage Matrix
 
+WP-0a validation: assert-based document check that report45's recorded probe
+outputs match this host, conclusions stay within read-only scope, ADR-031 stays
+Proposed, and no code/tests/lockfiles changed. App/runtime tests N/A.
+
 Correction validation: check source-ledger hashes/excerpts, links, full
 inventory command shapes, freshness/configuration requirements and R-001–R-004
 traceability with an assert-based document check. App/runtime tests N/A.
@@ -1591,6 +1610,11 @@ an operation that never executed. Repeat the same recovery corpus three times.
 
 ### 5. Security, Observability & Edge Cases
 
+WP-0a reads only capability metadata: no environment values (presence tests
+only), credential stores, daemon sockets, cgroup creation, device writes or
+sandbox launches. Writability of cgroup parents is an access test, not a write;
+no leaf was created and nothing was killed or adopted.
+
 Do not adopt severity/unfixed exceptions or freshness-age policy in this fix.
 Require trusted explicit scanner configuration and sanitized effective settings;
 never dump ambient environment, credential stores or secret config values.
@@ -1875,6 +1899,9 @@ Finally restores only private proxy mode before existing owned cleanup on failur
 
 ### 6. Blast Radius & Rollback Plan
 
+WP-0a is documentation-only; rollback removes report45 and these SPEC/decision
+entries. Host, runtime, images, containers and inventory state are untouched.
+
 Corrections are documentation-only; rollback the scoped correction diff without
 altering the original review, unrelated sandbox-plan content or runtime/inventory
 state.
@@ -2105,6 +2132,13 @@ effects and evidence. Even confirmed stopped remains unknown/unqualified and all
 reuse/reset/native-action fences survive; no production recovery code changes.
 
 ### 7. Definition of Done (DoD)
+
+WP-0a DoD: report45 records probe commands/results, backend recommendation,
+unproven items and stop conditions; `bun run lint`, assert-based document
+check and `git diff --check` pass with exact results recorded. Typecheck,
+app tests/coverage, drill and dependency audit N/A (docs, no dependency change);
+secret scan only if an installed trusted scanner is available, else recorded.
+No commit/push without request.
 
 Correction DoD: `bun run lint`, assert-based document/source checks and
 `git diff --check`, followed by scoped secret scanning if an already installed
@@ -4302,6 +4336,25 @@ and Python doc validation (91 local links/anchors/line-ranges excluding
 external `../I2P/README.md`, 31 unique ADRs, 7 active sections) pass. App
 typecheck/tests/coverage/dependency audit N/A (docs only); `gitleaks` absent
 in `PATH` (limitation recorded). No commit/push or authority change.
+
+#### WP-0a feasibility-check execution — 2026-12-11
+
+Owner “proceed with the recommended solution” executed as step 1 only.
+Read-only probes (report45): Linux 7.3.6-17-omarchy x86_64, uid 1000;
+`/dev/kvm` readable+writable with `svm`; `firecracker`/`jailer` absent;
+`crun` 1.31/`bwrap` 0.13.1/`runc` 1.6.0/`systemd-run` 262 present;
+cgroup2 root controllers include cpu/memory/pids/io, user+app slices enable
+cpu/memory/pids (io not delegated), `app.slice` user-writable, `cgroup.kill`
+present. Bun `Subprocess` exposes pid/exited/kill, no pidfd — report44/ADR-031
+“pidfd from birth” corrected as overclaimed; cgroup leaf placed before exec
+is the durable identity. Recommendation: separately approved WP-0b crun spike;
+Firecracker deferred. Verification: `bun run lint` exit 0 (39 files);
+`python3 -I -B /tmp/opencode/loom-wp0a/validate.py` exit 0 (host facts match
+fresh probes, ADR-031 still Proposed, links resolve, no code/tests/lock/CI
+changes); `git diff --check` exit 0. Gitleaks absent (`command -v gitleaks`
+exit 1) — no secret scan claimed or installed. Typecheck/tests/coverage/drill/
+dependency audit N/A (docs only). No installs, sandbox launches, cgroup
+creation, daemon/credential contact, spike, ADR-status or G2 change. Uncommitted.
 
 #### Scan-research correction execution — 2026-12-10
 

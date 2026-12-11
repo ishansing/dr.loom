@@ -277,6 +277,12 @@ high-risk taxonomy and audit retention (`research/phase-1/06-r11-audit-vocabular
 
 ### 1. Phase Objective & Scope
 
+**WP-2b-2 direct driver — 2026-12-11:** owner “push and continue” selects the
+supervision driver: `runDirectDomain` (preflight, v2 admission, bundle write,
+crun spawn, pipe supervision with 100 ms writeGate, leaf-kill stop proof,
+unqualified recording) with portable fake-launcher tests and a gated lab eval.
+No schema change; Docker paths unchanged and reject v2.
+
 **WP-2b-1 bundle builder — 2026-12-11:** owner “commit and continue” after
 WP-2a selects the pure OCI bundle-config builder for the direct driver
 (`src/runner-direct.ts`), test-first. No process launch, bundle writes, driver
@@ -637,6 +643,10 @@ profile/schema, automatic retry/reuse/quiescence or provider change.
 
 WP-0a environment: development host metadata (`Linux 7.3.6-17-omarchy`, UID `1000`, local Bun `1.4.5` vs CI `1.4.4`); not production-binding (see [report45](research/pi/45-p2-direct-sandbox-feasibility.md#L13-L43)).
 
+WP-2b-2 extends `src/runner-direct.ts` (driver + spawn seam), adds a fake
+direct worker fixture and a gated lab eval; portable tests use the seam, lab
+eval uses real crun only under explicit `LOOM_LAB_DIRECT_*` env.
+
 WP-2b-1 adds `src/runner-direct.ts` + index export and portable tests only;
 store/launcher/schema unchanged, no host/runtime contact.
 
@@ -932,6 +942,10 @@ closes only its response connection after an actual successful stop acknowledgem
 ### 3. Architecture & File Manifest
 
 WP-0a manifest: `research/pi/45-p2-direct-sandbox-feasibility.md`, `SPEC.md`, and `decisions.md` pointer only; no `src/`, tests, lockfile, or ADR-status changes.
+
+WP-2b-2 files: `src/runner-direct.ts`, `tests/runner-direct.test.ts`,
+`tests/fixtures/direct-worker.ts`, `tests/evals/runner-direct.ts`, SPEC/
+decisions/report44 note. No store/schema/index changes.
 
 WP-2b-1 files: `src/runner-direct.ts`, `src/index.ts` export,
 `tests/runner-direct.test.ts`, SPEC/decisions, report44 status note.
@@ -1372,6 +1386,10 @@ uncertain-stop/post-delta/native-observation facts in existing private result da
 
 WP-0a validation: assert-based document/host-fact check on report45, links, ADR-031 `Proposed` status, and no code/test/lockfile edits; app tests N/A.
 
+WP-2b-2 tests (test-first, fake launcher): happy candidate+stop, early worker
+exit, ready-timeout kill, v1 rejection; lab eval asserts real-crun candidate,
+UID-65532 ownership and leaf teardown. Full portable suite must stay green.
+
 WP-2b-1 tests (test-first): exact OCI config shape for an admitted v2 domain
 (process, mounts, namespaces, mappings, resources, cgroupsPath, seccomp
 passthrough); v1/relative-path/bad-leaf inputs rejected. Portable only.
@@ -1712,6 +1730,11 @@ an operation that never executed. Repeat the same recovery corpus three times.
 
 WP-0a safety: metadata/presence/access probes only; no env values, credentials, daemon sockets, cgroup writes, or sandbox launches ([report45](research/pi/45-p2-direct-sandbox-feasibility.md#L6-L12)).
 
+WP-2b-2 security: leaf-kill targets only the admitted leaf under the
+configured cgroup parent; missing/replaced leaf stays unknown; ext4 workspace
+mount validation is NOT ported in this slice (recorded gap for lab profile);
+child env is an explicit minimal allowlist, never ambient inheritance.
+
 WP-2b-1 security: builder re-validates leaf/path shapes and drops all
 capabilities; seccomp object is caller-supplied parsed JSON passed through
 unchanged (loader validation in driver slice); no ambient env inheritance.
@@ -2026,6 +2049,9 @@ Finally restores only private proxy mode before existing owned cleanup on failur
 
 WP-0a rollback: docs-only; revert report45 and SPEC/decision entries (host/runtime/inventory untouched).
 
+WP-2b-2 blast radius: driver module only; Docker runner/store untouched.
+Lab effects confined to its leaf + state dir; rollback deletes module/eval.
+
 WP-2b-1 blast radius: one new pure module + export; existing Docker paths and
 store untouched. Rollback deletes the module/tests/export.
 
@@ -2283,6 +2309,10 @@ reuse/reset/native-action fences survive; no production recovery code changes.
 ### 7. Definition of Done (DoD)
 
 WP-0a DoD: report45 records probes, WP-0b/fallback/perf gates, and stop conditions; `bun run lint`, assert-based doc check, and `git diff --check` pass (typecheck/tests/drill/audit N/A; secret scan only if installed).
+
+WP-2b-2 DoD: red tests first; targeted + full portable gates; lab eval run
+with explicit env recorded (or explicit blocker). Typecheck/lint/drill/audit
+and diff-check exact results recorded.
 
 WP-2b-1 DoD: red test first, then targeted runner-direct tests, lint,
 typecheck, full suite vs baseline, drill, audit, diff-check; exact results
@@ -4507,6 +4537,24 @@ and Python doc validation (91 local links/anchors/line-ranges excluding
 external `../I2P/README.md`, 31 unique ADRs, 7 active sections) pass. App
 typecheck/tests/coverage/dependency audit N/A (docs only); `gitleaks` absent
 in `PATH` (limitation recorded). No commit/push or authority change.
+
+#### WP-2b-2 direct driver execution — 2026-12-11
+
+Test-first fake-launcher tests (happy/early-exit/ready-timeout/bad-protocol/
+v1+preflight guards) failed on missing `runDirectDomain`, then implemented:
+preflight via exported `inspectInput`/`canonical`, busy-fence admission,
+bundle write, crun spawn over pipes, supervise loop (100 ms `writeGate`,
+ready/wall timers, exact frame validation), cooperative stop, leaf
+`cgroup.kill` + subtree-populated proof, unqualified `unknown` recording
+mirroring the Docker path. Lab eval `tests/evals/runner-direct.ts` (gated
+`LOOM_LAB_DIRECT_*`) passes on real crun + WP-1a rootfs + WP-1b profile:
+`failure:null, stopped:true`, candidate SHA ok, host-owned 165531:165531,
+events admitted/created/started/stop-requested×2/unknown, no leftover leaf.
+Verification: targeted runner-direct+domains 36 pass; lint exit 0 (43 files);
+typecheck exit 0; full suite **215 pass/0 fail** (was 210), coverage
+94.78%/91.06% (driver lab-only branches uncovered portably — recorded, not
+waived); drill/audit exit 0. Ext4 workspace-mount validation
+not ported (recorded gap). Uncommitted.
 
 #### WP-2b-1 bundle builder execution — 2026-12-11
 

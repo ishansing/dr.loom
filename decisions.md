@@ -2949,7 +2949,15 @@ headless CI, `65532 -> 165531` ACLs, `bwrap` seccomp/swap parity, pre-unpacked
 rootfs, and 100 ms heartbeat latency under disk I/O. ADR-006/031 statuses, code,
 installs and G2 unchanged; spike needs separate owner approval.
 
-************WP-2b-1 bundle builder — 2026-12-11:** added pure `buildDirectBundleConfig`
+**************WP-2b-2 direct driver — 2026-12-11:** implemented `runDirectDomain` in
+`src/runner-direct.ts` (test-first fake-launcher tests; lab eval on real crun
+passes: candidate SHA ok, owned 165531, stopped with subtree proof, events
+mirror Docker semantics). Preflight reuses exported `inspectInput`/`canonical`
+from `runner.ts`; Docker paths unchanged and reject v2. Recorded gaps:
+ext4 workspace-mount validation not ported, coverage dip from lab-only driver
+branches. No schema change; ADR-031 stays Proposed.
+
+**WP-2b-1 bundle builder — 2026-12-11:** added pure `buildDirectBundleConfig`
 in `src/runner-direct.ts` (red: module missing; green: 2 tests, full suite
 210 pass). Emits the exact OCI config trialed in WP-0b/WP-1 (caps dropped,
 UID/GID mappings from hostUid/subuidBase, per-profile resources, per-backend

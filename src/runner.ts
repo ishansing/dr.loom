@@ -119,7 +119,7 @@ export function dockerJson(
 	});
 }
 
-function canonical(path: string): void {
+export function canonical(path: string): void {
 	if (
 		typeof path !== "string" ||
 		!isAbsolute(path) ||
@@ -130,7 +130,7 @@ function canonical(path: string): void {
 		throw new PreflightError("input");
 }
 
-function inspectInput(config: DomainConfig): void {
+export function inspectInput(config: DomainConfig): void {
 	validateDomainConfig(config);
 	canonical(config.inputRoot);
 	canonical(config.workspaceRoot);

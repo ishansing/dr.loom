@@ -141,8 +141,10 @@ plan. Execution of WP-0–WP-2 requires explicit owner authorization.
   readable unchanged. Store v2 support landed 2026-12-11 after WP-0b proved
   the binding semantics (schema v7 rebuild, v1 hash frozen, validator/lint/
   full suite green); the pure bundle builder `buildDirectBundleConfig`
-  (`src/runner-direct.ts`) landed as WP-2b-1; driver process supervision
-  remains WP-2b-2 work.
+  (`src/runner-direct.ts`) landed as WP-2b-1; the direct driver
+  `runDirectDomain` landed as WP-2b-2 with a gated lab eval passing on real
+  crun (see SPEC execution record). Remaining: vulnerability scan gate and
+  owner ADR-031 acceptance.
 - **Store & gate order (`src/store.ts`):** `writeGate` (`kill -> deadline ->
   grant -> policy -> lease`) inside `BEGIN IMMEDIATE`, append-only audit/domain
   event triggers, and `auditUnresolvedDomains` / `loom audit` read-only behavior

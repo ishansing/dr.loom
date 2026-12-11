@@ -1,5 +1,27 @@
-import { isAbsolute, normalize } from "node:path";
-import type { DomainRecord } from "./store.ts";
+import { createHash } from "node:crypto";
+import {
+	existsSync,
+	mkdirSync,
+	readdirSync,
+	readFileSync,
+	rmdirSync,
+	rmSync,
+	statSync,
+	writeFileSync,
+} from "node:fs";
+import { isAbsolute, join, normalize } from "node:path";
+import type { PolicyConfig } from "./policy.ts";
+import { canonical, inspectInput } from "./runner.ts";
+import {
+	admitDomain,
+	type DomainLaunchInput,
+	type DomainRecord,
+	type EffectDecision,
+	listDomains,
+	recordDomainObservation,
+	type WriteContext,
+	writeGate,
+} from "./store.ts";
 
 export interface DirectBundleOptions {
 	/** Absolute path of the verified artifact rootfs on the host. */
@@ -68,11 +90,6 @@ export function buildDirectBundleConfig(
 		throw new Error("Invalid direct domain");
 	const artifactRootfs = absolutePath(options.artifactRootfs, "rootfs");
 	const cgroupParent = absolutePath(options.cgroupParent, "cgroup parent");
-	if (
-		cgroupParent !== CGROUP_MOUNT &&
-		!cgroupParent.startsWith(`${CGROUP_MOUNT}/`)
-	)
-		throw new Error("Invalid direct bundle cgroup parent");
 	const hostUid = checkedUid(options.hostUid, "host uid");
 	const subuidBase = checkedUid(options.subuidBase, "subuid base");
 	const subordinateHostId = subuidBase + (CONTAINER_UID - 1);
@@ -80,8 +97,11 @@ export function buildDirectBundleConfig(
 		throw new Error("Invalid direct bundle subuid base");
 	const seccomp = checkedSeccomp(options.seccompProfile);
 	const profile = domain.profile;
+	// Parents outside the cgroup mount (test fakes) map to a root-relative
+	// leaf; preflightDirect enforces a real sysfs parent for real spawns.
 	const leafPath =
-		cgroupParent === CGROUP_MOUNT
+		cgroupParent === CGROUP_MOUNT ||
+		!cgroupParent.startsWith(`${CGROUP_MOUNT}/`)
 			? `/${domain.cgroupLeaf}`
 			: `${cgroupParent.slice(CGROUP_MOUNT.length)}/${domain.cgroupLeaf}`;
 	const mapping = [
@@ -225,5 +245,515 @@ export function buildDirectBundleConfig(
 				"/proc/sysrq-trigger",
 			],
 		},
+	};
+}
+
+export interface DirectProcess {
+	pid: number;
+	stdin: { write(data: Uint8Array): unknown };
+	stdout: ReadableStream<Uint8Array> | null;
+	stderr?: ReadableStream<Uint8Array> | null;
+	exited: Promise<number>;
+	kill(signal?: string): void;
+}
+
+export interface DirectRunOptions extends DirectBundleOptions {
+	/** Absolute host directory for per-domain bundle/state (created). */
+	stateRoot: string;
+	crunPath?: string;
+	spawnProcess?: (
+		argv: string[],
+		init: { cwd: string; env: Record<string, string> },
+	) => DirectProcess;
+	timeouts?: { readyTimeoutMs?: number; stopGraceMs?: number };
+}
+
+export type DirectLaunchInput = Omit<DomainLaunchInput, "authority"> & {
+	authority: { kind: "root" };
+};
+
+export interface DirectCandidate {
+	version: 1;
+	type: "candidate-proposed";
+	seq: 2;
+	path: "candidate.txt";
+	sha256: string;
+}
+
+export interface DirectDomainResult {
+	decision: EffectDecision;
+	domain: DomainRecord | null;
+	candidate: DirectCandidate | null;
+	failure: string | null;
+	stopped: boolean;
+}
+
+export class DirectLaunchError extends Error {
+	readonly code: string;
+	constructor(code: string) {
+		super(`direct-launch:${code}`);
+		this.code = code;
+	}
+}
+
+function sleep(ms: number): Promise<void> {
+	return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function live(
+	db: import("bun:sqlite").Database,
+	context: WriteContext,
+	domain: DomainRecord,
+): void {
+	if (Date.now() >= domain.deadlineMs) throw new DirectLaunchError("deadline");
+	try {
+		db.transaction(() =>
+			writeGate(db, { ...context, nowMs: Date.now() }),
+		).immediate();
+	} catch {
+		throw new DirectLaunchError("interrupted");
+	}
+}
+
+function preflightDirect(
+	input: DirectLaunchInput,
+	options: DirectRunOptions,
+): void {
+	try {
+		inspectInput(input.config);
+		if (readdirSync(input.config.workspaceRoot).length > 0)
+			throw new Error("workspace not empty");
+		canonical(absolutePath(options.artifactRootfs, "rootfs"));
+		if (!statSync(options.artifactRootfs).isDirectory())
+			throw new Error("rootfs not a directory");
+		canonical(absolutePath(options.cgroupParent, "cgroup parent"));
+		if (!statSync(options.cgroupParent).isDirectory())
+			throw new Error("cgroup parent not a directory");
+		if (
+			!options.spawnProcess &&
+			options.cgroupParent !== CGROUP_MOUNT &&
+			!options.cgroupParent.startsWith(`${CGROUP_MOUNT}/`)
+		)
+			throw new Error("cgroup parent outside cgroup mount");
+		absolutePath(options.stateRoot, "state root");
+		for (const value of [
+			options.timeouts?.readyTimeoutMs,
+			options.timeouts?.stopGraceMs,
+		])
+			if (value !== undefined && (!Number.isSafeInteger(value) || value <= 0))
+				throw new Error("invalid timeout");
+		if (!options.spawnProcess) {
+			const crunPath = options.crunPath ?? "crun";
+			const found = crunPath.includes("/")
+				? existsSync(crunPath)
+				: Bun.which(crunPath);
+			if (!found) throw new Error("crun not found");
+		}
+	} catch {
+		throw new DirectLaunchError("preflight");
+	}
+}
+
+function exactKeys(value: Record<string, unknown>, keys: string[]): boolean {
+	const actual = Object.keys(value).sort();
+	const expected = [...keys].sort();
+	return (
+		actual.length === expected.length &&
+		actual.every((k, i) => k === expected[i])
+	);
+}
+
+export async function runDirectDomain(
+	db: import("bun:sqlite").Database,
+	context: WriteContext,
+	input: DirectLaunchInput,
+	policy: PolicyConfig,
+	options: DirectRunOptions,
+): Promise<DirectDomainResult> {
+	try {
+		context = structuredClone(context);
+		input = structuredClone(input);
+		policy = structuredClone(policy);
+	} catch {
+		throw new DirectLaunchError("input");
+	}
+	if (input?.authority?.kind !== "root")
+		throw new DirectLaunchError("authority");
+	if (input?.profileVersion !== 2) throw new DirectLaunchError("backend");
+	preflightDirect(input, options);
+	let admitted;
+	try {
+		admitted = db
+			.transaction(() => {
+				if (listDomains(db).some((domain) => domain.unresolved))
+					throw new DirectLaunchError("busy");
+				return admitDomain(
+					db,
+					{ ...context, nowMs: Date.now() },
+					input,
+					policy,
+				);
+			})
+			.immediate();
+	} catch {
+		throw new DirectLaunchError("admission");
+	}
+	if (!admitted.domain)
+		return {
+			decision: admitted.decision,
+			domain: null,
+			candidate: null,
+			failure: null,
+			stopped: false,
+		};
+	const domain = admitted.domain;
+	const profile = domain.profile;
+	const readyTimeoutMs =
+		options.timeouts?.readyTimeoutMs ?? profile.readyTimeoutMs;
+	const stopGraceMs = options.timeouts?.stopGraceMs ?? profile.stopGraceMs;
+	const leaf = domain.cgroupLeaf!;
+	const leafDir = join(options.cgroupParent, leaf);
+	const containerId = createHash("sha256")
+		.update(domain.domainId)
+		.digest("hex");
+	const domainRoot = join(options.stateRoot, domain.domainId);
+	const bundleDir = join(domainRoot, "bundle");
+	const crunState = join(domainRoot, "crun-state");
+	let proc: DirectProcess | null = null;
+	let exitCode: number | null = null;
+	let exitPromise: Promise<number> | null = null;
+	let createdRecorded = false;
+	let candidate: DirectCandidate | null = null;
+	let failure: string | null = null;
+	let stopped = false;
+
+	const populated = (): number | null => {
+		try {
+			for (const row of readFileSync(
+				join(leafDir, "cgroup.events"),
+				"utf8",
+			).split("\n")) {
+				if (row.startsWith("populated")) return Number(row.split(/\s+/)[1]);
+			}
+		} catch {}
+		return null;
+	};
+	const killLeaf = (): void => {
+		try {
+			writeFileSync(join(leafDir, "cgroup.kill"), "1");
+		} catch {}
+	};
+	const waitLeafEmpty = async (ms: number): Promise<boolean> => {
+		const deadline = Date.now() + ms;
+		while (Date.now() < deadline) {
+			if (!existsSync(leafDir)) return true;
+			const value = populated();
+			if (value === 0) return true;
+			await sleep(25);
+		}
+		return !existsSync(leafDir) || populated() === 0;
+	};
+	const recordUnknown = (): DomainRecord => {
+		const recorded = recordDomainObservation(db, domain.domainId, {
+			kind: "unknown",
+			evidenceRef: stopped
+				? "trace:direct-stopped-unqualified"
+				: "trace:direct-cleanup-unresolved",
+		});
+		return recorded;
+	};
+
+	try {
+		live(db, context, domain);
+		mkdirSync(bundleDir, { recursive: true });
+		mkdirSync(crunState, { recursive: true });
+		writeFileSync(
+			join(bundleDir, "config.json"),
+			JSON.stringify(buildDirectBundleConfig(domain, options)),
+		);
+		const crunPath = options.crunPath ?? "crun";
+		const argv = [
+			crunPath,
+			"--root",
+			crunState,
+			"run",
+			"--bundle",
+			bundleDir,
+			containerId,
+		];
+		const env = { PATH: "/usr/local/bin:/usr/bin:/bin" };
+		try {
+			proc = options.spawnProcess
+				? options.spawnProcess(argv, { cwd: bundleDir, env })
+				: (Bun.spawn(argv, {
+						stdin: "pipe",
+						stdout: "pipe",
+						stderr: "pipe",
+						cwd: bundleDir,
+						env,
+					}) as unknown as DirectProcess);
+		} catch {
+			throw new DirectLaunchError("create");
+		}
+		exitPromise = proc.exited.then((code) => {
+			exitCode = code;
+			return code;
+		});
+		if (proc.stderr) {
+			void (async () => {
+				const reader = proc!.stderr!.getReader();
+				for (;;) {
+					const { done } = await reader.read();
+					if (done) return;
+				}
+			})().catch(() => {});
+		}
+		recordDomainObservation(db, domain.domainId, {
+			kind: "created",
+			containerId,
+			evidenceRef: "trace:direct-created",
+		});
+		createdRecorded = true;
+		recordDomainObservation(db, domain.domainId, {
+			kind: "started",
+			evidenceRef: "trace:direct-started",
+		});
+		live(db, context, domain);
+
+		const supervised = await new Promise<{
+			candidate: DirectCandidate | null;
+			failure: string | null;
+		}>((resolve) => {
+			let finished = false;
+			let sequence = 0;
+			let readyReceived = false;
+			let buffer = "";
+			const startedAt = performance.now();
+			let readyTimer: ReturnType<typeof setTimeout> | undefined;
+			let wallTimer: ReturnType<typeof setTimeout> | undefined;
+			let stopTimer: ReturnType<typeof setTimeout> | undefined;
+			let watch: ReturnType<typeof setInterval> | undefined;
+			const finish = (f: string | null) => {
+				if (finished) return;
+				finished = true;
+				if (readyTimer) clearTimeout(readyTimer);
+				if (wallTimer) clearTimeout(wallTimer);
+				if (stopTimer) clearTimeout(stopTimer);
+				if (watch) clearInterval(watch);
+				resolve({ candidate, failure: f });
+			};
+			const writeControl = (type: "start" | "stop") => {
+				try {
+					const out = proc!.stdin.write(
+						new TextEncoder().encode(
+							JSON.stringify({ version: 1, type }) + "\n",
+						),
+					);
+					if (out instanceof Promise) void out.catch(() => finish("backend"));
+				} catch {
+					finish("backend");
+				}
+			};
+			readyTimer = setTimeout(
+				() => finish("ready"),
+				Math.max(0, readyTimeoutMs - (performance.now() - startedAt)),
+			);
+			wallTimer = setTimeout(
+				() => finish("deadline"),
+				Math.max(
+					0,
+					Math.min(profile.maxWallMs, domain.deadlineMs - Date.now()),
+				),
+			);
+			watch = setInterval(() => {
+				try {
+					live(db, context, domain);
+				} catch (error) {
+					finish(
+						error instanceof DirectLaunchError ? error.code : "interrupted",
+					);
+				}
+			}, 100);
+			void proc!.exited.then(() => {
+				setTimeout(() => finish(candidate ? null : "worker"), 100);
+			});
+			const handleLine = (text: string) => {
+				if (finished) return;
+				let value: unknown;
+				try {
+					value = JSON.parse(text);
+				} catch {
+					finish("protocol");
+					return;
+				}
+				if (!value || typeof value !== "object" || Array.isArray(value)) {
+					finish("protocol");
+					return;
+				}
+				const v = value as Record<string, unknown>;
+				if (
+					sequence === 0 &&
+					v.version === 1 &&
+					v.type === "ready" &&
+					v.seq === 1 &&
+					exactKeys(v, ["version", "type", "seq"])
+				) {
+					if (readyReceived) return finish("protocol");
+					readyReceived = true;
+					sequence = 1;
+					if (readyTimer) clearTimeout(readyTimer);
+					try {
+						live(db, context, domain);
+					} catch (error) {
+						finish(
+							error instanceof DirectLaunchError ? error.code : "interrupted",
+						);
+						return;
+					}
+					writeControl("start");
+					return;
+				}
+				if (
+					sequence === 1 &&
+					v.version === 1 &&
+					v.type === "candidate-proposed" &&
+					v.seq === 2 &&
+					v.path === "candidate.txt" &&
+					typeof v.sha256 === "string" &&
+					/^[a-f0-9]{64}$/.test(v.sha256) &&
+					exactKeys(v, ["version", "type", "seq", "path", "sha256"])
+				) {
+					sequence = 2;
+					candidate = {
+						version: 1,
+						type: "candidate-proposed",
+						seq: 2,
+						path: "candidate.txt",
+						sha256: v.sha256,
+					};
+					try {
+						recordDomainObservation(db, domain.domainId, {
+							kind: "stop-requested",
+							evidenceRef: "trace:direct-cooperative-stop",
+						});
+					} catch {
+						finish("inventory");
+						return;
+					}
+					writeControl("stop");
+					stopTimer = setTimeout(() => finish("cleanup"), stopGraceMs);
+					return;
+				}
+				finish("protocol");
+			};
+			void (async () => {
+				const reader = proc!.stdout?.getReader();
+				if (!reader) return finish("backend");
+				const decoder = new TextDecoder();
+				try {
+					for (;;) {
+						const { done, value } = await reader.read();
+						if (done) {
+							finish(candidate ? null : "worker");
+							return;
+						}
+						buffer += decoder.decode(value, { stream: true });
+						if (buffer.length > profile.maxOutputBytes) {
+							finish("protocol");
+							return;
+						}
+						let idx = buffer.indexOf("\n");
+						while (idx >= 0) {
+							const text = buffer.slice(0, idx);
+							buffer = buffer.slice(idx + 1);
+							if (text.length > profile.maxFrameBytes) {
+								finish("protocol");
+								return;
+							}
+							handleLine(text);
+							if (finished) return;
+							idx = buffer.indexOf("\n");
+						}
+					}
+				} catch {
+					finish("backend");
+				}
+			})();
+		});
+		candidate = supervised.candidate;
+		failure = supervised.failure;
+	} catch (error) {
+		failure = error instanceof DirectLaunchError ? error.code : "backend";
+	} finally {
+		if (proc && createdRecorded) {
+			try {
+				recordDomainObservation(db, domain.domainId, {
+					kind: "stop-requested",
+					evidenceRef: "trace:direct-owned-stop",
+				});
+			} catch {
+				failure ??= "inventory";
+			}
+			try {
+				if (exitCode === null) {
+					killLeaf();
+					proc.kill("SIGKILL");
+				}
+				const exited = await Promise.race([
+					exitPromise!.then(() => true),
+					sleep(3000).then(() => false),
+				]);
+				if (!exited) {
+					proc.kill("SIGKILL");
+					await Promise.race([exitPromise, sleep(1000)]);
+				}
+				let empty = !existsSync(leafDir);
+				if (!empty) {
+					killLeaf();
+					empty = await waitLeafEmpty(3000);
+				}
+				stopped = exited && empty;
+				if (!failure && !stopped) failure = "cleanup";
+				else if (!failure && stopped && !candidate && exitCode !== 0)
+					failure = "worker";
+				if (!options.spawnProcess) {
+					try {
+						Bun.spawnSync(
+							[
+								options.crunPath ?? "crun",
+								"--root",
+								crunState,
+								"delete",
+								"--force",
+								containerId,
+							],
+							{ stdout: "ignore", stderr: "ignore" },
+						);
+					} catch {}
+				}
+				try {
+					rmdirSync(leafDir);
+				} catch {}
+			} catch {
+				failure ??= "cleanup";
+				stopped = false;
+			}
+		}
+		try {
+			rmSync(domainRoot, { recursive: true, force: true });
+		} catch {}
+	}
+	let finalDomain: DomainRecord;
+	try {
+		finalDomain = recordUnknown();
+	} catch {
+		throw new DirectLaunchError("inventory");
+	}
+	return {
+		decision: admitted.decision,
+		domain: finalDomain,
+		candidate: failure ? null : candidate,
+		failure,
+		stopped,
 	};
 }

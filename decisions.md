@@ -2949,7 +2949,16 @@ headless CI, `65532 -> 165531` ACLs, `bwrap` seccomp/swap parity, pre-unpacked
 rootfs, and 100 ms heartbeat latency under disk I/O. ADR-006/031 statuses, code,
 installs and G2 unchanged; spike needs separate owner approval.
 
-****************WP-1c vulnerability scan — 2026-12-11:** executed pinned Trivy 0.77.0
+******************WP-1d package-carrying base — 2026-12-11:** digest-pinned Debian 12-slim
+amd64 (`311f7a19…`, layer `b1dd3d11…` SHA-verified), unpacked + WP-1a verified
+Bun overlay + 65532 entries + CA bundle (rootfs manifest `e5a88746…`).
+Rescan with WP-1c frozen DB ([report50](research/pi/50-p2-wp1d-package-base-scan.md)):
+Debian 12.15 detected, **256 findings (1 CRITICAL, 24 HIGH, 51 fixable)** —
+base trails deb12u security updates; driver lab eval passes on this rootfs.
+No acceptance policy adopted; refresh (newer pin or apt upgrade) and severity
+disposition remain owner gates.
+
+**WP-1c vulnerability scan — 2026-12-11:** executed pinned Trivy 0.77.0
 (binary sha256 `ced1c210…`, tarball verified vs release checksums; Sigstore
 bundle present but cosign absent — unverified, recorded) with frozen DB
 (`trivy-db:2`, built 2026-12-11T07:12Z, db sha256 `432099b4…`) over the WP-1a

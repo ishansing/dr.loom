@@ -277,6 +277,12 @@ high-risk taxonomy and audit retention (`research/phase-1/06-r11-audit-vocabular
 
 ### 1. Phase Objective & Scope
 
+**WP-1d package-carrying base — 2026-12-11:** owner “commit and continue” after
+WP-1c selects the coverage prerequisite: digest-pin Debian-slim amd64 from
+Docker Hub registry content hashes, unpack layer(s) in throwaway state,
+overlay verified Bun 1.4.4 + 65532 entries, rescan with the frozen DB and
+re-trial the driver. No acceptance policy, install or repo code change.
+
 **WP-1c vulnerability scan — 2026-12-11:** owner “commit and continue” after
 WP-2b-2 selects the scan gate: pinned Trivy binary + frozen DB in throwaway
 state, full-inventory scan of the WP-1a rootfs per corrected report43.
@@ -648,6 +654,10 @@ profile/schema, automatic retry/reuse/quiescence or provider change.
 
 WP-0a environment: development host metadata (`Linux 7.3.6-17-omarchy`, UID `1000`, local Bun `1.4.5` vs CI `1.4.4`); not production-binding (see [report45](research/pi/45-p2-direct-sandbox-feasibility.md#L13-L43)).
 
+WP-1d downloads only the pinned Debian-slim manifest/config/layer blobs by
+digest from Docker Hub registry (sha256 verified per blob) into
+`/tmp/opencode/wp1d/`; reused DB cache from WP-1c stays frozen (age recorded).
+
 WP-1c installs nothing system-wide: pinned Trivy binary and DB cache live
 only under `/tmp/opencode/wp1scan/`; scan runs with an explicit minimal env.
 
@@ -950,6 +960,9 @@ closes only its response connection after an actual successful stop acknowledgem
 ### 3. Architecture & File Manifest
 
 WP-0a manifest: `research/pi/45-p2-direct-sandbox-feasibility.md`, `SPEC.md`, and `decisions.md` pointer only; no `src/`, tests, lockfile, or ADR-status changes.
+
+WP-1d files: base blobs/rootfs/scan/trial state only under
+`/tmp/opencode/wp1d/`; repo changes limited to report50, SPEC, decisions.
 
 WP-1c files: scanner/DB/results only under `/tmp/opencode/wp1scan/`; repo
 changes limited to report49, SPEC, decisions.
@@ -1397,6 +1410,10 @@ uncertain-stop/post-delta/native-observation facts in existing private result da
 
 WP-0a validation: assert-based document/host-fact check on report45, links, ADR-031 `Proposed` status, and no code/test/lockfile edits; app tests N/A.
 
+WP-1d validation: every blob SHA-256 equals its descriptor; rootfs manifest
+hash recorded; rescan JSON counted against report50; driver lab eval passes
+on the new rootfs. Layer unpack uses safe extraction (no absolute/traversal).
+
 WP-1c validation: binary SHA-256 vs release checksums, DB metadata/hash
 recorded before scan, scan JSON parsed and counted against report49, scan
 exit code recorded; no severity/fixed filtering of the inventory.
@@ -1745,6 +1762,10 @@ an operation that never executed. Repeat the same recovery corpus three times.
 
 WP-0a safety: metadata/presence/access probes only; no env values, credentials, daemon sockets, cgroup writes, or sandbox launches ([report45](research/pi/45-p2-direct-sandbox-feasibility.md#L6-L12)).
 
+WP-1d bounds: registry access is anonymous pull-by-digest only (no login, no
+push, no tag mutation); unpacked base is data until the driver trial runs the
+synthetic worker; Bun overlay reuses the WP-1a GPG-verified binary bytes.
+
 WP-1c bounds: scanner runs with trusted empty config (`--config ""` etc.),
 explicit cache dir and `--skip-db-update` after freeze; DB age recorded and
 any staleness reported, never bypassed silently; scan output retained raw.
@@ -2068,6 +2089,9 @@ Finally restores only private proxy mode before existing owned cleanup on failur
 
 WP-0a rollback: docs-only; revert report45 and SPEC/decision entries (host/runtime/inventory untouched).
 
+WP-1d blast radius: blobs/rootfs under `/tmp/opencode/wp1d` only; rollback
+deletes that tree. No host packages, daemon or lab state touched.
+
 WP-1c blast radius: downloads/DB cache under `/tmp/opencode/wp1scan` only;
 rollback deletes that tree. No packages installed, no host config touched.
 
@@ -2331,6 +2355,10 @@ reuse/reset/native-action fences survive; no production recovery code changes.
 ### 7. Definition of Done (DoD)
 
 WP-0a DoD: report45 records probes, WP-0b/fallback/perf gates, and stop conditions; `bun run lint`, assert-based doc check, and `git diff --check` pass (typecheck/tests/drill/audit N/A; secret scan only if installed).
+
+WP-1d DoD: report50 records tag→digest pin, blob hashes, rootfs manifest,
+rescan inventory counts/findings and driver-trial result; lint/validator/
+diff-check pass. App gates N/A (no repo code).
 
 WP-1c DoD: report49 records scanner/DB pins, exact commands, exit codes and
 full findings inventory (or explicit coverage limits); lint/validator/
@@ -4563,6 +4591,18 @@ and Python doc validation (91 local links/anchors/line-ranges excluding
 external `../I2P/README.md`, 31 unique ADRs, 7 active sections) pass. App
 typecheck/tests/coverage/dependency audit N/A (docs only); `gitleaks` absent
 in `PATH` (limitation recorded). No commit/push or authority change.
+
+#### WP-1d package-base execution — 2026-12-11
+
+Pinned `debian:12-slim` amd64 manifest `311f7a19…` (bytes hash == tag digest);
+config `b1cc73e6…` + single layer `b1dd3d11…` downloaded by digest with
+per-blob SHA-256 verified; GNU-tar unpack (Python data-filter rejects Debian
+absolute symlinks); overlay WP-1a verified Bun 1.4.4, 65532 passwd/group,
+host CA bundle. Rootfs manifest (3267 files) `e5a88746…`. Rescan with WP-1c
+frozen DB: Debian 12.15, 256 vulns (CRITICAL 1, HIGH 24, MEDIUM 115, LOW 99,
+UNKNOWN 17; 51 fixable) — full list in report50, no policy adopted. Driver lab
+eval on new rootfs passes (candidate SHA ok, 165531-owned, stopped, no leaf).
+Validator recomputes blob/rootfs/scan hashes. Uncommitted.
 
 #### WP-1c vulnerability-scan execution — 2026-12-11
 

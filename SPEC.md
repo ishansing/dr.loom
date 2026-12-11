@@ -277,6 +277,11 @@ high-risk taxonomy and audit retention (`research/phase-1/06-r11-audit-vocabular
 
 ### 1. Phase Objective & Scope
 
+**WP-2a store profile-v2 — 2026-12-11:** owner “commit and continue” after
+WP-1b selects the test-first store extension: additive profile/schema v2 for
+direct-crun domains (backend, artifact digest, cgroup locator, per-backend
+endpoint), v1 fully backward-compatible. No driver, launcher or scan change.
+
 **WP-1b seccomp profile — 2026-12-11:** owner “commit and continue” after
 WP-1a selects the seccomp gate: pin a Docker-default-derived OCI seccomp
 profile by hash, trial it on the verified rootfs (normal flow passes,
@@ -627,6 +632,9 @@ profile/schema, automatic retry/reuse/quiescence or provider change.
 
 WP-0a environment: development host metadata (`Linux 7.3.6-17-omarchy`, UID `1000`, local Bun `1.4.5` vs CI `1.4.4`); not production-binding (see [report45](research/pi/45-p2-direct-sandbox-feasibility.md#L13-L43)).
 
+WP-2a touches only `src/store.ts` (+ index export if already exported),
+existing migration machinery and portable tests; no host/runtime contact.
+
 WP-1b fetches only Moby's pinned default seccomp profile JSON; profile is
 adapted to OCI form for x86_64 and hash-pinned in the bundle config.
 (clone3 EPERM-vs-EINVAL A/B probe; ptrace is allowed by this profile.)
@@ -916,6 +924,9 @@ closes only its response connection after an actual successful stop acknowledgem
 ### 3. Architecture & File Manifest
 
 WP-0a manifest: `research/pi/45-p2-direct-sandbox-feasibility.md`, `SPEC.md`, and `decisions.md` pointer only; no `src/`, tests, lockfile, or ADR-status changes.
+
+WP-2a files: `src/store.ts`, `tests/domains.test.ts` (and fixtures only if the
+migration harness needs a version bump), SPEC/decisions/report44 status note.
 
 WP-1b files: profile + trial state only under `/tmp/opencode/wp1b/`;
 repo changes limited to report48, SPEC, decisions.
@@ -1350,6 +1361,11 @@ uncertain-stop/post-delta/native-observation facts in existing private result da
 
 WP-0a validation: assert-based document/host-fact check on report45, links, ADR-031 `Proposed` status, and no code/test/lockfile edits; app tests N/A.
 
+WP-2a tests (test-first): v2 admit→read round-trip with exact profile/fields;
+v1 admit/read unchanged; tampered artifact/leaf/endpoint rejected on read;
+invalid v2 inputs rejected at admission; audit lists v2 unresolved; migration
+from current schema preserves v1 rows. Full portable suite must stay green.
+
 WP-1b validation: profile SHA-256 in bundle config must match the pinned
 source adaptation; trial asserts normal flow + clone3 probe + teardown.
 
@@ -1681,6 +1697,10 @@ an operation that never executed. Repeat the same recovery corpus three times.
 
 WP-0a safety: metadata/presence/access probes only; no env values, credentials, daemon sockets, cgroup writes, or sandbox launches ([report45](research/pi/45-p2-direct-sandbox-feasibility.md#L6-L12)).
 
+WP-2a security: v2 fields are hash-bound like v1 (tamper-evident admission
+history); locator is validated leaf name only (no paths/traversal); endpoint
+scheme is per-version and never reused across backends.
+
 WP-1b bounds: profile source is the pinned Moby tag only; trial worker adds
 one FFI `clone3` probe inside its own namespace (container-local effect,
 denied under profile); no host syscalls beyond crun launch of the trial.
@@ -1987,6 +2007,10 @@ Finally restores only private proxy mode before existing owned cleanup on failur
 
 WP-0a rollback: docs-only; revert report45 and SPEC/decision entries (host/runtime/inventory untouched).
 
+WP-2a blast radius: additive migration + version-branched validation in the
+store; rollback reverts the slice (v2 rows, if any throwaway DBs exist, stay
+unreadable by reverted code — no production DBs exist). Driver unchanged.
+
 WP-1b blast radius: bundle config + one trial leaf under `/tmp/opencode/wp1b`
 (verified rootfs reused read-only); rollback deletes trial state.
 
@@ -2237,6 +2261,10 @@ reuse/reset/native-action fences survive; no production recovery code changes.
 ### 7. Definition of Done (DoD)
 
 WP-0a DoD: report45 records probes, WP-0b/fallback/perf gates, and stop conditions; `bun run lint`, assert-based doc check, and `git diff --check` pass (typecheck/tests/drill/audit N/A; secret scan only if installed).
+
+WP-2a DoD: red tests first, then targeted domains tests, lint, typecheck,
+full suite with coverage vs baseline, drill, `bun audit`, diff-check; exact
+results recorded in execution record. No driver/lab run implied.
 
 WP-1b DoD: report48 records profile provenance/hash/adaptation and trial
 gate results or explicit blocker; lint/validator/diff-check pass.
@@ -4453,6 +4481,21 @@ and Python doc validation (91 local links/anchors/line-ranges excluding
 external `../I2P/README.md`, 31 unique ADRs, 7 active sections) pass. App
 typecheck/tests/coverage/dependency audit N/A (docs only); `gitleaks` absent
 in `PATH` (limitation recorded). No commit/push or authority change.
+
+#### WP-2a store profile-v2 execution — 2026-12-11
+
+Test-first: new v2/migration/guard tests failed 6 (23 existing pass) on
+`Unknown action field`/user_version 6. Implemented schema v7 (domains table
+rebuild with FK-off + foreign_key_check inside the migration transaction;
+signature chain v6 retained), profile v2 (`backend:"crun"`, artifact digest,
+cgroup leaf, `crun://` endpoint), v1 hash frozen byte-for-byte, branched
+`readDomain` validation, Docker launcher `backend` guards, v6 fixture +
+preservation test; current-version expectations updated 6→7 across suites.
+Verification: targeted domains 29 pass; `bun run lint` exit 0; `tsc --noEmit`
+exit 0; full `bun test --coverage` **208 pass/0 fail** (was 203; +5 tests),
+coverage 95.88% funcs / 91.76% lines; drill exit 0; `bun audit` exit 0 (14
+packages); `git diff --check` exit 0. Gitleaks absent — none claimed. No
+driver/lab/host contact; ADR-031 stays Proposed. Uncommitted.
 
 #### WP-1b seccomp execution — 2026-12-11
 

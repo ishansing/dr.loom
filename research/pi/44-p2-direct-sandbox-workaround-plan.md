@@ -138,8 +138,9 @@ plan. Execution of WP-0–WP-2 requires explicit owner authorization.
   a Docker socket; `created` records the Loom-chosen runtime binding ID
   (64-hex crun container ID), with the cgroup path as locator evidence only;
   `domainHash`/evidence strings hash the row's actual profile; v1 rows stay
-  readable unchanged. **Do not implement schema v2 until WP-0b proves the
-  binding semantics** — no speculative schema for an unproven mechanism.
+  readable unchanged. Store v2 support landed 2026-12-11 after WP-0b proved
+  the binding semantics (schema v7 rebuild, v1 hash frozen, validator/lint/
+  full suite green); driver use of v2 admission remains WP-2b work.
 - **Store & gate order (`src/store.ts`):** `writeGate` (`kill -> deadline ->
   grant -> policy -> lease`) inside `BEGIN IMMEDIATE`, append-only audit/domain
   event triggers, and `auditUnresolvedDomains` / `loom audit` read-only behavior

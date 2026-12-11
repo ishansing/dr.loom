@@ -71,6 +71,7 @@ export async function stopSyntheticDomain(
 		throw new LaunchError("inventory");
 	}
 	if (!domain.unresolved) throw new LaunchError("resolved");
+	if (domain.profileVersion !== 1) throw new LaunchError("backend");
 	if (!domain.containerId)
 		return {
 			domain: recordUnqualified(db, domain.domainId, false),
@@ -341,6 +342,8 @@ export async function runSyntheticDomain(
 		throw new LaunchError("input");
 	}
 	if (input?.authority?.kind !== "root") throw new LaunchError("authority");
+	if (input?.profileVersion !== undefined && input.profileVersion !== 1)
+		throw new LaunchError("backend");
 	const checked = await preflightSynthetic({
 		...workspace,
 		endpoint: input.endpoint,

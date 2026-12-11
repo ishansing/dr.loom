@@ -14,7 +14,7 @@ test("current schema includes immutable run metadata and evidence links without 
 	const db = s.openDb();
 	try {
 		s.initSchema(db);
-		expect(db.query("PRAGMA user_version").get()).toEqual({ user_version: 6 });
+		expect(db.query("PRAGMA user_version").get()).toEqual({ user_version: 7 });
 		expect(db.query("SELECT count(*) AS n FROM runs").get()).toEqual({ n: 0 });
 		expect(
 			db.query("SELECT count(*) AS n FROM transition_evidence").get(),
@@ -39,13 +39,13 @@ test("fixed v4 migrates through v5 to current without inventing run identities o
 		});
 		const before = db.query("SELECT * FROM audit").all();
 		s.initSchema(db);
-		expect(db.query("PRAGMA user_version").get()).toEqual({ user_version: 6 });
+		expect(db.query("PRAGMA user_version").get()).toEqual({ user_version: 7 });
 		expect(db.query("SELECT * FROM audit").all()).toEqual(before);
 		expect(db.query("SELECT * FROM runs").all()).toEqual([]);
 		expect(db.query("SELECT * FROM transition_evidence").all()).toEqual([]);
 		expect(
 			db.query("SELECT version FROM schema_migrations ORDER BY version").all(),
-		).toEqual([2, 3, 4, 5, 6].map((version) => ({ version })));
+		).toEqual([2, 3, 4, 5, 6, 7].map((version) => ({ version })));
 	} finally {
 		db.close();
 	}

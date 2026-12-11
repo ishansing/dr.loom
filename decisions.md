@@ -2949,7 +2949,16 @@ headless CI, `65532 -> 165531` ACLs, `bwrap` seccomp/swap parity, pre-unpacked
 rootfs, and 100 ms heartbeat latency under disk I/O. ADR-006/031 statuses, code,
 installs and G2 unchanged; spike needs separate owner approval.
 
-********WP-1b seccomp profile — 2026-12-11:** derived OCI profile from Docker
+**********WP-2a store profile-v2 — 2026-12-11:** implemented test-first additive
+schema/profile v2 in `src/store.ts` (red: 6 intended failures; green: targeted
+29, full 208 pass). Migration v7 rebuilds `domains` (FK-off + check inside
+transaction), preserves v1 rows with null backend fields, `profile_version
+IN (1,2)` + v1/v2 CHECK shape; v1 config hash frozen byte-for-byte, v2 hash
+binds profile/backend/artifact/leaf; `crun://` endpoint scheme per version;
+Docker launcher paths reject v2 (`backend`). No driver yet — WP-2b consumes
+v2 admission. ADR-031 stays Proposed.
+
+**WP-1b seccomp profile — 2026-12-11:** derived OCI profile from Docker
 default (`docker/docker@311b9ff…` v24.0.7, source sha256 `5e799429…`), adapted
 canonical sha256 `ecae3b49…`: capability-conditional groups resolved for this
 container's empty cap set (verbatim copy would silently uncondition them).

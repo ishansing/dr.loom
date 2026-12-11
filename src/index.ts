@@ -73,6 +73,7 @@ export {
 	listOpenActions,
 	listUnresolvedOutbox,
 	OFFLINE_DOMAIN_PROFILE,
+	OFFLINE_DOMAIN_PROFILE_V2,
 	openAction,
 	openDb,
 	openExistingDb,

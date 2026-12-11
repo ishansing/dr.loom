@@ -59,7 +59,7 @@ function withStoreFile(run: (path: string) => void): void {
 	}
 }
 
-test("fresh initialization records schema v2 through v6 exactly once", () => {
+test("fresh initialization records schema v2 through v7 exactly once", () => {
 	const db = openDb();
 	try {
 		initSchema(db);
@@ -70,7 +70,7 @@ test("fresh initialization records schema v2 through v6 exactly once", () => {
 				)
 				.get(),
 		).toEqual({ name: "schema_migrations" });
-		expect(db.query("PRAGMA user_version").get()).toEqual({ user_version: 6 });
+		expect(db.query("PRAGMA user_version").get()).toEqual({ user_version: 7 });
 		initSchema(db);
 		expect(db.query("SELECT version FROM schema_migrations").all()).toEqual([
 			{ version: 2 },
@@ -78,6 +78,7 @@ test("fresh initialization records schema v2 through v6 exactly once", () => {
 			{ version: 4 },
 			{ version: 5 },
 			{ version: 6 },
+			{ version: 7 },
 		]);
 	} finally {
 		db.close();
@@ -135,7 +136,7 @@ test("legacy migration preserves claims and leaves identities and authority unkn
 		initSchema(db);
 		expect(
 			db.query("SELECT count(*) AS n FROM schema_migrations").get(),
-		).toEqual({ n: 5 });
+		).toEqual({ n: 6 });
 	} finally {
 		db.close();
 	}
@@ -707,7 +708,7 @@ test("a competing writer prevents migration without leaving partial schema chang
 			owner.exec("ROLLBACK");
 			initSchema(contender);
 			expect(contender.query("PRAGMA user_version").get()).toEqual({
-				user_version: 6,
+				user_version: 7,
 			});
 		} finally {
 			if (owner.inTransaction) owner.exec("ROLLBACK");

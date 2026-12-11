@@ -4,6 +4,10 @@ import { randomUUID } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import * as s from "../src/index.ts";
+import {
+	runSyntheticDomain,
+	stopSyntheticDomain,
+} from "../src/runner-launch.ts";
 
 const ctx = {
 	runId: "domain-run",
@@ -58,7 +62,7 @@ function ready(path?: string) {
 	return db;
 }
 
-test("fixed v5 migrates atomically to v6 preserving registered run and immutable evidence", () => {
+test("fixed v5 migrates atomically to v7 preserving registered run and immutable evidence", () => {
 	const db = new Database(":memory:");
 	try {
 		for (const version of [2, 3, 4, 5])
@@ -73,7 +77,7 @@ test("fixed v5 migrates atomically to v6 preserving registered run and immutable
 		);
 		const before = db.query("SELECT * FROM runs").all();
 		s.initSchema(db);
-		expect(db.query("PRAGMA user_version").get()).toEqual({ user_version: 6 });
+		expect(db.query("PRAGMA user_version").get()).toEqual({ user_version: 7 });
 		expect(db.query("SELECT * FROM runs").all()).toEqual(before);
 		expect(db.query("SELECT count(*) AS n FROM domains").get()).toEqual({
 			n: 0,
@@ -81,7 +85,7 @@ test("fixed v5 migrates atomically to v6 preserving registered run and immutable
 		s.initSchema(db);
 		expect(
 			db.query("SELECT version FROM schema_migrations ORDER BY version").all(),
-		).toEqual([2, 3, 4, 5, 6].map((version) => ({ version })));
+		).toEqual([2, 3, 4, 5, 6, 7].map((version) => ({ version })));
 		expect(() => db.exec("DELETE FROM runs")).toThrow("append-only");
 	} finally {
 		db.close();
@@ -276,7 +280,7 @@ test("migration fault rolls back all v6 DDL and history before a clean retry", (
 		);
 		db.exec("PRAGMA max_page_count=10000");
 		s.initSchema(db);
-		expect(db.query("PRAGMA user_version").get()).toEqual({ user_version: 6 });
+		expect(db.query("PRAGMA user_version").get()).toEqual({ user_version: 7 });
 	} finally {
 		db.close();
 	}
@@ -931,5 +935,168 @@ test("startup audit lists unresolved domains redacted and fenced without writes"
 		});
 	} finally {
 		db.close();
+	}
+});
+
+const v2Input = {
+	domainId: "00000000-0000-4000-8000-000000000042",
+	endpoint: "crun:///fixture/crun-state",
+	config: {
+		inputRoot: "/fixture/input",
+		workspaceRoot: "/fixture/work",
+		workerSha256: "a".repeat(64),
+	},
+	deadlineMs: 10000,
+	authority: { kind: "root" as const },
+	profileVersion: 2,
+	backend: "crun",
+	artifactDigest: `sha256:${"c".repeat(64)}`,
+	cgroupLeaf: "loom-wp2a-leaf",
+};
+
+test("profile v2 admits and reads back backend, artifact and leaf; v1 unchanged", () => {
+	const db = ready();
+	try {
+		const admitted = s.admitDomain(db, ctx, v2Input, policy);
+		expect(admitted.decision.decision).toBe("allow");
+		expect(admitted.domain?.profileVersion).toBe(2);
+		expect(admitted.domain?.backend).toBe("crun");
+		expect(admitted.domain?.artifactDigest).toBe(v2Input.artifactDigest);
+		expect(admitted.domain?.cgroupLeaf).toBe("loom-wp2a-leaf");
+		expect(admitted.domain?.profile.version).toBe(2);
+		expect(admitted.domain?.profile).toMatchObject({
+			backend: "crun",
+			artifactDigest: v2Input.artifactDigest,
+			uid: 65532,
+			network: "none",
+		});
+		expect(admitted.domain?.unresolved).toBe(true);
+		expect(s.auditUnresolvedDomains(db).domains).toHaveLength(1);
+	} finally {
+		db.close();
+	}
+	const db1 = ready();
+	try {
+		const v1 = s.admitDomain(db1, ctx, input, policy);
+		expect(v1.domain?.profileVersion).toBe(1);
+		expect(v1.domain?.backend).toBeNull();
+		expect(v1.domain?.artifactDigest).toBeNull();
+		expect(v1.domain?.cgroupLeaf).toBeNull();
+		expect(v1.domain?.profile.version).toBe(1);
+	} finally {
+		db1.close();
+	}
+});
+
+test("profile v2 invalid inputs are rejected without inventory", () => {
+	const cases: Record<string, unknown>[] = [
+		{ ...v2Input, endpoint: "unix:///fixture/docker.sock" },
+		{ ...v2Input, backend: "docker" },
+		{ ...v2Input, artifactDigest: "sha256:xyz" },
+		{ ...v2Input, cgroupLeaf: "../escape" },
+		{ ...v2Input, cgroupLeaf: "a/b" },
+		{ ...v2Input, profileVersion: 3 },
+		{ ...input, artifactDigest: v2Input.artifactDigest },
+		{ ...input, backend: "crun" },
+	];
+	for (const bad of cases) {
+		const db = ready();
+		try {
+			expect(() =>
+				s.admitDomain(db, ctx, bad as typeof input, policy),
+			).toThrow();
+			expect(s.listDomains(db)).toEqual([]);
+		} finally {
+			db.close();
+		}
+	}
+});
+
+test("tampered v2 artifact or leaf fails read-back closed", () => {
+	for (const sql of [
+		`UPDATE domains SET artifact_digest='sha256:${"d".repeat(64)}'`,
+		"UPDATE domains SET cgroup_leaf='other-leaf'",
+		"UPDATE domains SET backend='docker'",
+	]) {
+		const db = ready();
+		try {
+			s.admitDomain(db, ctx, v2Input, policy);
+			db.exec(
+				"DROP TRIGGER domains_no_update; DROP TRIGGER domain_events_no_update; DROP TRIGGER domain_events_no_delete; PRAGMA ignore_check_constraints=ON;",
+			);
+			db.exec(sql);
+			expect(() => s.getDomain(db, v2Input.domainId)).toThrow();
+			expect(() => s.listDomains(db)).toThrow();
+		} finally {
+			db.close();
+		}
+	}
+});
+
+test("v6 fixture migrates to v7 preserving v1 domain rows and guards", () => {
+	const db = new Database(":memory:");
+	try {
+		for (const version of [2, 3, 4, 5, 6])
+			db.exec(
+				readFileSync(
+					new URL(`./fixtures/schema-v${version}.sql`, import.meta.url),
+					"utf8",
+				),
+			);
+		db.exec(
+			`INSERT INTO runs VALUES ('old','fixture','preserve','small','${"a".repeat(40)}','2.1.0','${"b".repeat(64)}','2026-10-25T00:00:00Z')`,
+		);
+		db.exec(
+			`INSERT INTO domains VALUES ('00000000-0000-4000-8000-000000000099','old','main','/fixture/project','supervisor',1,1,'00000000-0000-4000-8000-000000000098','unix:///fixture/docker.sock','{}','${"e".repeat(64)}',10000,'2026-10-25T00:00:00Z')`,
+		);
+		db.exec(
+			`INSERT INTO domain_events(domain_id,kind,evidence_ref) VALUES ('00000000-0000-4000-8000-000000000099','admitted','trace:domain-config:${"e".repeat(64)}')`,
+		);
+		const before = db.query("SELECT * FROM domains").all();
+		s.initSchema(db);
+		expect(db.query("PRAGMA user_version").get()).toEqual({ user_version: 7 });
+		const after = db.query("SELECT * FROM domains").all() as Record<
+			string,
+			unknown
+		>[];
+		expect(after).toHaveLength(1);
+		const { backend, artifact_digest, cgroup_leaf, ...rest } = after[0]!;
+		expect(backend).toBeNull();
+		expect(artifact_digest).toBeNull();
+		expect(cgroup_leaf).toBeNull();
+		expect(JSON.stringify(rest)).toBe(JSON.stringify(before[0]));
+		expect(() => db.exec("DELETE FROM domains")).toThrow("append-only");
+	} finally {
+		db.close();
+	}
+});
+
+test("docker launcher paths reject profile v2 domains", async () => {
+	const db = ready();
+	try {
+		s.admitDomain(db, ctx, v2Input, policy);
+		await expect(
+			stopSyntheticDomain(db, {
+				domainId: v2Input.domainId,
+				authority: { kind: "root" },
+			}),
+		).rejects.toThrow("backend");
+	} finally {
+		db.close();
+	}
+	const db2 = ready();
+	try {
+		await expect(
+			runSyntheticDomain(
+				db2,
+				ctx,
+				v2Input as Parameters<typeof runSyntheticDomain>[2],
+				{ workspaceMount: "/fixture/project", workspaceImage: "fixture" },
+				policy,
+			),
+		).rejects.toThrow("backend");
+		expect(s.listDomains(db2)).toEqual([]);
+	} finally {
+		db2.close();
 	}
 });

@@ -277,6 +277,12 @@ high-risk taxonomy and audit retention (`research/phase-1/06-r11-audit-vocabular
 
 ### 1. Phase Objective & Scope
 
+**WP-0b spike — 2026-12-11:** owner “commit and continue” after readiness
+selects the bounded spike: synthetic worker in a throwaway rootless-crun
+bundle under `/tmp/opencode`, proving spawn/ready, detached-descendant kill,
+controller-stop recovery inputs and report44 numeric gates. No `src/`, schema,
+image/workspace lab state or ADR-status change; evidence in report46.
+
 **Readiness concerns — 2026-12-11:** owner directs working the seven verified
 readiness concerns (store v2, ADR/report44 sync, WP-1 maintenance, portability,
 I/O heartbeat, numeric gates, egress deferral). Docs/design slice only: sync
@@ -610,6 +616,10 @@ profile/schema, automatic retry/reuse/quiescence or provider change.
 
 WP-0a environment: development host metadata (`Linux 7.3.6-17-omarchy`, UID `1000`, local Bun `1.4.5` vs CI `1.4.4`); not production-binding (see [report45](research/pi/45-p2-direct-sandbox-feasibility.md#L13-L43)).
 
+WP-0b runs only on this development host (crun 1.31, Bun 1.4.5 local) in
+disposable `/tmp/opencode` state; results bind that host/profile only and are
+not CI or production qualification.
+
 Readiness sources are in-tree code/docs plus report45's verified source set;
 no new host probes or CI/AppArmor experiments in this slice.
 
@@ -887,6 +897,9 @@ closes only its response connection after an actual successful stop acknowledgem
 ### 3. Architecture & File Manifest
 
 WP-0a manifest: `research/pi/45-p2-direct-sandbox-feasibility.md`, `SPEC.md`, and `decisions.md` pointer only; no `src/`, tests, lockfile, or ADR-status changes.
+
+WP-0b files: spike harness/state only under `/tmp/opencode/wp0b-spike/`;
+repo changes limited to report46, SPEC and decisions pointer.
 
 Readiness files: `decisions.md` (ADR-031 text), report44, SPEC, decisions
 pointer. No `src/`/schema/lockfile edits — store v2 is designed here, built
@@ -1312,6 +1325,10 @@ uncertain-stop/post-delta/native-observation facts in existing private result da
 
 WP-0a validation: assert-based document/host-fact check on report45, links, ADR-031 `Proposed` status, and no code/test/lockfile edits; app tests N/A.
 
+WP-0b validation: spike harness asserts spawn-to-ready, enforcement probes,
+detached-descendant stop and heartbeat timing against report44 numeric gates;
+record pass/fail per gate in report46. Portable app tests unchanged/N/A.
+
 Readiness validation: assert-based doc check (disproven phrases removed, store
 v2/threshold/portability/egress decisions present, ADR-031 Proposed, no code
 diff). App/runtime tests N/A.
@@ -1632,6 +1649,11 @@ an operation that never executed. Repeat the same recovery corpus three times.
 
 WP-0a safety: metadata/presence/access probes only; no env values, credentials, daemon sockets, cgroup writes, or sandbox launches ([report45](research/pi/45-p2-direct-sandbox-feasibility.md#L6-L12)).
 
+WP-0b safety bounds: synthetic worker only, no network namespace sharing, no
+credentials/env inheritance, dedicated cgroup leaf, hard timeouts, cleanup of
+its own bundle/state; any launch/setup failure is recorded as spike evidence,
+never retried into shared state.
+
 Readiness text must not upgrade proposals to facts: pidfd, provenance, mapping
 and perf numbers stay labeled assumed/unproven until WP-0b/WP-1 evidence exists.
 
@@ -1925,6 +1947,10 @@ Finally restores only private proxy mode before existing owned cleanup on failur
 
 WP-0a rollback: docs-only; revert report45 and SPEC/decision entries (host/runtime/inventory untouched).
 
+WP-0b blast radius: throwaway bundle/rootfs/cgroup in `/tmp/opencode` and one
+user-slice leaf; rollback deletes spike state and kills only its leaf.
+Repo rollback removes report46/SPEC/decisions entries.
+
 Readiness rollback: revert this docs diff only; no runtime/schema/inventory
 state exists to undo.
 
@@ -2164,6 +2190,10 @@ reuse/reset/native-action fences survive; no production recovery code changes.
 ### 7. Definition of Done (DoD)
 
 WP-0a DoD: report45 records probes, WP-0b/fallback/perf gates, and stop conditions; `bun run lint`, assert-based doc check, and `git diff --check` pass (typecheck/tests/drill/audit N/A; secret scan only if installed).
+
+WP-0b DoD: report46 records per-gate pass/fail with exact timings/errors;
+`bun run lint`, assert validator and `git diff --check` pass. Typecheck/app
+tests/drill/audit N/A (no repo code); secret scan only if installed.
 
 Readiness DoD: `bun run lint`, assert validator and `git diff --check` pass
 with exact results recorded; typecheck/tests/drill/audit N/A (docs). Leave
@@ -4369,6 +4399,21 @@ and Python doc validation (91 local links/anchors/line-ranges excluding
 external `../I2P/README.md`, 31 unique ADRs, 7 active sections) pass. App
 typecheck/tests/coverage/dependency audit N/A (docs only); `gitleaks` absent
 in `PATH` (limitation recorded). No commit/push or authority change.
+
+#### WP-0b spike execution — 2026-12-11
+
+Throwaway harness `/tmp/opencode/wp0b-spike/` (rootless crun 1.31, cgroupfs,
+host Bun rootfs copy, synthetic worker): 10 trials + client-kill + jitter
+proxy. Results (report46): spawn-to-ready max 0.029 s (gate ≤5 s), candidate
+SHA/protocol all trials, input/rootfs write denied, network blocked,
+`pids.max`=256/`memory.max` readback exact, detached descendant stopped by
+leaf `cgroup.kill` in ≤0.051 s (also after client SIGKILL), heartbeat stable
+after kill, jitter proxy 201 ticks max 17 ms/lateness 1 ms (gate 500 ms).
+Not proven: 65532 ACL mapping (worker UID 0), seccomp profile (none set),
+`--systemd-cgroup`, observer generation identity, DB fence, WP-1 artifact.
+Verification: validator exit 0 against retained `results.json`; lint and
+`git diff --check` exit 0; no leftover leaves/repo spike files. App gates
+N/A (no repo code); Gitleaks absent, none claimed. Uncommitted.
 
 #### Readiness-concerns execution — 2026-12-11
 

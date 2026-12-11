@@ -2949,6 +2949,13 @@ headless CI, `65532 -> 165531` ACLs, `bwrap` seccomp/swap parity, pre-unpacked
 rootfs, and 100 ms heartbeat latency under disk I/O. ADR-006/031 statuses, code,
 installs and G2 unchanged; spike needs separate owner approval.
 
+****WP-0b spike — 2026-12-11:** owner “commit and continue” executed the bounded
+spike ([report46](research/pi/46-p2-wp0b-spike-results.md)): 10 rootless-crun
+trials + controller-kill + jitter proxy, all gates pass at spike scale
+(spawn-to-ready max 0.029 s, teardown max 0.051 s, tick max 17 ms final run).
+Worker ran container UID 0 — 65532/ACL mapping, seccomp profile and DB-fence
+integration remain WP-1/WP-2 gates. No `src/`/schema/ADR-status change.
+
 **Readiness concerns — 2026-12-11:** owner directs addressing the seven verified
 concerns before further readiness work. Synced ADR-031/report44 rationale
 (pidfd/provenance/Firecracker-primary claims removed; ADR-031 stays Proposed),

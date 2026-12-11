@@ -2957,7 +2957,14 @@ the canonical-JSON hash; mismatch fails `preflight` before admission.
 Test-first (tamper/wrong-pin red → green); lab eval updated to compute real
 pins (pass-path still mount-blocked). No schema change.
 
-******WP-2b-5 lab-eval pinning — 2026-12-11:** lab eval now requires explicit
+********Decision brief — 2026-12-11:** consolidated WP-0/WP-1/WP-2 evidence into
+[report56](research/pi/56-p2-adr031-decision-brief.md) for the two remaining
+owner decisions (scan acceptance policy for the 205-finding/0-fixable
+artifact; ADR-031 acceptance sequencing) plus the interactive workspace-mount
+pass-path. Advisory only — ADR-031 stays Proposed, no policy adopted; Bun
+#50322 / Moby #54399 rechecked OPEN with no comments.
+
+**WP-2b-5 lab-eval pinning — 2026-12-11:** lab eval now requires explicit
 `LOOM_LAB_DIRECT_ROOTFS_SHA256` + `LOOM_LAB_DIRECT_SECCOMP_SHA256` env pins
 (64-hex, optional `sha256:` prefix) and admits only those digests — no longer
 self-computes hashes from the artifacts under test, so a wrong rootfs/profile

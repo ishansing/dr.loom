@@ -277,6 +277,11 @@ high-risk taxonomy and audit retention (`research/phase-1/06-r11-audit-vocabular
 
 ### 1. Phase Objective & Scope
 
+**Decision brief — 2026-12-11:** owner “commit and continue” after WP-2b-5
+selects consolidating WP-0/WP-1/WP-2 evidence into an owner decision brief
+(ADR-031 acceptance + scan acceptance policy options). Advisory only: no
+ADR/policy adoption, code, probe or status change.
+
 **WP-2b-5 lab-eval pinning — 2026-12-11:** owner “commit and continue” after
 WP-1h selects hardening the lab eval caller: expected rootfs-manifest and
 seccomp hashes are explicit env pins (not computed from the supplied paths),
@@ -691,6 +696,10 @@ profile/schema, automatic retry/reuse/quiescence or provider change.
 
 WP-0a environment: development host metadata (`Linux 7.3.6-17-omarchy`, UID `1000`, local Bun `1.4.5` vs CI `1.4.4`); not production-binding (see [report45](research/pi/45-p2-direct-sandbox-feasibility.md#L13-L43)).
 
+Decision brief uses existing report evidence/hashes and fresh public issue
+checks (Bun #50322 / Moby #54399 OPEN, no comments, 2026-12-11); no new
+host probes, installs or launches.
+
 WP-2b-5 changes only `tests/evals/runner-direct.ts` env contract; no driver,
 store or schema change. Expected hashes are operator-supplied pins, never
 derived from the artifacts under test.
@@ -1022,6 +1031,9 @@ closes only its response connection after an actual successful stop acknowledgem
 ### 3. Architecture & File Manifest
 
 WP-0a manifest: `research/pi/45-p2-direct-sandbox-feasibility.md`, `SPEC.md`, and `decisions.md` pointer only; no `src/`, tests, lockfile, or ADR-status changes.
+
+Decision-brief files: add `research/pi/56-p2-adr031-decision-brief.md`;
+SPEC/decisions pointers only.
 
 WP-2b-5 files: `tests/evals/runner-direct.ts`, SPEC/decisions only.
 
@@ -1493,6 +1505,10 @@ uncertain-stop/post-delta/native-observation facts in existing private result da
 
 WP-0a validation: assert-based document/host-fact check on report45, links, ADR-031 `Proposed` status, and no code/test/lockfile edits; app tests N/A.
 
+Decision-brief validation: assert-based doc check (evidence matrix, options,
+recommendation, owner-only decisions enumerated; ADR-031 still Proposed; no
+adoption wording); links resolve; docs-only diff.
+
 WP-2b-5 validation: lint/typecheck; eval without pins fails fast with the
 env contract; with pins it still blocks at the absent workspace mount
 (recorded). No portable test change (eval is lab-gated by design).
@@ -1873,6 +1889,10 @@ an operation that never executed. Repeat the same recovery corpus three times.
 
 WP-0a safety: metadata/presence/access probes only; no env values, credentials, daemon sockets, cgroup writes, or sandbox launches ([report45](research/pi/45-p2-direct-sandbox-feasibility.md#L6-L12)).
 
+Decision-brief bounds: unfixed CRITICAL/HIGH findings are named, not
+averaged away; any proposed acceptance policy is a draft for owner approval
+and adopts nothing; mount-blocked evidence stays blocked.
+
 WP-2b-5 bounds: pins must be 64-hex (optional `sha256:` prefix stripped by
 driver); a mismatched rootfs/profile now fails driver preflight instead of
 being silently admitted under a self-computed digest.
@@ -2230,6 +2250,9 @@ Finally restores only private proxy mode before existing owned cleanup on failur
 
 WP-0a rollback: docs-only; revert report45 and SPEC/decision entries (host/runtime/inventory untouched).
 
+Decision-brief blast radius: docs only; rollback removes report56 and these
+entries. No runtime/schema/inventory state exists to undo.
+
 WP-2b-5 blast radius: lab eval only; production driver/store untouched.
 Rollback restores self-computed digests in the eval.
 
@@ -2517,6 +2540,9 @@ reuse/reset/native-action fences survive; no production recovery code changes.
 ### 7. Definition of Done (DoD)
 
 WP-0a DoD: report45 records probes, WP-0b/fallback/perf gates, and stop conditions; `bun run lint`, assert-based doc check, and `git diff --check` pass (typecheck/tests/drill/audit N/A; secret scan only if installed).
+
+Decision-brief DoD: report56 complete with gate matrix + numbered owner
+decisions; lint/validator/diff-check pass with exact results recorded.
 
 WP-2b-5 DoD: eval requires both pin envs, admits only the pinned digest,
 passes lint/typecheck; blocked-at-mount outcome recorded verbatim.
@@ -4789,6 +4815,17 @@ path-part ordering fixed it, recorded). Lab eval updated to compute real
 pins; pass-path still mount-blocked. Verification: targeted runner-direct
 9 pass; lint exit 0 (43 files); typecheck exit 0; full suite **217 pass/0
 fail**, coverage 94.74%/91.15%; drill/audit/diff-check exit 0. Uncommitted.
+
+#### Decision-brief execution — 2026-12-11
+
+Added report56 consolidating gate evidence (WP-0a–WP-2b-5) into owner
+decisions: scan policy options for the 205-finding/0-fixable artifact
+(recommended draft: zero-fixable rule + named unfixed exceptions, synthetic/
+offline only), ADR-031 acceptance sequencing (recommended: decide policy +
+mount pass-path, then accept with ADR-006 amended for P2 profile), and the
+interactive mount step. Fresh `gh` checks: Bun #50322 / Moby #54399 OPEN,
+zero comments. Advisory only — ADR-031 stays Proposed, no policy adopted.
+Validator/lint/diff-check exit 0. Uncommitted.
 
 #### WP-2b-5 lab-eval-pinning execution — 2026-12-11
 

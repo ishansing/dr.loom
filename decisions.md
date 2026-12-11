@@ -2940,12 +2940,14 @@ fetch DBs/layers, scan, alter runtime or advance G2.
 **WP-0a feasibility check — 2026-12-11:** owner “proceed with the recommended
 solution” authorized only the read-only step. [Report45](research/pi/45-p2-direct-sandbox-feasibility.md)
 finds this host conditionally favorable for a rootless-`crun` spike (KVM
-present but Firecracker/jailer absent; cpu/memory/pids delegated, io not;
-user-writable `app.slice`). Bun's public spawn API gives pid/exited/kill but
-no pidfd-from-birth, so ADR-031/report44 wording needs correction before
-acceptance; the cgroup leaf, placed before exec, is the durable identity.
-ADR-006/031 statuses, code, installs and G2 unchanged; spike needs separate
-owner approval.
+present, `/dev/vsock`/Firecracker/jailer absent; `subuid`/`subgid` `100000:65536`;
+cpu/memory/pids delegated, io not; user-writable `app.slice`). Bun's public
+spawn API gives pid/exited/kill but no pidfd-from-birth, so ADR-031/report44
+wording needs correction before acceptance; the cgroup leaf, placed before
+exec, is the durable identity. WP-0b criteria include `--systemd-cgroup` vs
+headless CI, `65532 -> 165531` ACLs, `bwrap` seccomp/swap parity, pre-unpacked
+rootfs, and 100 ms heartbeat latency under disk I/O. ADR-006/031 statuses, code,
+installs and G2 unchanged; spike needs separate owner approval.
 
 **Direct-sandbox workaround plan — 2026-12-10:** [Report44](research/pi/44-p2-direct-sandbox-workaround-plan.md)
 and Proposed [ADR-031](#adr-031---2026-12-10-direct-sandbox-workaround-and-gpg-verified-image-plan)

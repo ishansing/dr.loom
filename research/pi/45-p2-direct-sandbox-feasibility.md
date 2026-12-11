@@ -18,8 +18,8 @@ value was read (presence tests only).
 scan of `/proc/cpuinfo`; `--version` of present tools; `findmnt` of
 `/sys/fs/cgroup`; reads of `cgroup.controllers`/`cgroup.subtree_control` at
 root, user slice and `app.slice`; `/proc/self/cgroup`;
-`unprivileged_userns_clone`, `max_user_namespaces`, `pid_max`; writability
-access tests on cgroup ancestors; Bun `Subprocess` type inspection in
+`unprivileged_userns_clone`, `max_user_namespaces`, `pid_max`; `/etc/subuid` and
+`/etc/subgid` reads; writability access tests on cgroup ancestors; Bun `Subprocess` type inspection in
 `node_modules/bun-types/bun.d.ts` and a `Bun.spawn(["true"])` shape probe.
 Conclusions bind this host/kernel/UID only, not any production profile.
 Local Bun is 1.4.5; CI pins 1.4.4 (`.github/workflows/ci.yml`), not reconciled here.
@@ -30,9 +30,11 @@ Local Bun is 1.4.5; CI pins 1.4.4 (`.github/workflows/ci.yml`), not reconciled h
 | --- | --- | --- |
 | Kernel / arch / UID | Linux `7.3.6-17-omarchy` x86_64; uid 1000 | Modern pidfd/cgroup.kill era; no old-kernel constraints |
 | KVM | `/dev/kvm` char device `crw-rw-rw- root:kvm`; readable+writable by this UID (world rw, not `kvm` group); `svm` flag present | Hardware virtualization usable in principle |
+| vsock / tun | `/dev/vsock` **absent**; `/dev/net/tun` present (`crw-rw-rw-`, readable+writable) | Firecracker virtio-vsock uses a host Unix socket rather than `/dev/vsock`; TUN unused under no-network default |
 | Firecracker | `firecracker` and `jailer` **absent** | MicroVM path needs a separately approved install plus guest kernel/rootfs/agent — not ready |
 | OCI runtimes | `crun` 1.31, `runc` 1.6.0 present | Direct OCI child is installable-free candidate |
 | bwrap / unshare | `bwrap` 0.13.1, `unshare`, `newuidmap` present; `slirp4netns` absent | Namespace sandboxing available; no-network default needs no slirp |
+| subuid / subgid | `/etc/subuid` and `/etc/subgid` both record `zeref:100000:65536` | `newuidmap` can map container `65532` to host `165531` (matching `runner-domain.ts` ACLs); single-UID mapping maps `1000 -> 65532` |
 | systemd-run | present (systemd 262); XDG runtime dir and D-Bus session **present** (values not read) | `--user` transient scopes viable in principle; untested (would launch) |
 | cgroup2 | mounted `rw,nosuid,nodev,noexec,relatime,nsdelegate`; root controllers include `cpu memory pids io` | Unified hierarchy, correct delegation mode |
 | Delegation | `user-1000.slice` and `app.slice` have `cpu memory pids` enabled in `subtree_control`; `io` **not** delegated | CPU/memory/PID limits available to user leaves; IO limits are not |
@@ -84,16 +86,28 @@ Git (`src/framework.ts`) and test harnesses. For a future direct driver:
 **Spike candidate: rootless `crun` (1.31) with an OCI bundle**, once the owner
 separately approves WP-0b. It creates namespaces/cgroup/container-init before
 the payload, matches the WP-1 rootfs/OCI artifact, and needs no install on
-this host. The spike — not this check — must prove rootless cgroup creation
-under the `app.slice` delegation, read-only rootfs/tmpfs/PID/no-network
-enforcement, detached-descendant kill via `cgroup.kill`, and controller-crash
-stop-only recovery in dedicated disposable state.
+this host. The spike — not this check — must prove:
+- `crun --systemd-cgroup` (respecting `systemd --user` single-writer ownership
+  of `app.slice`, noting its D-Bus dependency vs headless CI such as
+  `ubuntu-latest`) versus `cgroupfs` under a Loom-owned scope;
+- `65532 -> 165531` `/workspace` ACL behavior via `newuidmap`/`subuid`,
+  read-only rootfs/tmpfs/PID/no-network enforcement, detached-descendant kill
+  via `cgroup.kill`, and controller-crash stop-only recovery in dedicated
+  disposable state;
+- **performance and I/O gates:** mount/bind a pre-unpacked read-only rootfs
+  (avoiding per-run OCI layer unpack latency and write amplification), measure
+  cold spawn-to-`ready` and `cgroup.kill` teardown latency, and check
+  100 ms `writeGate` SQLite heartbeat jitter (`src/runner-launch.ts`) under
+  sustained guest disk writes.
 
 Fallback if crun's rootless cgroup path fails under this delegation:
 `systemd-run --user --scope` (placement-before-exec, cpu/memory/pids
-properties) wrapping a `bwrap` worker. Firecracker + jailer is deferred:
-hardware is ready but binaries, guest kernel/rootfs and an in-guest agent are
-all unapproved new surface.
+properties, plus `MemorySwapMax=0` for `swap: false` and `--collect` to avoid
+leaked unit state) wrapping a `bwrap` worker with a supplied BPF filter
+(`--seccomp FD`, since `bwrap` has no default OCI seccomp filter) and accepting
+single-UID `1000 -> 65532` ownership unless wrapped with `newuidmap`.
+Firecracker + jailer is deferred: hardware is ready but binaries, guest
+kernel/rootfs and an in-guest agent are all unapproved new surface.
 
 ## Unknowns preserved
 
@@ -102,8 +116,9 @@ all unapproved new surface.
   protocol — both need the approved spike, by design not probed here.
 - Bun 1.4.4 (CI) spawn behavior vs local 1.4.5/types; production-host KVM,
   delegation and tool presence may differ entirely.
-- `io` cgroup control is not delegated to this UID; any disk-IO limit needs
-  another mechanism (cf. ADR-006's provisioned workspace cap).
+- `io` cgroup control is not delegated to this UID; ADR-006's 2 GiB ext4
+  workspace image caps disk capacity/inodes only, not IOPS/bandwidth, so
+  host disk-I/O contention remains unthrottled and needs measurement in WP-0b.
 - Signature/cosign, vulnerability-scan acceptance and all `G2` gates unchanged.
 
 ## Disposition

@@ -277,11 +277,7 @@ high-risk taxonomy and audit retention (`research/phase-1/06-r11-audit-vocabular
 
 ### 1. Phase Objective & Scope
 
-**WP-0a read-only feasibility check — 2026-12-11:** owner “proceed with the
-recommended solution” selects step 1 only: read-only host-capability and
-process-supervision feasibility for the direct-sandbox workaround. No installs,
-sandbox/process launches (beyond trivial `--version`/API probes), spike, code,
-ADR-006/031 status change or G2 change. Record evidence in report45.
+**WP-0a read-only feasibility check — 2026-12-11:** step 1 only (metadata/API probes in [report45](research/pi/45-p2-direct-sandbox-feasibility.md)); no installs, launches, spike, code, ADR-006/031 status or G2 change.
 
 **Scan-research corrections — 2026-12-10:** owner requests committing the
 review and fixing R-001–R-004. Correct report43 and linked contract/plan
@@ -602,10 +598,7 @@ profile/schema, automatic retry/reuse/quiescence or provider change.
 
 ### 2. Environment & Upstream State
 
-WP-0a probes are metadata reads on this development host only (kernel, UID,
-devices, installed binaries, cgroup2 delegation, namespace sysctls) plus Bun
-spawn-API inspection. Results bind this host/kernel/UID/Bun, not any production
-profile; local Bun 1.4.5 vs CI-pinned 1.4.4 is recorded, not reconciled.
+WP-0a environment: development host metadata (`Linux 7.3.6-17-omarchy`, UID `1000`, local Bun `1.4.5` vs CI `1.4.4`); not production-binding (see [report45](research/pi/45-p2-direct-sandbox-feasibility.md#L13-L43)).
 
 Re-fetch bounded official documentation at recorded revisions; retained
 replacement evidence cannot reconstruct missing historical delegate bodies.
@@ -877,9 +870,7 @@ closes only its response connection after an actual successful stop acknowledgem
 
 ### 3. Architecture & File Manifest
 
-WP-0a files: add `research/pi/45-p2-direct-sandbox-feasibility.md`; update this
-SPEC and a dated `decisions.md` pointer only. No `src/`, tests, schema, lockfile,
-ADR status or runner changes.
+WP-0a manifest: `research/pi/45-p2-direct-sandbox-feasibility.md`, `SPEC.md`, and `decisions.md` pointer only; no `src/`, tests, lockfile, or ADR-status changes.
 
 Correction files: report43 plus its new source ledger, SPEC, decisions,
 `docs/p2-offline-runner-contract.md` and report44's scan step. Preserve the
@@ -1296,9 +1287,7 @@ uncertain-stop/post-delta/native-observation facts in existing private result da
 
 ### 4. Test Plan & Coverage Matrix
 
-WP-0a validation: assert-based document check that report45's recorded probe
-outputs match this host, conclusions stay within read-only scope, ADR-031 stays
-Proposed, and no code/tests/lockfiles changed. App/runtime tests N/A.
+WP-0a validation: assert-based document/host-fact check on report45, links, ADR-031 `Proposed` status, and no code/test/lockfile edits; app tests N/A.
 
 Correction validation: check source-ledger hashes/excerpts, links, full
 inventory command shapes, freshness/configuration requirements and R-001–R-004
@@ -1610,10 +1599,7 @@ an operation that never executed. Repeat the same recovery corpus three times.
 
 ### 5. Security, Observability & Edge Cases
 
-WP-0a reads only capability metadata: no environment values (presence tests
-only), credential stores, daemon sockets, cgroup creation, device writes or
-sandbox launches. Writability of cgroup parents is an access test, not a write;
-no leaf was created and nothing was killed or adopted.
+WP-0a safety: metadata/presence/access probes only; no env values, credentials, daemon sockets, cgroup writes, or sandbox launches ([report45](research/pi/45-p2-direct-sandbox-feasibility.md#L6-L12)).
 
 Do not adopt severity/unfixed exceptions or freshness-age policy in this fix.
 Require trusted explicit scanner configuration and sanitized effective settings;
@@ -1899,8 +1885,7 @@ Finally restores only private proxy mode before existing owned cleanup on failur
 
 ### 6. Blast Radius & Rollback Plan
 
-WP-0a is documentation-only; rollback removes report45 and these SPEC/decision
-entries. Host, runtime, images, containers and inventory state are untouched.
+WP-0a rollback: docs-only; revert report45 and SPEC/decision entries (host/runtime/inventory untouched).
 
 Corrections are documentation-only; rollback the scoped correction diff without
 altering the original review, unrelated sandbox-plan content or runtime/inventory
@@ -2133,12 +2118,7 @@ reuse/reset/native-action fences survive; no production recovery code changes.
 
 ### 7. Definition of Done (DoD)
 
-WP-0a DoD: report45 records probe commands/results, backend recommendation,
-unproven items and stop conditions; `bun run lint`, assert-based document
-check and `git diff --check` pass with exact results recorded. Typecheck,
-app tests/coverage, drill and dependency audit N/A (docs, no dependency change);
-secret scan only if an installed trusted scanner is available, else recorded.
-No commit/push without request.
+WP-0a DoD: report45 records probes, WP-0b/fallback/perf gates, and stop conditions; `bun run lint`, assert-based doc check, and `git diff --check` pass (typecheck/tests/drill/audit N/A; secret scan only if installed).
 
 Correction DoD: `bun run lint`, assert-based document/source checks and
 `git diff --check`, followed by scoped secret scanning if an already installed
@@ -4339,22 +4319,29 @@ in `PATH` (limitation recorded). No commit/push or authority change.
 
 #### WP-0a feasibility-check execution — 2026-12-11
 
-Owner “proceed with the recommended solution” executed as step 1 only.
-Read-only probes (report45): Linux 7.3.6-17-omarchy x86_64, uid 1000;
-`/dev/kvm` readable+writable with `svm`; `firecracker`/`jailer` absent;
-`crun` 1.31/`bwrap` 0.13.1/`runc` 1.6.0/`systemd-run` 262 present;
-cgroup2 root controllers include cpu/memory/pids/io, user+app slices enable
-cpu/memory/pids (io not delegated), `app.slice` user-writable, `cgroup.kill`
-present. Bun `Subprocess` exposes pid/exited/kill, no pidfd — report44/ADR-031
-“pidfd from birth” corrected as overclaimed; cgroup leaf placed before exec
-is the durable identity. Recommendation: separately approved WP-0b crun spike;
+Owner “proceed with the recommended solution” executed as step 1 only, then
+tightened per review before WP-0b approval. Read-only probes (report45):
+Linux 7.3.6-17-omarchy x86_64, uid 1000; `/dev/kvm` and `/dev/net/tun`
+readable+writable, `svm` present; `/dev/vsock` and `firecracker`/`jailer`
+absent; `crun` 1.31/`bwrap` 0.13.1/`runc` 1.6.0/`systemd-run` 262/`newuidmap`
+present (`slirp4netns` absent); `/etc/subuid` and `/etc/subgid` record
+`zeref:100000:65536`; cgroup2 root controllers include cpu/memory/pids/io,
+user+app slices enable cpu/memory/pids (io not delegated), `app.slice`
+user-writable, `cgroup.kill` present. Bun `Subprocess` exposes pid/exited/kill,
+no pidfd — report44/ADR-031 “pidfd from birth” corrected as overclaimed;
+cgroup leaf placed before exec is the durable identity. Recommendation:
+separately approved WP-0b crun spike (testing `--systemd-cgroup` vs
+headless CI / `cgroupfs`, `65532 -> 165531` ACLs, pre-unpacked read-only
+rootfs, spawn/teardown latency, and 100 ms `writeGate` heartbeat jitter under
+disk writes); `systemd-run --user --scope` + `bwrap` fallback requires
+`--seccomp FD`, `MemorySwapMax=0`, `--collect`, and single-UID limits;
 Firecracker deferred. Verification: `bun run lint` exit 0 (39 files);
-`python3 -I -B /tmp/opencode/loom-wp0a/validate.py` exit 0 (host facts match
-fresh probes, ADR-031 still Proposed, links resolve, no code/tests/lock/CI
-changes); `git diff --check` exit 0. Gitleaks absent (`command -v gitleaks`
-exit 1) — no secret scan claimed or installed. Typecheck/tests/coverage/drill/
-dependency audit N/A (docs only). No installs, sandbox launches, cgroup
-creation, daemon/credential contact, spike, ADR-status or G2 change. Uncommitted.
+assert-based Python doc/link/host check exit 0 (report45 links/line ranges
+resolve, host facts match probes, ADR-031 `Proposed`, only docs modified);
+`git diff --check` exit 0. `gitleaks` absent (`command -v gitleaks` exit 1) —
+no secret scan claimed or installed. Typecheck/tests/coverage/drill/dependency
+audit N/A (docs only). No installs, sandbox launches, cgroup creation,
+daemon/credential contact, spike, ADR-status or G2 change.
 
 #### Scan-research correction execution — 2026-12-10
 

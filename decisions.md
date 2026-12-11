@@ -2949,7 +2949,16 @@ headless CI, `65532 -> 165531` ACLs, `bwrap` seccomp/swap parity, pre-unpacked
 rootfs, and 100 ms heartbeat latency under disk I/O. ADR-006/031 statuses, code,
 installs and G2 unchanged; spike needs separate owner approval.
 
-******************WP-1d package-carrying base — 2026-12-11:** digest-pinned Debian 12-slim
+********************WP-1e package refresh — 2026-12-11:** debian:12-slim pin rechecked
+unchanged; apt-upgraded a copy in a multi-range mapped userns
+(`--map-users=auto`; single-mapping failed on dpkg shadow-group chown)
+([report51](research/pi/51-p2-wp1e-package-refresh.md)): 16 packages,
+rootfs manifest `29fbdfc8…`, rescan 256→205 findings with **zero fixable**
+remaining (1 CRITICAL + 8 HIGH, all no-fix-in-bookworm). Driver trial passes
+on upgraded rootfs. Remaining is owner acceptance policy + apt-state hygiene
+in the production build, not refresh mechanics.
+
+**WP-1d package-carrying base — 2026-12-11:** digest-pinned Debian 12-slim
 amd64 (`311f7a19…`, layer `b1dd3d11…` SHA-verified), unpacked + WP-1a verified
 Bun overlay + 65532 entries + CA bundle (rootfs manifest `e5a88746…`).
 Rescan with WP-1c frozen DB ([report50](research/pi/50-p2-wp1d-package-base-scan.md)):

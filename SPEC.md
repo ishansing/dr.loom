@@ -277,6 +277,11 @@ high-risk taxonomy and audit retention (`research/phase-1/06-r11-audit-vocabular
 
 ### 1. Phase Objective & Scope
 
+**WP-1e package refresh — 2026-12-11:** owner “commit and continue” after
+WP-1d selects the refresh gate: Debian pin unchanged (rechecked), so upgrade
+a copy of the WP-1d rootfs via rootless apt in a user+mount namespace, rescan
+with the frozen DB, and re-trial the driver. No acceptance policy adopted.
+
 **WP-1d package-carrying base — 2026-12-11:** owner “commit and continue” after
 WP-1c selects the coverage prerequisite: digest-pin Debian-slim amd64 from
 Docker Hub registry content hashes, unpack layer(s) in throwaway state,
@@ -654,6 +659,10 @@ profile/schema, automatic retry/reuse/quiescence or provider change.
 
 WP-0a environment: development host metadata (`Linux 7.3.6-17-omarchy`, UID `1000`, local Bun `1.4.5` vs CI `1.4.4`); not production-binding (see [report45](research/pi/45-p2-direct-sandbox-feasibility.md#L13-L43)).
 
+WP-1e rechecks the debian:12-slim digest (unchanged), copies the WP-1d rootfs,
+and apt-upgrades the copy only (Debian archives via shared host netns).
+Frozen DB age is re-recorded at rescan.
+
 WP-1d downloads only the pinned Debian-slim manifest/config/layer blobs by
 digest from Docker Hub registry (sha256 verified per blob) into
 `/tmp/opencode/wp1d/`; reused DB cache from WP-1c stays frozen (age recorded).
@@ -960,6 +969,9 @@ closes only its response connection after an actual successful stop acknowledgem
 ### 3. Architecture & File Manifest
 
 WP-0a manifest: `research/pi/45-p2-direct-sandbox-feasibility.md`, `SPEC.md`, and `decisions.md` pointer only; no `src/`, tests, lockfile, or ADR-status changes.
+
+WP-1e files: upgraded rootfs copy/scan/trial state only under
+`/tmp/opencode/wp1e/`; WP-1d rootfs and scan evidence untouched.
 
 WP-1d files: base blobs/rootfs/scan/trial state only under
 `/tmp/opencode/wp1d/`; repo changes limited to report50, SPEC, decisions.
@@ -1410,6 +1422,10 @@ uncertain-stop/post-delta/native-observation facts in existing private result da
 
 WP-0a validation: assert-based document/host-fact check on report45, links, ADR-031 `Proposed` status, and no code/test/lockfile edits; app tests N/A.
 
+WP-1e validation: apt exit codes recorded; new rootfs manifest hash; rescan
+counts compared against WP-1d baseline (256) with DB age stated; driver trial
+passes on upgraded rootfs or blocker recorded.
+
 WP-1d validation: every blob SHA-256 equals its descriptor; rootfs manifest
 hash recorded; rescan JSON counted against report50; driver lab eval passes
 on the new rootfs. Layer unpack uses safe extraction (no absolute/traversal).
@@ -1762,6 +1778,10 @@ an operation that never executed. Repeat the same recovery corpus three times.
 
 WP-0a safety: metadata/presence/access probes only; no env values, credentials, daemon sockets, cgroup writes, or sandbox launches ([report45](research/pi/45-p2-direct-sandbox-feasibility.md#L6-L12)).
 
+WP-1e bounds: apt runs only inside the namespace chroot on the copied tree
+(maintainer scripts execute as mapped-root there, never on the host);
+network is host-netns apt traffic only; original WP-1d rootfs stays pristine.
+
 WP-1d bounds: registry access is anonymous pull-by-digest only (no login, no
 push, no tag mutation); unpacked base is data until the driver trial runs the
 synthetic worker; Bun overlay reuses the WP-1a GPG-verified binary bytes.
@@ -2089,6 +2109,9 @@ Finally restores only private proxy mode before existing owned cleanup on failur
 
 WP-0a rollback: docs-only; revert report45 and SPEC/decision entries (host/runtime/inventory untouched).
 
+WP-1e blast radius: copied tree + downloaded .debs under `/tmp/opencode/wp1e`;
+rollback deletes the copy (WP-1d evidence rootfs remains as fallback).
+
 WP-1d blast radius: blobs/rootfs under `/tmp/opencode/wp1d` only; rollback
 deletes that tree. No host packages, daemon or lab state touched.
 
@@ -2355,6 +2378,10 @@ reuse/reset/native-action fences survive; no production recovery code changes.
 ### 7. Definition of Done (DoD)
 
 WP-0a DoD: report45 records probes, WP-0b/fallback/perf gates, and stop conditions; `bun run lint`, assert-based doc check, and `git diff --check` pass (typecheck/tests/drill/audit N/A; secret scan only if installed).
+
+WP-1e DoD: report51 records apt result, new manifest, before/after scan
+counts with DB age, driver trial; lint/validator/diff-check pass. App gates
+N/A (no repo code).
 
 WP-1d DoD: report50 records tag→digest pin, blob hashes, rootfs manifest,
 rescan inventory counts/findings and driver-trial result; lint/validator/
@@ -4591,6 +4618,19 @@ and Python doc validation (91 local links/anchors/line-ranges excluding
 external `../I2P/README.md`, 31 unique ADRs, 7 active sections) pass. App
 typecheck/tests/coverage/dependency audit N/A (docs only); `gitleaks` absent
 in `PATH` (limitation recorded). No commit/push or authority change.
+
+#### WP-1e package-refresh execution — 2026-12-11
+
+Pin rechecked unchanged (`311f7a19…`). Copied WP-1d rootfs to
+`/tmp/opencode/wp1e/rootfs`; apt upgrade inside
+`unshare -Urmpf --map-users=auto --map-groups=auto` chroot (first
+single-mapping attempt failed dpkg chown to unmapped `shadow`; auto ranges
+fix it): exit 0, 16 packages (libc6 deb12u15, util-linux deb12u4, pam
+deb12u3, zlib deb12u1). New manifest `29fbdfc8…` (3286 files, apt state
+included — hygiene note). Rescan same frozen DB (age ~4 h): 256→205,
+CRITICAL 1/HIGH 8, **0 fixable** remaining. Driver lab eval on upgraded
+rootfs passes (SHA ok, 165531-owned, stopped). Validator recomputes
+manifest/scan/bun hashes. No policy adopted. Uncommitted.
 
 #### WP-1d package-base execution — 2026-12-11
 

@@ -2949,7 +2949,14 @@ headless CI, `65532 -> 165531` ACLs, `bwrap` seccomp/swap parity, pre-unpacked
 rootfs, and 100 ms heartbeat latency under disk I/O. ADR-006/031 statuses, code,
 installs and G2 unchanged; spike needs separate owner approval.
 
-************************WP-1f seccomp minimization — 2026-12-11:** greedy group-removal against the
+**************************WP-1g rootfs hygiene — 2026-12-11:** stripped apt state/logs (19 MiB lists,
+archives, logs) and restored pristine Debian resolv.conf on a WP-1e copy
+([report54](research/pi/54-p2-wp1g-rootfs-hygiene.md)): manifest `6883facd…`
+(3275 files), rescan identical to WP-1e (205 findings, 0 fixable), harness
+trial with WP-1f minimized profile passes (lab eval still mount-blocked).
+Production hygiene candidate identified; acceptance policy still owner's.
+
+**WP-1f seccomp minimization — 2026-12-11:** greedy group-removal against the
 WP-1b trial ([report53](research/pi/53-p2-wp1f-seccomp-minimization.md)):
 recommended profile canonical sha256 `4d3230dc…` (from `ecae3b49…`) prunes
 ptrace/personality/arch-variant groups etc., clone3 stays ENOSYS-blocked.

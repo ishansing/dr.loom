@@ -277,6 +277,11 @@ high-risk taxonomy and audit retention (`research/phase-1/06-r11-audit-vocabular
 
 ### 1. Phase Objective & Scope
 
+**WP-1g rootfs hygiene — 2026-12-11:** owner “commit and continue” after WP-1f
+selects artifact hygiene: strip apt state/logs and host resolv.conf from a
+copy of the refreshed rootfs, rescan (expect unchanged findings), re-trial
+driver. No policy/code/schema change.
+
 **WP-1f seccomp minimization — 2026-12-11:** owner “commit and continue” after
 WP-2b-3 selects empirical profile pruning: greedy ALLOW-group removal against
 the WP-1b crun trial (normal flow must pass; clone3 stays blocked), producing
@@ -669,6 +674,9 @@ profile/schema, automatic retry/reuse/quiescence or provider change.
 
 WP-0a environment: development host metadata (`Linux 7.3.6-17-omarchy`, UID `1000`, local Bun `1.4.5` vs CI `1.4.4`); not production-binding (see [report45](research/pi/45-p2-direct-sandbox-feasibility.md#L13-L43)).
 
+WP-1g operates on copies of the WP-1e refreshed rootfs under
+`/tmp/opencode/wp1g/`; WP-1d/WP-1e evidence trees stay pristine.
+
 WP-1f reuses the WP-1b harness/profile verbatim as the starting point;
 minimization trials run the synthetic worker only (no strace available).
 
@@ -986,6 +994,9 @@ closes only its response connection after an actual successful stop acknowledgem
 ### 3. Architecture & File Manifest
 
 WP-0a manifest: `research/pi/45-p2-direct-sandbox-feasibility.md`, `SPEC.md`, and `decisions.md` pointer only; no `src/`, tests, lockfile, or ADR-status changes.
+
+WP-1g files: stripped rootfs/scan/trial state only under
+`/tmp/opencode/wp1g/`; repo changes limited to report54, SPEC, decisions.
 
 WP-1f files: minimized profile/results only under `/tmp/opencode/wp1f/`;
 repo changes limited to report53, SPEC, decisions.
@@ -1446,6 +1457,9 @@ uncertain-stop/post-delta/native-observation facts in existing private result da
 
 WP-0a validation: assert-based document/host-fact check on report45, links, ADR-031 `Proposed` status, and no code/test/lockfile edits; app tests N/A.
 
+WP-1g validation: stripped-rootfs manifest hash recorded; rescan counts must
+match WP-1e (205, 0 fixable) or difference explained; driver trial passes.
+
 WP-1f validation: every kept removal has a passing trial; final profile
 re-trial shows normal flow + clone3 ENOSYS; removed-name list and canonical
 hash recorded in report53; groups only exercised by untested paths are
@@ -1811,6 +1825,10 @@ an operation that never executed. Repeat the same recovery corpus three times.
 
 WP-0a safety: metadata/presence/access probes only; no env values, credentials, daemon sockets, cgroup writes, or sandbox launches ([report45](research/pi/45-p2-direct-sandbox-feasibility.md#L6-L12)).
 
+WP-1g bounds: only apt-state paths and the copied host resolv.conf are
+removed/restored from the WP-1d pristine file; dpkg status and package
+contents are untouched (scan must prove it).
+
 WP-1f security: minimization is empirical for the synthetic flow only;
 syscalls needed by future worker paths (TLS, DNS) may be wrongly pruned —
 profile must be re-trialed per workload before production use. Default
@@ -2151,6 +2169,9 @@ Finally restores only private proxy mode before existing owned cleanup on failur
 
 WP-0a rollback: docs-only; revert report45 and SPEC/decision entries (host/runtime/inventory untouched).
 
+WP-1g blast radius: one copied tree under `/tmp/opencode/wp1g`; rollback
+deletes it (WP-1e evidence rootfs remains fallback).
+
 WP-1f blast radius: trial containers under `/tmp/opencode/wp1f` using the
 WP-1b harness leaves (cleaned per trial); rollback deletes the trial tree.
 
@@ -2426,6 +2447,9 @@ reuse/reset/native-action fences survive; no production recovery code changes.
 ### 7. Definition of Done (DoD)
 
 WP-0a DoD: report45 records probes, WP-0b/fallback/perf gates, and stop conditions; `bun run lint`, assert-based doc check, and `git diff --check` pass (typecheck/tests/drill/audit N/A; secret scan only if installed).
+
+WP-1g DoD: report54 records stripped paths, manifest hash, rescan comparison
+and driver trial; lint/validator/diff-check pass. App gates N/A.
 
 WP-1f DoD: report53 records starting/minimized hashes, removed groups with
 per-removal trial evidence, final A/B result and limits; lint/validator/
@@ -4673,6 +4697,16 @@ and Python doc validation (91 local links/anchors/line-ranges excluding
 external `../I2P/README.md`, 31 unique ADRs, 7 active sections) pass. App
 typecheck/tests/coverage/dependency audit N/A (docs only); `gitleaks` absent
 in `PATH` (limitation recorded). No commit/push or authority change.
+
+#### WP-1g rootfs-hygiene execution — 2026-12-11
+
+Copied WP-1e rootfs to `/tmp/opencode/wp1g/rootfs`; stripped apt lists
+(19 MiB), archives, apt/dpkg logs; restored pristine WP-1d resolv.conf.
+Manifest `6883facd…` (3275 files). Rescan frozen DB (age ~5 h): identical
+205 findings / 0 fixable vs WP-1e (scan sha `12b699bc…`). Harness trial with
+WP-1f minimized profile passes (clone3 ENOSYS, candidate SHA ok,
+165531-owned, teardown 0.05 s); lab eval not used (workspace mount blocked).
+Validator recomputes manifest/scan/trial. Lint exit 0. Uncommitted.
 
 #### WP-1f seccomp-minimization execution — 2026-12-11
 

@@ -2949,7 +2949,15 @@ headless CI, `65532 -> 165531` ACLs, `bwrap` seccomp/swap parity, pre-unpacked
 rootfs, and 100 ms heartbeat latency under disk I/O. ADR-006/031 statuses, code,
 installs and G2 unchanged; spike needs separate owner approval.
 
-**********************WP-2b-3 workspace validation — 2026-12-11:** ported ext4 workspace proof
+************************WP-1f seccomp minimization — 2026-12-11:** greedy group-removal against the
+WP-1b trial ([report53](research/pi/53-p2-wp1f-seccomp-minimization.md)):
+recommended profile canonical sha256 `4d3230dc…` (from `ecae3b49…`) prunes
+ptrace/personality/arch-variant groups etc., clone3 stays ENOSYS-blocked.
+Greedy `socket` removal rejected as false-prune (indistinguishable from
+netns block; future egress needs it) and restored. Profile proven for the
+synthetic flow only; re-trial per workload. No policy/status change.
+
+**WP-2b-3 workspace validation — 2026-12-11:** ported ext4 workspace proof
 into the direct driver: exported `inspectWorkspace` from `runner.ts` (reuse,
 no logic change); real spawns now require `workspaceMount`/`workspaceImage`
 and fail closed `preflight` before admission (fake-spawn test seam skips,

@@ -277,6 +277,11 @@ high-risk taxonomy and audit retention (`research/phase-1/06-r11-audit-vocabular
 
 ### 1. Phase Objective & Scope
 
+**WP-1f seccomp minimization — 2026-12-11:** owner “commit and continue” after
+WP-2b-3 selects empirical profile pruning: greedy ALLOW-group removal against
+the WP-1b crun trial (normal flow must pass; clone3 stays blocked), producing
+a hash-pinned minimized profile. No repo code change; trial state in /tmp.
+
 **WP-2b-3 workspace validation — 2026-12-11:** owner “commit and continue”
 after WP-1e selects porting ext4 workspace-mount validation into the direct
 driver preflight (real spawns require mount+image proof; fake-spawn tests
@@ -664,6 +669,9 @@ profile/schema, automatic retry/reuse/quiescence or provider change.
 
 WP-0a environment: development host metadata (`Linux 7.3.6-17-omarchy`, UID `1000`, local Bun `1.4.5` vs CI `1.4.4`); not production-binding (see [report45](research/pi/45-p2-direct-sandbox-feasibility.md#L13-L43)).
 
+WP-1f reuses the WP-1b harness/profile verbatim as the starting point;
+minimization trials run the synthetic worker only (no strace available).
+
 WP-2b-3 reuses `inspectWorkspace` from `runner.ts` (ext4 loop mount, 2 GiB
 image, offset/size checks); no new host state. Lab mount attempt via udisks
 is recorded verbatim if refused.
@@ -978,6 +986,9 @@ closes only its response connection after an actual successful stop acknowledgem
 ### 3. Architecture & File Manifest
 
 WP-0a manifest: `research/pi/45-p2-direct-sandbox-feasibility.md`, `SPEC.md`, and `decisions.md` pointer only; no `src/`, tests, lockfile, or ADR-status changes.
+
+WP-1f files: minimized profile/results only under `/tmp/opencode/wp1f/`;
+repo changes limited to report53, SPEC, decisions.
 
 WP-2b-3 files: `src/runner.ts` (export only), `src/runner-direct.ts`,
 `tests/runner-direct.test.ts`, `tests/evals/runner-direct.ts`, SPEC/decisions,
@@ -1435,6 +1446,11 @@ uncertain-stop/post-delta/native-observation facts in existing private result da
 
 WP-0a validation: assert-based document/host-fact check on report45, links, ADR-031 `Proposed` status, and no code/test/lockfile edits; app tests N/A.
 
+WP-1f validation: every kept removal has a passing trial; final profile
+re-trial shows normal flow + clone3 ENOSYS; removed-name list and canonical
+hash recorded in report53; groups only exercised by untested paths are
+flagged, not silently pruned without note.
+
 WP-2b-3 tests: real-mode driver without workspace opts and with bogus
 mount/image rejects preflight pre-admission; fake-spawn tests unchanged;
 lab eval records pass or mount-blocked evidence explicitly.
@@ -1795,6 +1811,11 @@ an operation that never executed. Repeat the same recovery corpus three times.
 
 WP-0a safety: metadata/presence/access probes only; no env values, credentials, daemon sockets, cgroup writes, or sandbox launches ([report45](research/pi/45-p2-direct-sandbox-feasibility.md#L6-L12)).
 
+WP-1f security: minimization is empirical for the synthetic flow only;
+syscalls needed by future worker paths (TLS, DNS) may be wrongly pruned —
+profile must be re-trialed per workload before production use. Default
+action stays ERRNO.
+
 WP-2b-3 security: workspace confinement proof (ext4 loop mount owned image,
 noexec/nodev/rw mount options via existing inspector) is now fail-closed for
 real spawns; the fake-spawn seam is test-only and documented as such.
@@ -2130,6 +2151,9 @@ Finally restores only private proxy mode before existing owned cleanup on failur
 
 WP-0a rollback: docs-only; revert report45 and SPEC/decision entries (host/runtime/inventory untouched).
 
+WP-1f blast radius: trial containers under `/tmp/opencode/wp1f` using the
+WP-1b harness leaves (cleaned per trial); rollback deletes the trial tree.
+
 WP-2b-3 blast radius: driver preflight + eval wiring only; Docker path and
 store untouched. Rollback reverts the slice.
 
@@ -2402,6 +2426,10 @@ reuse/reset/native-action fences survive; no production recovery code changes.
 ### 7. Definition of Done (DoD)
 
 WP-0a DoD: report45 records probes, WP-0b/fallback/perf gates, and stop conditions; `bun run lint`, assert-based doc check, and `git diff --check` pass (typecheck/tests/drill/audit N/A; secret scan only if installed).
+
+WP-1f DoD: report53 records starting/minimized hashes, removed groups with
+per-removal trial evidence, final A/B result and limits; lint/validator/
+diff-check pass. App gates N/A (no repo code).
 
 WP-2b-3 DoD: red tests first; targeted+full gates; lab eval outcome recorded
 (pass or mount-blocked with exact error). No policy/status change.
@@ -4645,6 +4673,19 @@ and Python doc validation (91 local links/anchors/line-ranges excluding
 external `../I2P/README.md`, 31 unique ADRs, 7 active sections) pass. App
 typecheck/tests/coverage/dependency audit N/A (docs only); `gitleaks` absent
 in `PATH` (limitation recorded). No commit/push or authority change.
+
+#### WP-1f seccomp-minimization execution — 2026-12-11
+
+Greedy ALLOW-group removal vs WP-1b harness (16 removal trials + final):
+removed ptrace group, 5× personality groups, sync_file_range2/swapcontext,
+arm/s390/riscv variants, modify_ldt, set_tls/cacheflush/breakpoint and a
+duplicate clone group; core 349 group + arch_prctl + clone kept (removal
+broke trial). Greedy `socket` removal passed spuriously (seccomp-deny ≡
+netns-block in probe) — restored in recommended profile. Recommended
+canonical sha256 `4d3230dc…` (from `ecae3b49…`), re-trial clean
+(Seccomp 2, clone3 ENOSYS, candidate SHA ok). Empirical for synthetic flow
+only; report53 records limits. Validator recomputes hashes/counts. Lint
+exit 0. Uncommitted.
 
 #### WP-2b-3 workspace-validation execution — 2026-12-11
 

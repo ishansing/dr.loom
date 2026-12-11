@@ -2949,7 +2949,16 @@ headless CI, `65532 -> 165531` ACLs, `bwrap` seccomp/swap parity, pre-unpacked
 rootfs, and 100 ms heartbeat latency under disk I/O. ADR-006/031 statuses, code,
 installs and G2 unchanged; spike needs separate owner approval.
 
-******WP-1a provenance/rootfs — 2026-12-11:** verified Bun 1.4.4 offline
+********WP-1b seccomp profile — 2026-12-11:** derived OCI profile from Docker
+default (`docker/docker@311b9ff…` v24.0.7, source sha256 `5e799429…`), adapted
+canonical sha256 `ecae3b49…`: capability-conditional groups resolved for this
+container's empty cap set (verbatim copy would silently uncondition them).
+A/B trial on verified rootfs ([report48](research/pi/48-p2-wp1b-seccomp-profile.md)):
+profiled init `Seccomp: 2`, `clone3` ENOSYS vs control EINVAL, normal flow
+identical. Profile breadth (Docker-default) accepted as recorded debt; scan
+and WP-2 remain gated.
+
+**WP-1a provenance/rootfs — 2026-12-11:** verified Bun 1.4.4 offline
 ([report47](research/pi/47-p2-wp1a-provenance-rootfs.md)): signed SHASUMS
 assert-signer `F3DCC08A…A7B22B59` (Robobun; pinned-commit corroborated in
 `upload-assets.ts:56` + Dockerfiles; key expires 2026-12-11, signature made

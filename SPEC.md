@@ -277,6 +277,11 @@ high-risk taxonomy and audit retention (`research/phase-1/06-r11-audit-vocabular
 
 ### 1. Phase Objective & Scope
 
+**WP-1b seccomp profile — 2026-12-11:** owner “commit and continue” after
+WP-1a selects the seccomp gate: pin a Docker-default-derived OCI seccomp
+profile by hash, trial it on the verified rootfs (normal flow passes,
+`clone3` probe denied ENOSYS vs EINVAL control). No scanner/code/schema change.
+
 **WP-1a provenance/rootfs — 2026-12-11:** owner “commit and continue” after
 WP-0b selects provenance-first artifact work: fetch official Bun 1.4.4 release
 asset + signature, pin the signing-key fingerprint from official sources,
@@ -622,6 +627,10 @@ profile/schema, automatic retry/reuse/quiescence or provider change.
 
 WP-0a environment: development host metadata (`Linux 7.3.6-17-omarchy`, UID `1000`, local Bun `1.4.5` vs CI `1.4.4`); not production-binding (see [report45](research/pi/45-p2-direct-sandbox-feasibility.md#L13-L43)).
 
+WP-1b fetches only Moby's pinned default seccomp profile JSON; profile is
+adapted to OCI form for x86_64 and hash-pinned in the bundle config.
+(clone3 EPERM-vs-EINVAL A/B probe; ptrace is allowed by this profile.)
+
 WP-1a downloads only the official Bun 1.4.4 linux-x64 asset/signature and the
 pinned public key by fingerprint; artifact pins Bun 1.4.4 (CI/profile anchor),
 not local 1.4.5.
@@ -907,6 +916,9 @@ closes only its response connection after an actual successful stop acknowledgem
 ### 3. Architecture & File Manifest
 
 WP-0a manifest: `research/pi/45-p2-direct-sandbox-feasibility.md`, `SPEC.md`, and `decisions.md` pointer only; no `src/`, tests, lockfile, or ADR-status changes.
+
+WP-1b files: profile + trial state only under `/tmp/opencode/wp1b/`;
+repo changes limited to report48, SPEC, decisions.
 
 WP-1a files: downloads/GNUPG home/rootfs/trial state only under
 `/tmp/opencode/wp1a/`; repo changes limited to report47, SPEC, decisions.
@@ -1338,6 +1350,9 @@ uncertain-stop/post-delta/native-observation facts in existing private result da
 
 WP-0a validation: assert-based document/host-fact check on report45, links, ADR-031 `Proposed` status, and no code/test/lockfile edits; app tests N/A.
 
+WP-1b validation: profile SHA-256 in bundle config must match the pinned
+source adaptation; trial asserts normal flow + clone3 probe + teardown.
+
 WP-1a validation: GPG signature status must show the pinned fingerprint;
 archive/rootfs hashes recorded; UID-65532 trial asserts actual maps, ACL
 ownership and protocol gates. Any unverifiable provenance stops assembly.
@@ -1666,6 +1681,10 @@ an operation that never executed. Repeat the same recovery corpus three times.
 
 WP-0a safety: metadata/presence/access probes only; no env values, credentials, daemon sockets, cgroup writes, or sandbox launches ([report45](research/pi/45-p2-direct-sandbox-feasibility.md#L6-L12)).
 
+WP-1b bounds: profile source is the pinned Moby tag only; trial worker adds
+one FFI `clone3` probe inside its own namespace (container-local effect,
+denied under profile); no host syscalls beyond crun launch of the trial.
+
 WP-1a bounds: downloads only from official Bun release/key sources by pinned
 identity, throwaway GNUPG home (0700), no host keyring/contact changes, no
 scanner install, no image pulls; unverified artifacts never enter the rootfs.
@@ -1968,6 +1987,9 @@ Finally restores only private proxy mode before existing owned cleanup on failur
 
 WP-0a rollback: docs-only; revert report45 and SPEC/decision entries (host/runtime/inventory untouched).
 
+WP-1b blast radius: bundle config + one trial leaf under `/tmp/opencode/wp1b`
+(verified rootfs reused read-only); rollback deletes trial state.
+
 WP-1a blast radius: downloaded files and trial rootfs/cgroup under
 `/tmp/opencode/wp1a` only; rollback deletes that tree. Host package/keyring
 state untouched.
@@ -2215,6 +2237,9 @@ reuse/reset/native-action fences survive; no production recovery code changes.
 ### 7. Definition of Done (DoD)
 
 WP-0a DoD: report45 records probes, WP-0b/fallback/perf gates, and stop conditions; `bun run lint`, assert-based doc check, and `git diff --check` pass (typecheck/tests/drill/audit N/A; secret scan only if installed).
+
+WP-1b DoD: report48 records profile provenance/hash/adaptation and trial
+gate results or explicit blocker; lint/validator/diff-check pass.
 
 WP-1a DoD: report47 records asset URLs/hashes, pinned fingerprint + GPG
 status, rootfs inventory/hash, UID-65532 trial results or explicit blocker;
@@ -4428,6 +4453,18 @@ and Python doc validation (91 local links/anchors/line-ranges excluding
 external `../I2P/README.md`, 31 unique ADRs, 7 active sections) pass. App
 typecheck/tests/coverage/dependency audit N/A (docs only); `gitleaks` absent
 in `PATH` (limitation recorded). No commit/push or authority change.
+
+#### WP-1b seccomp execution — 2026-12-11
+
+Pinned Docker-default profile `docker/docker@311b9ff…` (v24.0.7) sha256
+`5e799429…`; adapted OCI profile (canonical sha256 `ecae3b49…`) resolving
+capability-conditional groups for empty cap set/x86_64 (verbatim copy silently
+unconditions `clone3`/`mount`/`setns` groups — recorded finding). A/B trial on
+WP-1a rootfs, UID 65532: control Seccomp 0 clone3 EINVAL(22); profiled
+Seccomp 2 clone3 ENOSYS(38); normal flow, candidate SHA, heartbeat, teardown
+0.050 s identical. `ptrace` is allowed by this profile (first probe result,
+replaced). No scanner/code/schema/host change. Validator/lint/diff-check
+exit 0. Uncommitted.
 
 #### WP-1a provenance/rootfs execution — 2026-12-11
 

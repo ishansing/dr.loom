@@ -140,7 +140,9 @@ plan. Execution of WP-0–WP-2 requires explicit owner authorization.
   `domainHash`/evidence strings hash the row's actual profile; v1 rows stay
   readable unchanged. Store v2 support landed 2026-12-11 after WP-0b proved
   the binding semantics (schema v7 rebuild, v1 hash frozen, validator/lint/
-  full suite green); driver use of v2 admission remains WP-2b work.
+  full suite green); the pure bundle builder `buildDirectBundleConfig`
+  (`src/runner-direct.ts`) landed as WP-2b-1; driver process supervision
+  remains WP-2b-2 work.
 - **Store & gate order (`src/store.ts`):** `writeGate` (`kill -> deadline ->
   grant -> policy -> lease`) inside `BEGIN IMMEDIATE`, append-only audit/domain
   event triggers, and `auditUnresolvedDomains` / `loom audit` read-only behavior

@@ -277,6 +277,11 @@ high-risk taxonomy and audit retention (`research/phase-1/06-r11-audit-vocabular
 
 ### 1. Phase Objective & Scope
 
+**WP-2b-1 bundle builder — 2026-12-11:** owner “commit and continue” after
+WP-2a selects the pure OCI bundle-config builder for the direct driver
+(`src/runner-direct.ts`), test-first. No process launch, bundle writes, driver
+supervision or schema change in this slice.
+
 **WP-2a store profile-v2 — 2026-12-11:** owner “commit and continue” after
 WP-1b selects the test-first store extension: additive profile/schema v2 for
 direct-crun domains (backend, artifact digest, cgroup locator, per-backend
@@ -632,6 +637,9 @@ profile/schema, automatic retry/reuse/quiescence or provider change.
 
 WP-0a environment: development host metadata (`Linux 7.3.6-17-omarchy`, UID `1000`, local Bun `1.4.5` vs CI `1.4.4`); not production-binding (see [report45](research/pi/45-p2-direct-sandbox-feasibility.md#L13-L43)).
 
+WP-2b-1 adds `src/runner-direct.ts` + index export and portable tests only;
+store/launcher/schema unchanged, no host/runtime contact.
+
 WP-2a touches only `src/store.ts` (+ index export if already exported),
 existing migration machinery and portable tests; no host/runtime contact.
 
@@ -924,6 +932,9 @@ closes only its response connection after an actual successful stop acknowledgem
 ### 3. Architecture & File Manifest
 
 WP-0a manifest: `research/pi/45-p2-direct-sandbox-feasibility.md`, `SPEC.md`, and `decisions.md` pointer only; no `src/`, tests, lockfile, or ADR-status changes.
+
+WP-2b-1 files: `src/runner-direct.ts`, `src/index.ts` export,
+`tests/runner-direct.test.ts`, SPEC/decisions, report44 status note.
 
 WP-2a files: `src/store.ts`, `tests/domains.test.ts` (and fixtures only if the
 migration harness needs a version bump), SPEC/decisions/report44 status note.
@@ -1361,6 +1372,10 @@ uncertain-stop/post-delta/native-observation facts in existing private result da
 
 WP-0a validation: assert-based document/host-fact check on report45, links, ADR-031 `Proposed` status, and no code/test/lockfile edits; app tests N/A.
 
+WP-2b-1 tests (test-first): exact OCI config shape for an admitted v2 domain
+(process, mounts, namespaces, mappings, resources, cgroupsPath, seccomp
+passthrough); v1/relative-path/bad-leaf inputs rejected. Portable only.
+
 WP-2a tests (test-first): v2 admit→read round-trip with exact profile/fields;
 v1 admit/read unchanged; tampered artifact/leaf/endpoint rejected on read;
 invalid v2 inputs rejected at admission; audit lists v2 unresolved; migration
@@ -1697,6 +1712,10 @@ an operation that never executed. Repeat the same recovery corpus three times.
 
 WP-0a safety: metadata/presence/access probes only; no env values, credentials, daemon sockets, cgroup writes, or sandbox launches ([report45](research/pi/45-p2-direct-sandbox-feasibility.md#L6-L12)).
 
+WP-2b-1 security: builder re-validates leaf/path shapes and drops all
+capabilities; seccomp object is caller-supplied parsed JSON passed through
+unchanged (loader validation in driver slice); no ambient env inheritance.
+
 WP-2a security: v2 fields are hash-bound like v1 (tamper-evident admission
 history); locator is validated leaf name only (no paths/traversal); endpoint
 scheme is per-version and never reused across backends.
@@ -2007,6 +2026,9 @@ Finally restores only private proxy mode before existing owned cleanup on failur
 
 WP-0a rollback: docs-only; revert report45 and SPEC/decision entries (host/runtime/inventory untouched).
 
+WP-2b-1 blast radius: one new pure module + export; existing Docker paths and
+store untouched. Rollback deletes the module/tests/export.
+
 WP-2a blast radius: additive migration + version-branched validation in the
 store; rollback reverts the slice (v2 rows, if any throwaway DBs exist, stay
 unreadable by reverted code — no production DBs exist). Driver unchanged.
@@ -2261,6 +2283,10 @@ reuse/reset/native-action fences survive; no production recovery code changes.
 ### 7. Definition of Done (DoD)
 
 WP-0a DoD: report45 records probes, WP-0b/fallback/perf gates, and stop conditions; `bun run lint`, assert-based doc check, and `git diff --check` pass (typecheck/tests/drill/audit N/A; secret scan only if installed).
+
+WP-2b-1 DoD: red test first, then targeted runner-direct tests, lint,
+typecheck, full suite vs baseline, drill, audit, diff-check; exact results
+recorded. No lab/driver run implied.
 
 WP-2a DoD: red tests first, then targeted domains tests, lint, typecheck,
 full suite with coverage vs baseline, drill, `bun audit`, diff-check; exact
@@ -4481,6 +4507,19 @@ and Python doc validation (91 local links/anchors/line-ranges excluding
 external `../I2P/README.md`, 31 unique ADRs, 7 active sections) pass. App
 typecheck/tests/coverage/dependency audit N/A (docs only); `gitleaks` absent
 in `PATH` (limitation recorded). No commit/push or authority change.
+
+#### WP-2b-1 bundle builder execution — 2026-12-11
+
+Test-first: `tests/runner-direct.test.ts` failed on missing module, then
+implemented pure `buildDirectBundleConfig` in `src/runner-direct.ts`
+(capabilities dropped, mappings from hostUid/subuidBase, resources from the
+v2 profile, leaf-derived `cgroupsPath`, seccomp passthrough with shape
+validation, masked/readonly paths; v1/invalid inputs rejected). No launches,
+bundle writes, store/schema/index changes. Verification: targeted
+runner-direct+domains 31 pass; lint exit 0 (41 files); typecheck exit 0;
+full suite **210 pass/0 fail** (was 208), coverage 96.26%/92.27%; drill and
+`bun audit` exit 0; diff-check exit 0. Gitleaks absent — none claimed.
+Uncommitted.
 
 #### WP-2a store profile-v2 execution — 2026-12-11
 

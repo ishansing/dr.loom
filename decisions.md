@@ -2949,7 +2949,15 @@ headless CI, `65532 -> 165531` ACLs, `bwrap` seccomp/swap parity, pre-unpacked
 rootfs, and 100 ms heartbeat latency under disk I/O. ADR-006/031 statuses, code,
 installs and G2 unchanged; spike needs separate owner approval.
 
-**********WP-2a store profile-v2 — 2026-12-11:** implemented test-first additive
+************WP-2b-1 bundle builder — 2026-12-11:** added pure `buildDirectBundleConfig`
+in `src/runner-direct.ts` (red: module missing; green: 2 tests, full suite
+210 pass). Emits the exact OCI config trialed in WP-0b/WP-1 (caps dropped,
+UID/GID mappings from hostUid/subuidBase, per-profile resources, per-backend
+leaf path, seccomp passthrough, masked/readonly paths); rejects v1 domains
+and invalid paths/leaf/seccomp. Writes/launches nothing; driver supervision
+is WP-2b-2.
+
+**WP-2a store profile-v2 — 2026-12-11:** implemented test-first additive
 schema/profile v2 in `src/store.ts` (red: 6 intended failures; green: targeted
 29, full 208 pass). Migration v7 rebuilds `domains` (FK-off + check inside
 transaction), preserves v1 rows with null backend fields, `profile_version

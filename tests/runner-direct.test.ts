@@ -12,7 +12,9 @@ import { join } from "node:path";
 import * as s from "../src/index.ts";
 import {
 	buildDirectBundleConfig,
+	canonicalJsonSha256,
 	type DirectProcess,
+	directRootfsManifest,
 	runDirectDomain,
 } from "../src/runner-direct.ts";
 
@@ -224,6 +226,7 @@ function directFixture() {
 	const input = {
 		...v2Input,
 		deadlineMs: Date.now() + 120000,
+		artifactDigest: `sha256:${directRootfsManifest(artifactRootfs)}`,
 		config: {
 			inputRoot,
 			workspaceRoot,
@@ -295,17 +298,19 @@ function directFixture() {
 		s.setBudgetLimit(db, { runId: ctx.runId, kind: "tool-calls", limit: 10 });
 		return { db, realCtx };
 	};
-	const run = (mode: string) => {
+	const run = (mode: string, extra: Record<string, unknown> = {}) => {
 		const { db, realCtx } = readyReal();
 		return runDirectDomain(db, realCtx, input, policy, {
 			artifactRootfs,
 			cgroupParent,
 			seccompProfile: seccomp,
+			seccompSha256: canonicalJsonSha256(seccomp),
 			hostUid: 1000,
 			subuidBase: 100000,
 			stateRoot,
 			spawnProcess: fakeSpawn(mode),
 			timeouts: { readyTimeoutMs: 1500, stopGraceMs: 800 },
+			...extra,
 		}).finally(() => {
 			db.close();
 		});
@@ -436,6 +441,18 @@ test("direct driver real mode requires ext4 workspace proof before admission", a
 		db2.close();
 		f.cleanup();
 	}
+});
+
+test("direct driver rejects tampered rootfs and wrong seccomp pin preflight", async () => {
+	const f = directFixture();
+	writeFileSync(join(f.base, "rootfs", "evil"), "x");
+	await expect(f.run("happy")).rejects.toThrow("preflight");
+	f.cleanup();
+	const g = directFixture();
+	await expect(
+		g.run("happy", { seccompSha256: "0".repeat(64) }),
+	).rejects.toThrow("preflight");
+	g.cleanup();
 });
 
 test("direct driver bad protocol fails closed", async () => {

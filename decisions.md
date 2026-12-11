@@ -2949,7 +2949,15 @@ headless CI, `65532 -> 165531` ACLs, `bwrap` seccomp/swap parity, pre-unpacked
 rootfs, and 100 ms heartbeat latency under disk I/O. ADR-006/031 statuses, code,
 installs and G2 unchanged; spike needs separate owner approval.
 
-**************************WP-1g rootfs hygiene — 2026-12-11:** stripped apt state/logs (19 MiB lists,
+****************************WP-2b-4 artifact pinning — 2026-12-11:** driver preflight now binds launch
+to admitted bytes: `directRootfsManifest` (regular files only, path-part
+order — verified byte-equal to WP-1g evidence hash `6883facd…` on the real
+rootfs) must equal `artifactDigest`, and optional `seccompSha256` must equal
+the canonical-JSON hash; mismatch fails `preflight` before admission.
+Test-first (tamper/wrong-pin red → green); lab eval updated to compute real
+pins (pass-path still mount-blocked). No schema change.
+
+**WP-1g rootfs hygiene — 2026-12-11:** stripped apt state/logs (19 MiB lists,
 archives, logs) and restored pristine Debian resolv.conf on a WP-1e copy
 ([report54](research/pi/54-p2-wp1g-rootfs-hygiene.md)): manifest `6883facd…`
 (3275 files), rescan identical to WP-1e (205 findings, 0 fixable), harness

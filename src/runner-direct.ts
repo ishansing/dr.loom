@@ -1,9 +1,12 @@
 import { createHash } from "node:crypto";
 import {
+	closeSync,
 	existsSync,
 	mkdirSync,
+	openSync,
 	readdirSync,
 	readFileSync,
+	readSync,
 	rmdirSync,
 	rmSync,
 	statSync,
@@ -27,6 +30,64 @@ import {
 	type WriteContext,
 	writeGate,
 } from "./store.ts";
+
+/** Canonical-JSON SHA-256 (sorted object keys, arrays preserved). */
+export function canonicalJsonSha256(value: unknown): string {
+	const canonical = (v: unknown): unknown => {
+		if (Array.isArray(v)) return v.map(canonical);
+		if (v && typeof v === "object") {
+			const out: Record<string, unknown> = {};
+			for (const k of Object.keys(v as Record<string, unknown>).sort())
+				out[k] = canonical((v as Record<string, unknown>)[k]);
+			return out;
+		}
+		return v;
+	};
+	return createHash("sha256")
+		.update(JSON.stringify(canonical(value)))
+		.digest("hex");
+}
+
+/**
+ * Manifest over regular files only (symlinks neither followed nor hashed):
+ * sorted `relative-path␀sha256\n` lines hashed together.
+ */
+export function directRootfsManifest(rootfsPath: string): string {
+	const files: string[] = [];
+	const walk = (dir: string, prefix: string): void => {
+		for (const entry of readdirSync(dir, { withFileTypes: true })) {
+			const rel = prefix ? `${prefix}/${entry.name}` : entry.name;
+			if (entry.isDirectory()) walk(join(dir, entry.name), rel);
+			else if (entry.isFile()) files.push(rel);
+		}
+	};
+	walk(rootfsPath, "");
+	// Path-part lexicographic order (matches the WP-1 manifest method).
+	files.sort((a, b) => {
+		const pa = a.split("/");
+		const pb = b.split("/");
+		for (let i = 0; i < Math.min(pa.length, pb.length); i++) {
+			if (pa[i]! < pb[i]!) return -1;
+			if (pa[i]! > pb[i]!) return 1;
+		}
+		return pa.length - pb.length;
+	});
+	const manifest = createHash("sha256");
+	for (const rel of files) {
+		const fileHash = createHash("sha256");
+		const fd = openSync(join(rootfsPath, rel), "r");
+		try {
+			const buf = Buffer.alloc(1 << 20);
+			let read = 0;
+			while ((read = readSync(fd, buf, 0, buf.length, null)) > 0)
+				fileHash.update(buf.subarray(0, read));
+		} finally {
+			closeSync(fd);
+		}
+		manifest.update(`${rel}\0${fileHash.digest("hex")}\n`);
+	}
+	return manifest.digest("hex");
+}
 
 export interface DirectBundleOptions {
 	/** Absolute path of the verified artifact rootfs on the host. */
@@ -268,6 +329,8 @@ export interface DirectRunOptions extends DirectBundleOptions {
 	/** Ext4 workspace loop mount + image; required for real spawns. */
 	workspaceMount?: string;
 	workspaceImage?: string;
+	/** Expected canonical seccomp hash (bare hex or sha256:-prefixed). */
+	seccompSha256?: string;
 	crunPath?: string;
 	spawnProcess?: (
 		argv: string[],
@@ -334,6 +397,24 @@ function preflightDirect(
 		canonical(absolutePath(options.artifactRootfs, "rootfs"));
 		if (!statSync(options.artifactRootfs).isDirectory())
 			throw new Error("rootfs not a directory");
+		const expectedArtifact = input.artifactDigest?.startsWith("sha256:")
+			? input.artifactDigest.slice(7)
+			: null;
+		if (
+			!expectedArtifact ||
+			directRootfsManifest(options.artifactRootfs) !== expectedArtifact
+		)
+			throw new Error("artifact digest mismatch");
+		if (options.seccompSha256 !== undefined) {
+			const pin = options.seccompSha256.startsWith("sha256:")
+				? options.seccompSha256.slice(7)
+				: options.seccompSha256;
+			if (
+				!/^[a-f0-9]{64}$/.test(pin) ||
+				canonicalJsonSha256(options.seccompProfile) !== pin
+			)
+				throw new Error("seccomp pin mismatch");
+		}
 		canonical(absolutePath(options.cgroupParent, "cgroup parent"));
 		if (!statSync(options.cgroupParent).isDirectory())
 			throw new Error("cgroup parent not a directory");

@@ -16,7 +16,11 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import * as s from "../../src/index.ts";
-import { runDirectDomain } from "../../src/runner-direct.ts";
+import {
+	canonicalJsonSha256,
+	directRootfsManifest,
+	runDirectDomain,
+} from "../../src/runner-direct.ts";
 
 const rootfs = process.env.LOOM_LAB_DIRECT_ROOTFS;
 const seccompPath = process.env.LOOM_LAB_DIRECT_SECCOMP;
@@ -118,7 +122,7 @@ try {
 				authority: { kind: "root" },
 				profileVersion: 2,
 				backend: "crun",
-				artifactDigest: `sha256:${"c".repeat(64)}`,
+				artifactDigest: `sha256:${directRootfsManifest(rootfs)}`,
 				cgroupLeaf: `loom-direct-${randomUUID().slice(0, 8)}`,
 			},
 			policy,
@@ -126,6 +130,9 @@ try {
 				artifactRootfs: rootfs,
 				cgroupParent,
 				seccompProfile: JSON.parse(readFileSync(seccompPath, "utf8")),
+				seccompSha256: canonicalJsonSha256(
+					JSON.parse(readFileSync(seccompPath, "utf8")),
+				),
 				hostUid: uid,
 				subuidBase,
 				stateRoot: join(state, "driver-state"),

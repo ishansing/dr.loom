@@ -4,6 +4,8 @@
 //   LOOM_LAB_DIRECT_STATE    private throwaway state dir (created if absent)
 //   LOOM_LAB_WORKSPACE_MOUNT mounted ext4 workspace (loop image)
 //   LOOM_LAB_WORKSPACE_IMAGE 2 GiB workspace image file backing the mount
+//   LOOM_LAB_DIRECT_ROOTFS_SHA256 expected rootfs manifest hash (64-hex)
+//   LOOM_LAB_DIRECT_SECCOMP_SHA256 expected canonical seccomp hash (64-hex)
 // Optional: LOOM_LAB_KEEP=1 keeps state on success for inspection.
 import { createHash, randomUUID } from "node:crypto";
 import {
@@ -16,20 +18,30 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import * as s from "../../src/index.ts";
-import {
-	canonicalJsonSha256,
-	directRootfsManifest,
-	runDirectDomain,
-} from "../../src/runner-direct.ts";
+import { runDirectDomain } from "../../src/runner-direct.ts";
 
 const rootfs = process.env.LOOM_LAB_DIRECT_ROOTFS;
 const seccompPath = process.env.LOOM_LAB_DIRECT_SECCOMP;
 const stateBase = process.env.LOOM_LAB_DIRECT_STATE;
 const workspaceMount = process.env.LOOM_LAB_WORKSPACE_MOUNT;
 const workspaceImage = process.env.LOOM_LAB_WORKSPACE_IMAGE;
-if (!rootfs || !seccompPath || !stateBase || !workspaceMount || !workspaceImage)
+const pin = (v: string | undefined) =>
+	v?.startsWith("sha256:") ? v.slice(7) : v;
+const expectedRootfsSha = pin(process.env.LOOM_LAB_DIRECT_ROOTFS_SHA256);
+const expectedSeccompSha = pin(process.env.LOOM_LAB_DIRECT_SECCOMP_SHA256);
+if (
+	!rootfs ||
+	!seccompPath ||
+	!stateBase ||
+	!workspaceMount ||
+	!workspaceImage ||
+	!expectedRootfsSha ||
+	!/^[a-f0-9]{64}$/.test(expectedRootfsSha) ||
+	!expectedSeccompSha ||
+	!/^[a-f0-9]{64}$/.test(expectedSeccompSha)
+)
 	throw new Error(
-		"Explicit LOOM_LAB_DIRECT_*/WORKSPACE env required (lab eval only)",
+		"Explicit LOOM_LAB_DIRECT_*/WORKSPACE env incl. ROOTFS/SECCOMP SHA256 pins required (lab eval only)",
 	);
 
 const uid = process.getuid!();
@@ -122,7 +134,7 @@ try {
 				authority: { kind: "root" },
 				profileVersion: 2,
 				backend: "crun",
-				artifactDigest: `sha256:${directRootfsManifest(rootfs)}`,
+				artifactDigest: `sha256:${expectedRootfsSha}`,
 				cgroupLeaf: `loom-direct-${randomUUID().slice(0, 8)}`,
 			},
 			policy,
@@ -130,9 +142,7 @@ try {
 				artifactRootfs: rootfs,
 				cgroupParent,
 				seccompProfile: JSON.parse(readFileSync(seccompPath, "utf8")),
-				seccompSha256: canonicalJsonSha256(
-					JSON.parse(readFileSync(seccompPath, "utf8")),
-				),
+				seccompSha256: expectedSeccompSha,
 				hostUid: uid,
 				subuidBase,
 				stateRoot: join(state, "driver-state"),

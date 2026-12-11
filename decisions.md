@@ -2957,7 +2957,15 @@ the canonical-JSON hash; mismatch fails `preflight` before admission.
 Test-first (tamper/wrong-pin red → green); lab eval updated to compute real
 pins (pass-path still mount-blocked). No schema change.
 
-****WP-1h reproducible build — 2026-12-11:** codified the WP-1d/e/g pipeline in
+******WP-2b-5 lab-eval pinning — 2026-12-11:** lab eval now requires explicit
+`LOOM_LAB_DIRECT_ROOTFS_SHA256` + `LOOM_LAB_DIRECT_SECCOMP_SHA256` env pins
+(64-hex, optional `sha256:` prefix) and admits only those digests — no longer
+self-computes hashes from the artifacts under test, so a wrong rootfs/profile
+fails driver preflight instead of being admitted. Eval-only change; still
+mount-blocked here (no pins -> contract error; with pins -> ENOENT at the
+absent workspace mount). No driver/store change.
+
+**WP-1h reproducible build — 2026-12-11:** codified the WP-1d/e/g pipeline in
 `scripts/build-direct-rootfs.ts` (pinned Debian digest + Bun SHA-256 fail
 closed; blob SHA verify; mapped-userns apt upgrade; CA-after-apt with
 dereference assert; volatile-file strip) and proved reproduction

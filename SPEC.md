@@ -277,6 +277,12 @@ high-risk taxonomy and audit retention (`research/phase-1/06-r11-audit-vocabular
 
 ### 1. Phase Objective & Scope
 
+**WP-2b-5 lab-eval pinning — 2026-12-11:** owner “commit and continue” after
+WP-1h selects hardening the lab eval caller: expected rootfs-manifest and
+seccomp hashes are explicit env pins (not computed from the supplied paths),
+used as the admitted digest/seccomp pin so driver preflight verifies them.
+Eval-only change; still mount-blocked here.
+
 **WP-1h reproducible rootfs build — 2026-12-11:** owner “commit and continue”
 after WP-2b-4 selects codifying the manual WP-1d/e/g pipeline into
 `scripts/build-direct-rootfs.ts` (pinned digest fetch/verify, unpack, apt
@@ -685,6 +691,10 @@ profile/schema, automatic retry/reuse/quiescence or provider change.
 
 WP-0a environment: development host metadata (`Linux 7.3.6-17-omarchy`, UID `1000`, local Bun `1.4.5` vs CI `1.4.4`); not production-binding (see [report45](research/pi/45-p2-direct-sandbox-feasibility.md#L13-L43)).
 
+WP-2b-5 changes only `tests/evals/runner-direct.ts` env contract; no driver,
+store or schema change. Expected hashes are operator-supplied pins, never
+derived from the artifacts under test.
+
 WP-1h adds `scripts/build-direct-rootfs.ts` (+ tsconfig include) and runs it
 into throwaway output; network is limited to Docker Hub + Debian archives.
 
@@ -1012,6 +1022,8 @@ closes only its response connection after an actual successful stop acknowledgem
 ### 3. Architecture & File Manifest
 
 WP-0a manifest: `research/pi/45-p2-direct-sandbox-feasibility.md`, `SPEC.md`, and `decisions.md` pointer only; no `src/`, tests, lockfile, or ADR-status changes.
+
+WP-2b-5 files: `tests/evals/runner-direct.ts`, SPEC/decisions only.
 
 WP-1h files: `scripts/build-direct-rootfs.ts`, `tsconfig.json`,
 SPEC/decisions, report55. Outputs only under the script's --out/--cache dirs.
@@ -1481,6 +1493,10 @@ uncertain-stop/post-delta/native-observation facts in existing private result da
 
 WP-0a validation: assert-based document/host-fact check on report45, links, ADR-031 `Proposed` status, and no code/test/lockfile edits; app tests N/A.
 
+WP-2b-5 validation: lint/typecheck; eval without pins fails fast with the
+env contract; with pins it still blocks at the absent workspace mount
+(recorded). No portable test change (eval is lab-gated by design).
+
 WP-1h validation: script run produces manifest; equality with WP-1g
 `6883facd…` is the reproducibility proof (any drift explained line-by-line);
 rescan/driver trial only if manifest differs. Lint/typecheck cover script.
@@ -1857,6 +1873,10 @@ an operation that never executed. Repeat the same recovery corpus three times.
 
 WP-0a safety: metadata/presence/access probes only; no env values, credentials, daemon sockets, cgroup writes, or sandbox launches ([report45](research/pi/45-p2-direct-sandbox-feasibility.md#L6-L12)).
 
+WP-2b-5 bounds: pins must be 64-hex (optional `sha256:` prefix stripped by
+driver); a mismatched rootfs/profile now fails driver preflight instead of
+being silently admitted under a self-computed digest.
+
 WP-1h bounds: digest/Bun-hash pins are constants that fail closed on drift;
 apt runs only in the mapped-userns chroot on the output tree; downloads are
 hash-verified before unpack/overlay; no host package/keyring changes.
@@ -2210,6 +2230,9 @@ Finally restores only private proxy mode before existing owned cleanup on failur
 
 WP-0a rollback: docs-only; revert report45 and SPEC/decision entries (host/runtime/inventory untouched).
 
+WP-2b-5 blast radius: lab eval only; production driver/store untouched.
+Rollback restores self-computed digests in the eval.
+
 WP-1h blast radius: new script + tsconfig include; outputs in caller-chosen
 dirs (default under /tmp/opencode/wp1h). Rollback deletes script/tree.
 
@@ -2494,6 +2517,9 @@ reuse/reset/native-action fences survive; no production recovery code changes.
 ### 7. Definition of Done (DoD)
 
 WP-0a DoD: report45 records probes, WP-0b/fallback/perf gates, and stop conditions; `bun run lint`, assert-based doc check, and `git diff --check` pass (typecheck/tests/drill/audit N/A; secret scan only if installed).
+
+WP-2b-5 DoD: eval requires both pin envs, admits only the pinned digest,
+passes lint/typecheck; blocked-at-mount outcome recorded verbatim.
 
 WP-1h DoD: report55 records script run, manifest comparison vs WP-1g and any
 drift causes; lint/typecheck/full suite/diff-check exact results recorded.
@@ -4763,6 +4789,17 @@ path-part ordering fixed it, recorded). Lab eval updated to compute real
 pins; pass-path still mount-blocked. Verification: targeted runner-direct
 9 pass; lint exit 0 (43 files); typecheck exit 0; full suite **217 pass/0
 fail**, coverage 94.74%/91.15%; drill/audit/diff-check exit 0. Uncommitted.
+
+#### WP-2b-5 lab-eval-pinning execution — 2026-12-11
+
+Eval-only hardening: `LOOM_LAB_DIRECT_ROOTFS_SHA256` +
+`LOOM_LAB_DIRECT_SECCOMP_SHA256` are now required (64-hex, `sha256:` prefix
+stripped); admitted `artifactDigest`/`seccompSha256` come from those pins,
+not from hashing the supplied paths (previously self-consistent/tautological).
+Verification: lint exit 0 (44 files), typecheck exit 0; eval without pins
+fails fast with the env-contract error; with WP-1h/WP-1f pins
+(`9f233466…`/`4d3230dc…`) it blocks at ENOENT under the absent workspace
+mount (WP-2b-3 blocker unchanged). No driver/store change. Uncommitted.
 
 #### WP-1h reproducible-build execution — 2026-12-11
 

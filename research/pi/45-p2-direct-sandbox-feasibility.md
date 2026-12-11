@@ -34,7 +34,7 @@ Local Bun is 1.4.5; CI pins 1.4.4 (`.github/workflows/ci.yml`), not reconciled h
 | Firecracker | `firecracker` and `jailer` **absent** | MicroVM path needs a separately approved install plus guest kernel/rootfs/agent — not ready |
 | OCI runtimes | `crun` 1.31, `runc` 1.6.0 present | Direct OCI child is installable-free candidate |
 | bwrap / unshare | `bwrap` 0.13.1, `unshare`, `newuidmap` present; `slirp4netns` absent | Namespace sandboxing available; no-network default needs no slirp |
-| subuid / subgid | `/etc/subuid` and `/etc/subgid` both record `zeref:100000:65536` | `newuidmap` can map container `65532` to host `165531` (matching `runner-domain.ts` ACLs); single-UID mapping maps `1000 -> 65532` |
+| subuid / subgid | `/etc/subuid` and `/etc/subgid` both record `<operator>:100000:65536` | Under crun 1.31's documented automatic nonroot mapping (user namespace unspecified: current UID→0, subordinate range from container ID 1), container `65532` maps to host `165531`; equivalently explicit rows `[0,1000,1]`, `[1,100000,65536]` as `runner-domain.ts` asserts. Any other explicit OCI mapping changes the host ID — read back actual maps before relying on ACLs |
 | systemd-run | present (systemd 262); XDG runtime dir and D-Bus session **present** (values not read) | `--user` transient scopes viable in principle; untested (would launch) |
 | cgroup2 | mounted `rw,nosuid,nodev,noexec,relatime,nsdelegate`; root controllers include `cpu memory pids io` | Unified hierarchy, correct delegation mode |
 | Delegation | `user-1000.slice` and `app.slice` have `cpu memory pids` enabled in `subtree_control`; `io` **not** delegated | CPU/memory/PID limits available to user leaves; IO limits are not |
@@ -72,11 +72,16 @@ Git (`src/framework.ts`) and test harnesses. For a future direct driver:
   and container init before the payload runs, and `systemd-run --scope`
   creates the scope cgroup before exec. Hand placement after spawn is not
   proposed as proof.
-- **The cgroup leaf is the durable identity.** Record the leaf path in domain
-  inventory (never a raw PID/pidfd as authority, per report44), bind it before
-  launch, and make recovery stop-only: write `cgroup.kill`, verify
-  `cgroup.procs` empty and no post-stop writes, consistent with report42.
-  Controller crash then leaves a fenced, auditable leaf — not an orphan to adopt.
+- **The cgroup leaf path is a locator, not durable identity.** A path can be
+  removed and recreated. Record it in inventory (never a raw PID/pidfd as
+  authority, per report44), bind it before launch, and verify ownership/
+  generation immediately before stop-only recovery (cf. observer contract:
+  retained handles, anchored identity rechecks). Verify subtree emptiness via
+  retained `cgroup.events` (`populated`) plus exited handle and no
+  post-stop writes/repopulation; direct `cgroup.procs` emptiness alone
+  excludes neither descendants nor escape. Missing/replaced identity stays
+  unknown/fenced, consistent with report42. Controller crash leaves a fenced
+  leaf to stop explicitly — never adopt by path.
 - **GPG provenance is a WP-1 task, not a finding.** Nothing here verifies a
   Bun signing-key pin; ADR-031's “resolves image provenance” remains a plan
   claim until WP-1 pins and checks the key.
@@ -90,9 +95,11 @@ this host. The spike — not this check — must prove:
 - `crun --systemd-cgroup` (respecting `systemd --user` single-writer ownership
   of `app.slice`, noting its D-Bus dependency vs headless CI such as
   `ubuntu-latest`) versus `cgroupfs` under a Loom-owned scope;
-- `65532 -> 165531` `/workspace` ACL behavior via `newuidmap`/`subuid`,
-  read-only rootfs/tmpfs/PID/no-network enforcement, detached-descendant kill
-  via `cgroup.kill`, and controller-crash stop-only recovery in dedicated
+- actual `uid_map`/`gid_map` readback for the assumed automatic (or explicit)
+  mapping before relying on `65532 -> 165531` `/workspace` ACLs via
+  `newuidmap`/`subuid`, read-only rootfs/tmpfs/PID/no-network enforcement,
+  detached-descendant kill via `cgroup.kill` with retained-handle/subtree
+  `populated` stop proof, and controller-crash stop-only recovery in dedicated
   disposable state;
 - **performance and I/O gates:** mount/bind a pre-unpacked read-only rootfs
   (avoiding per-run OCI layer unpack latency and write amplification), measure
@@ -102,8 +109,9 @@ this host. The spike — not this check — must prove:
 
 Fallback if crun's rootless cgroup path fails under this delegation:
 `systemd-run --user --scope` (placement-before-exec, cpu/memory/pids
-properties, plus `MemorySwapMax=0` for `swap: false` and `--collect` to avoid
-leaked unit state) wrapping a `bwrap` worker with a supplied BPF filter
+properties, plus `MemorySwapMax=0` for `swap: false`; do **not** use
+`--collect` until exit/failure evidence is durably captured elsewhere, since
+it also unloads failed units) wrapping a `bwrap` worker with a supplied BPF filter
 (`--seccomp FD`, since `bwrap` has no default OCI seccomp filter) and accepting
 single-UID `1000 -> 65532` ownership unless wrapped with `newuidmap`.
 Firecracker + jailer is deferred: hardware is ready but binaries, guest
@@ -120,6 +128,33 @@ kernel/rootfs and an in-guest agent are all unapproved new surface.
   workspace image caps disk capacity/inodes only, not IOPS/bandwidth, so
   host disk-I/O contention remains unthrottled and needs measurement in WP-0b.
 - Signature/cosign, vulnerability-scan acceptance and all `G2` gates unchanged.
+
+## Sources
+
+Added 2026-12-11 during review corrections; documentation evidence only, no
+runtime qualification.
+
+- crun 1.31 manual (`https://raw.githubusercontent.com/containers/crun/1.31/crun.1.md`):
+  automatic nonroot user-namespace mapping, `--systemd-cgroup` vs `cgroupfs`,
+  experimental `run.oci.pidfd_receiver` annotation.
+- OCI runtime-spec v1.2.1 Linux configuration (`https://raw.githubusercontent.com/opencontainers/runtime-spec/v1.2.1/config-linux.md`):
+  configurable `uidMappings`/`gidMappings`, `cgroupsPath`, resources.
+- `cgroups(7)` (`https://man7.org/linux/man-pages/man7/cgroups.7.html`):
+  direct membership vs subtree `populated`, recreatable paths, delegation.
+- Firecracker vsock docs, **current main (unversioned, not an installed-version pin)**
+  (`https://raw.githubusercontent.com/firecracker-microvm/firecracker/main/docs/vsock.md`):
+  host AF_UNIX ↔ guest AF_VSOCK.
+- Installed manuals on this host (systemd 262, bwrap 0.13.1; compressed SHA-256):
+  `systemd-run.1` `6a432a73dff1d8854e0c8b19f638053948f336ac9e5dbe90d2dfb733071ea417`
+  (`--collect` also unloads failed units), `systemd.resource-control.5`
+  `5d7681427975af37a7344c94ec7cee8740b58e046910dcfccf58a9a763ef75a9`
+  (`MemorySwapMax` → `memory.swap.max`), `bwrap.1`
+  `8e34b4164581c2ff40fc9bc2e75f20ec25e4f10a65415d13ea73435254fafc86`
+  (`--seccomp FD` compiled cBPF), `crun.1`
+  `54db31f6c5bf05d36d34a0488e48013d2af2addc6d987c825c183cb96e17598f`.
+- In-tree: `node_modules/bun-types/bun.d.ts` `Subprocess` (pid/exited/kill, no
+  pidfd); `tests/evals/runner-domain.ts:281-300` actual map rows and ACLs;
+  `docs/p2-kernel-observer-test-contract.md` §§3–4 identity/subtree requirements.
 
 ## Disposition
 

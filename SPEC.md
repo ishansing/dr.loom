@@ -277,6 +277,11 @@ high-risk taxonomy and audit retention (`research/phase-1/06-r11-audit-vocabular
 
 ### 1. Phase Objective & Scope
 
+**WP-0a review corrections — 2026-12-11:** owner requests committing the
+[dbfbf38 review](research/reviews/2026-12-11-p2-feasibility-dbfbf38.md) and
+fixing R-001–R-004 plus parent identity/collect findings. Docs hygiene and
+evidence precision only; no reprobe, install, launch, spike or status change.
+
 **WP-0a read-only feasibility check — 2026-12-11:** step 1 only (metadata/API probes in [report45](research/pi/45-p2-direct-sandbox-feasibility.md)); no installs, launches, spike, code, ADR-006/031 status or G2 change.
 
 **Scan-research corrections — 2026-12-10:** owner requests committing the
@@ -600,6 +605,9 @@ profile/schema, automatic retry/reuse/quiescence or provider change.
 
 WP-0a environment: development host metadata (`Linux 7.3.6-17-omarchy`, UID `1000`, local Bun `1.4.5` vs CI `1.4.4`); not production-binding (see [report45](research/pi/45-p2-direct-sandbox-feasibility.md#L13-L43)).
 
+WP-0a corrections reuse already-verified official sources recorded in report45's
+new source section; no new host probes. Sanitized evidence only.
+
 Re-fetch bounded official documentation at recorded revisions; retained
 replacement evidence cannot reconstruct missing historical delegate bodies.
 Documented scanner versions are not installed or selected dependencies.
@@ -871,6 +879,9 @@ closes only its response connection after an actual successful stop acknowledgem
 ### 3. Architecture & File Manifest
 
 WP-0a manifest: `research/pi/45-p2-direct-sandbox-feasibility.md`, `SPEC.md`, and `decisions.md` pointer only; no `src/`, tests, lockfile, or ADR-status changes.
+
+WP-0a correction files: report45, SPEC, decisions only. Committed review stays
+unchanged; no code/tests/schema/lockfile/ADR-status edits.
 
 Correction files: report43 plus its new source ledger, SPEC, decisions,
 `docs/p2-offline-runner-contract.md` and report44's scan step. Preserve the
@@ -1289,6 +1300,10 @@ uncertain-stop/post-delta/native-observation facts in existing private result da
 
 WP-0a validation: assert-based document/host-fact check on report45, links, ADR-031 `Proposed` status, and no code/test/lockfile edits; app tests N/A.
 
+WP-0a correction validation: assert-based doc check (sanitization, source
+citations, mapping/configuration and identity wording, links, no code diff).
+App/runtime tests N/A.
+
 Correction validation: check source-ledger hashes/excerpts, links, full
 inventory command shapes, freshness/configuration requirements and R-001–R-004
 traceability with an assert-based document check. App/runtime tests N/A.
@@ -1601,6 +1616,10 @@ an operation that never executed. Repeat the same recovery corpus three times.
 
 WP-0a safety: metadata/presence/access probes only; no env values, credentials, daemon sockets, cgroup writes, or sandbox launches ([report45](research/pi/45-p2-direct-sandbox-feasibility.md#L6-L12)).
 
+WP-0a corrections do not launder historical claims: missing identity, failed
+units or unavailable validation evidence stay unknown/blocked, never pass.
+No raw account names, paths or environment values in corrected records.
+
 Do not adopt severity/unfixed exceptions or freshness-age policy in this fix.
 Require trusted explicit scanner configuration and sanitized effective settings;
 never dump ambient environment, credential stores or secret config values.
@@ -1887,6 +1906,10 @@ Finally restores only private proxy mode before existing owned cleanup on failur
 
 WP-0a rollback: docs-only; revert report45 and SPEC/decision entries (host/runtime/inventory untouched).
 
+WP-0a correction rollback: revert this docs diff only; committed review and
+host/runtime/inventory state untouched (note: sanitization cannot rewrite
+already-committed history).
+
 Corrections are documentation-only; rollback the scoped correction diff without
 altering the original review, unrelated sandbox-plan content or runtime/inventory
 state.
@@ -2119,6 +2142,10 @@ reuse/reset/native-action fences survive; no production recovery code changes.
 ### 7. Definition of Done (DoD)
 
 WP-0a DoD: report45 records probes, WP-0b/fallback/perf gates, and stop conditions; `bun run lint`, assert-based doc check, and `git diff --check` pass (typecheck/tests/drill/audit N/A; secret scan only if installed).
+
+WP-0a correction DoD: `bun run lint`, updated assert validator and
+`git diff --check` pass with exact results recorded; typecheck/tests/drill/
+audit N/A (docs); secret scan only if installed. Leave fixes uncommitted.
 
 Correction DoD: `bun run lint`, assert-based document/source checks and
 `git diff --check`, followed by scoped secret scanning if an already installed
@@ -4325,23 +4352,37 @@ Linux 7.3.6-17-omarchy x86_64, uid 1000; `/dev/kvm` and `/dev/net/tun`
 readable+writable, `svm` present; `/dev/vsock` and `firecracker`/`jailer`
 absent; `crun` 1.31/`bwrap` 0.13.1/`runc` 1.6.0/`systemd-run` 262/`newuidmap`
 present (`slirp4netns` absent); `/etc/subuid` and `/etc/subgid` record
-`zeref:100000:65536`; cgroup2 root controllers include cpu/memory/pids/io,
+`<operator>:100000:65536`; cgroup2 root controllers include cpu/memory/pids/io,
 user+app slices enable cpu/memory/pids (io not delegated), `app.slice`
 user-writable, `cgroup.kill` present. Bun `Subprocess` exposes pid/exited/kill,
 no pidfd — report44/ADR-031 “pidfd from birth” corrected as overclaimed;
-cgroup leaf placed before exec is the durable identity. Recommendation:
+cgroup leaf placed before exec is a locator, not durable identity (retained
+handles/subtree proof required). Recommendation:
 separately approved WP-0b crun spike (testing `--systemd-cgroup` vs
-headless CI / `cgroupfs`, `65532 -> 165531` ACLs, pre-unpacked read-only
+headless CI / `cgroupfs`, actual-map readback before `65532 -> 165531` ACLs
+under the assumed automatic mapping, pre-unpacked read-only
 rootfs, spawn/teardown latency, and 100 ms `writeGate` heartbeat jitter under
 disk writes); `systemd-run --user --scope` + `bwrap` fallback requires
-`--seccomp FD`, `MemorySwapMax=0`, `--collect`, and single-UID limits;
-Firecracker deferred. Verification: `bun run lint` exit 0 (39 files);
-assert-based Python doc/link/host check exit 0 (report45 links/line ranges
-resolve, host facts match probes, ADR-031 `Proposed`, only docs modified);
-`git diff --check` exit 0. `gitleaks` absent (`command -v gitleaks` exit 1) —
-no secret scan claimed or installed. Typecheck/tests/coverage/drill/dependency
-audit N/A (docs only). No installs, sandbox launches, cgroup creation,
-daemon/credential contact, spike, ADR-status or G2 change.
+`--seccomp FD`, `MemorySwapMax=0`, failed-unit evidence retention instead of
+blind `--collect`, and single-UID limits;
+Firecracker deferred. Verification (historical claim narrowed 2026-12-11):
+original probe outputs were not retained and the exact historical validator
+invocation is unavailable, so the earlier “host facts match probes” wording is
+withdrawn — facts above are recorded observations only. Fresh checks on the
+corrected docs: `bun run lint` exit 0 (39 files);
+`python3 -I -B /tmp/opencode/loom-wp0a/validate.py` exit 0 (sanitization,
+source citations, mapping/identity/retention wording, links, ADR-031
+`Proposed`, docs-only diff); `git diff --check` exit 0. `gitleaks` absent
+(`command -v gitleaks` exit 1) — no secret scan claimed or installed.
+Typecheck/tests/coverage/drill/dependency audit N/A (docs only). No installs,
+sandbox launches, cgroup creation, daemon/credential contact, spike,
+ADR-status or G2 change.
+
+Review corrections (2026-12-11): committed review `fdf52c3`; sanitized account
+evidence, narrowed historical validation claim, added report45 Sources, stated
+crun automatic-mapping assumption with actual-map readback, qualified cgroup
+identity (locator + retained handles/subtree proof), and replaced blind
+`--collect` with failed-unit evidence retention. No reprobe/install/launch.
 
 #### Scan-research correction execution — 2026-12-10
 

@@ -2949,6 +2949,17 @@ headless CI, `65532 -> 165531` ACLs, `bwrap` seccomp/swap parity, pre-unpacked
 rootfs, and 100 ms heartbeat latency under disk I/O. ADR-006/031 statuses, code,
 installs and G2 unchanged; spike needs separate owner approval.
 
+**WP-0a review corrections — 2026-12-11:** committed the
+[dbfbf38 review](research/reviews/2026-12-11-p2-feasibility-dbfbf38.md)
+(`fdf52c3`) and applied R-001–R-004 plus parent identity/collect findings:
+sanitized `<operator>:100000:65536` evidence, narrowed the historical
+validation claim (exact invocation/output unavailable), added report45's
+revision-bound Sources, stated the crun automatic-mapping assumption with
+actual-map readback before `65532 -> 165531` ACLs, qualified the cgroup leaf
+as a locator requiring retained-handle/subtree proof, and replaced blind
+`--collect` with failed-unit evidence retention. Documentation only; no
+reprobe, install, launch, spike, ADR-status or G2 change.
+
 **Direct-sandbox workaround plan — 2026-12-10:** [Report44](research/pi/44-p2-direct-sandbox-workaround-plan.md)
 and Proposed [ADR-031](#adr-031---2026-12-10-direct-sandbox-workaround-and-gpg-verified-image-plan)
 document an ordered implementation plan (WP-0 host capability check + spike,

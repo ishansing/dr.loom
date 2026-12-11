@@ -2,6 +2,8 @@
 //   LOOM_LAB_DIRECT_ROOTFS   verified artifact rootfs (dir)
 //   LOOM_LAB_DIRECT_SECCOMP  adapted OCI seccomp profile JSON file
 //   LOOM_LAB_DIRECT_STATE    private throwaway state dir (created if absent)
+//   LOOM_LAB_WORKSPACE_MOUNT mounted ext4 workspace (loop image)
+//   LOOM_LAB_WORKSPACE_IMAGE 2 GiB workspace image file backing the mount
 // Optional: LOOM_LAB_KEEP=1 keeps state on success for inspection.
 import { createHash, randomUUID } from "node:crypto";
 import {
@@ -19,9 +21,11 @@ import { runDirectDomain } from "../../src/runner-direct.ts";
 const rootfs = process.env.LOOM_LAB_DIRECT_ROOTFS;
 const seccompPath = process.env.LOOM_LAB_DIRECT_SECCOMP;
 const stateBase = process.env.LOOM_LAB_DIRECT_STATE;
-if (!rootfs || !seccompPath || !stateBase)
+const workspaceMount = process.env.LOOM_LAB_WORKSPACE_MOUNT;
+const workspaceImage = process.env.LOOM_LAB_WORKSPACE_IMAGE;
+if (!rootfs || !seccompPath || !stateBase || !workspaceMount || !workspaceImage)
 	throw new Error(
-		"Explicit LOOM_LAB_DIRECT_ROOTFS/SECCOMP/STATE required (lab eval only)",
+		"Explicit LOOM_LAB_DIRECT_*/WORKSPACE env required (lab eval only)",
 	);
 
 const uid = process.getuid!();
@@ -30,9 +34,8 @@ let keep = process.env.LOOM_LAB_KEEP === "1";
 try {
 	mkdirSync(state, { recursive: true });
 	const inputRoot = join(state, "input");
-	const workspaceRoot = join(state, "work");
+	const workspaceRoot = mkdtempSync(join(workspaceMount, "work-"));
 	mkdirSync(inputRoot, { mode: 0o755 });
-	mkdirSync(workspaceRoot, { mode: 0o700 });
 	const workerBytes = readFileSync(
 		new URL("../fixtures/direct-worker.ts", import.meta.url),
 	);
@@ -98,34 +101,42 @@ try {
 		],
 	};
 	const cgroupParent = `/sys/fs/cgroup/user.slice/user-${uid}.slice/user@${uid}.service/app.slice`;
-	const result = await runDirectDomain(
-		db,
-		ctx,
-		{
-			domainId: randomUUID(),
-			endpoint: `crun://${join(state, "crun-endpoint")}`,
-			config: {
-				inputRoot,
-				workspaceRoot,
-				workerSha256: createHash("sha256").update(workerBytes).digest("hex"),
+	let result: Awaited<ReturnType<typeof runDirectDomain>>;
+	try {
+		result = await runDirectDomain(
+			db,
+			ctx,
+			{
+				domainId: randomUUID(),
+				endpoint: `crun://${join(state, "crun-endpoint")}`,
+				config: {
+					inputRoot,
+					workspaceRoot,
+					workerSha256: createHash("sha256").update(workerBytes).digest("hex"),
+				},
+				deadlineMs: now + 120000,
+				authority: { kind: "root" },
+				profileVersion: 2,
+				backend: "crun",
+				artifactDigest: `sha256:${"c".repeat(64)}`,
+				cgroupLeaf: `loom-direct-${randomUUID().slice(0, 8)}`,
 			},
-			deadlineMs: now + 120000,
-			authority: { kind: "root" },
-			profileVersion: 2,
-			backend: "crun",
-			artifactDigest: `sha256:${"c".repeat(64)}`,
-			cgroupLeaf: `loom-direct-${randomUUID().slice(0, 8)}`,
-		},
-		policy,
-		{
-			artifactRootfs: rootfs,
-			cgroupParent,
-			seccompProfile: JSON.parse(readFileSync(seccompPath, "utf8")),
-			hostUid: uid,
-			subuidBase,
-			stateRoot: join(state, "driver-state"),
-		},
-	);
+			policy,
+			{
+				artifactRootfs: rootfs,
+				cgroupParent,
+				seccompProfile: JSON.parse(readFileSync(seccompPath, "utf8")),
+				hostUid: uid,
+				subuidBase,
+				stateRoot: join(state, "driver-state"),
+				workspaceMount,
+				workspaceImage,
+			},
+		);
+	} catch (error) {
+		console.log(JSON.stringify({ blocked: String(error) }));
+		throw error;
+	}
 	const candidatePath = join(workspaceRoot, "candidate.txt");
 	let candidateStat: ReturnType<typeof statSync> | null = null;
 	try {

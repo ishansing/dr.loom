@@ -277,6 +277,11 @@ high-risk taxonomy and audit retention (`research/phase-1/06-r11-audit-vocabular
 
 ### 1. Phase Objective & Scope
 
+**WP-2b-3 workspace validation — 2026-12-11:** owner “commit and continue”
+after WP-1e selects porting ext4 workspace-mount validation into the direct
+driver preflight (real spawns require mount+image proof; fake-spawn tests
+skip). Lab pass-path may block on loop-mount authorization — recorded if so.
+
 **WP-1e package refresh — 2026-12-11:** owner “commit and continue” after
 WP-1d selects the refresh gate: Debian pin unchanged (rechecked), so upgrade
 a copy of the WP-1d rootfs via rootless apt in a user+mount namespace, rescan
@@ -659,6 +664,10 @@ profile/schema, automatic retry/reuse/quiescence or provider change.
 
 WP-0a environment: development host metadata (`Linux 7.3.6-17-omarchy`, UID `1000`, local Bun `1.4.5` vs CI `1.4.4`); not production-binding (see [report45](research/pi/45-p2-direct-sandbox-feasibility.md#L13-L43)).
 
+WP-2b-3 reuses `inspectWorkspace` from `runner.ts` (ext4 loop mount, 2 GiB
+image, offset/size checks); no new host state. Lab mount attempt via udisks
+is recorded verbatim if refused.
+
 WP-1e rechecks the debian:12-slim digest (unchanged), copies the WP-1d rootfs,
 and apt-upgrades the copy only (Debian archives via shared host netns).
 Frozen DB age is re-recorded at rescan.
@@ -969,6 +978,10 @@ closes only its response connection after an actual successful stop acknowledgem
 ### 3. Architecture & File Manifest
 
 WP-0a manifest: `research/pi/45-p2-direct-sandbox-feasibility.md`, `SPEC.md`, and `decisions.md` pointer only; no `src/`, tests, lockfile, or ADR-status changes.
+
+WP-2b-3 files: `src/runner.ts` (export only), `src/runner-direct.ts`,
+`tests/runner-direct.test.ts`, `tests/evals/runner-direct.ts`, SPEC/decisions,
+report52.
 
 WP-1e files: upgraded rootfs copy/scan/trial state only under
 `/tmp/opencode/wp1e/`; WP-1d rootfs and scan evidence untouched.
@@ -1422,6 +1435,10 @@ uncertain-stop/post-delta/native-observation facts in existing private result da
 
 WP-0a validation: assert-based document/host-fact check on report45, links, ADR-031 `Proposed` status, and no code/test/lockfile edits; app tests N/A.
 
+WP-2b-3 tests: real-mode driver without workspace opts and with bogus
+mount/image rejects preflight pre-admission; fake-spawn tests unchanged;
+lab eval records pass or mount-blocked evidence explicitly.
+
 WP-1e validation: apt exit codes recorded; new rootfs manifest hash; rescan
 counts compared against WP-1d baseline (256) with DB age stated; driver trial
 passes on upgraded rootfs or blocker recorded.
@@ -1778,6 +1795,10 @@ an operation that never executed. Repeat the same recovery corpus three times.
 
 WP-0a safety: metadata/presence/access probes only; no env values, credentials, daemon sockets, cgroup writes, or sandbox launches ([report45](research/pi/45-p2-direct-sandbox-feasibility.md#L6-L12)).
 
+WP-2b-3 security: workspace confinement proof (ext4 loop mount owned image,
+noexec/nodev/rw mount options via existing inspector) is now fail-closed for
+real spawns; the fake-spawn seam is test-only and documented as such.
+
 WP-1e bounds: apt runs only inside the namespace chroot on the copied tree
 (maintainer scripts execute as mapped-root there, never on the host);
 network is host-netns apt traffic only; original WP-1d rootfs stays pristine.
@@ -2109,6 +2130,9 @@ Finally restores only private proxy mode before existing owned cleanup on failur
 
 WP-0a rollback: docs-only; revert report45 and SPEC/decision entries (host/runtime/inventory untouched).
 
+WP-2b-3 blast radius: driver preflight + eval wiring only; Docker path and
+store untouched. Rollback reverts the slice.
+
 WP-1e blast radius: copied tree + downloaded .debs under `/tmp/opencode/wp1e`;
 rollback deletes the copy (WP-1d evidence rootfs remains as fallback).
 
@@ -2378,6 +2402,9 @@ reuse/reset/native-action fences survive; no production recovery code changes.
 ### 7. Definition of Done (DoD)
 
 WP-0a DoD: report45 records probes, WP-0b/fallback/perf gates, and stop conditions; `bun run lint`, assert-based doc check, and `git diff --check` pass (typecheck/tests/drill/audit N/A; secret scan only if installed).
+
+WP-2b-3 DoD: red tests first; targeted+full gates; lab eval outcome recorded
+(pass or mount-blocked with exact error). No policy/status change.
 
 WP-1e DoD: report51 records apt result, new manifest, before/after scan
 counts with DB age, driver trial; lint/validator/diff-check pass. App gates
@@ -4618,6 +4645,20 @@ and Python doc validation (91 local links/anchors/line-ranges excluding
 external `../I2P/README.md`, 31 unique ADRs, 7 active sections) pass. App
 typecheck/tests/coverage/dependency audit N/A (docs only); `gitleaks` absent
 in `PATH` (limitation recorded). No commit/push or authority change.
+
+#### WP-2b-3 workspace-validation execution — 2026-12-11
+
+Exported `inspectWorkspace` from `runner.ts` (reuse only); direct driver
+real spawns now require `workspaceMount`/`workspaceImage` and pass
+`inspectWorkspace` before admission (fake-spawn seam skips, documented).
+Red-first: real-mode test resolved pre-implementation, now rejects
+`preflight` with zero admissions (missing opts and bogus mount/image).
+Verification: targeted runner-direct 8 pass; lint exit 0 (43 files);
+typecheck exit 0; full suite **216 pass/0 fail**, coverage 94.78%/91.14%;
+drill/audit/diff-check exit 0. Lab pass-path BLOCKED: 2 GiB image present
+but unmounted; udisks loop-setup fails (no controlling terminal/polkit),
+sudo needs password — exact errors in report52; eval fails ENOENT at mount
+creation. No claim waived. Uncommitted.
 
 #### WP-1e package-refresh execution — 2026-12-11
 

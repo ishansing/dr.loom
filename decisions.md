@@ -2949,7 +2949,17 @@ headless CI, `65532 -> 165531` ACLs, `bwrap` seccomp/swap parity, pre-unpacked
 rootfs, and 100 ms heartbeat latency under disk I/O. ADR-006/031 statuses, code,
 installs and G2 unchanged; spike needs separate owner approval.
 
-********************WP-1e package refresh — 2026-12-11:** debian:12-slim pin rechecked
+**********************WP-2b-3 workspace validation — 2026-12-11:** ported ext4 workspace proof
+into the direct driver: exported `inspectWorkspace` from `runner.ts` (reuse,
+no logic change); real spawns now require `workspaceMount`/`workspaceImage`
+and fail closed `preflight` before admission (fake-spawn test seam skips,
+documented). Red-first tests green; full suite 216 pass. Lab pass-path
+**blocked**: workspace image exists but is unmounted and this session cannot
+authorize the loop mount (udisks polkit needs a controlling terminal; sudo
+needs a password) — evidence in [report52](research/pi/52-p2-wp2b3-workspace-validation.md).
+No policy/status change.
+
+**WP-1e package refresh — 2026-12-11:** debian:12-slim pin rechecked
 unchanged; apt-upgraded a copy in a multi-range mapped userns
 (`--map-users=auto`; single-mapping failed on dpkg shadow-group chown)
 ([report51](research/pi/51-p2-wp1e-package-refresh.md)): 16 packages,

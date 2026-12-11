@@ -11,7 +11,12 @@ import {
 } from "node:fs";
 import { isAbsolute, join, normalize } from "node:path";
 import type { PolicyConfig } from "./policy.ts";
-import { canonical, inspectInput } from "./runner.ts";
+import {
+	canonical,
+	type DomainPreflightInput,
+	inspectInput,
+	inspectWorkspace,
+} from "./runner.ts";
 import {
 	admitDomain,
 	type DomainLaunchInput,
@@ -260,6 +265,9 @@ export interface DirectProcess {
 export interface DirectRunOptions extends DirectBundleOptions {
 	/** Absolute host directory for per-domain bundle/state (created). */
 	stateRoot: string;
+	/** Ext4 workspace loop mount + image; required for real spawns. */
+	workspaceMount?: string;
+	workspaceImage?: string;
 	crunPath?: string;
 	spawnProcess?: (
 		argv: string[],
@@ -335,6 +343,19 @@ function preflightDirect(
 			!options.cgroupParent.startsWith(`${CGROUP_MOUNT}/`)
 		)
 			throw new Error("cgroup parent outside cgroup mount");
+		// Real spawns must prove the ext4 workspace profile (ADR-006);
+		// the fake-spawn seam (tests) skips mount validation.
+		if (!options.spawnProcess) {
+			if (!options.workspaceMount || !options.workspaceImage)
+				throw new Error("workspace mount/image required");
+			const wsInput: DomainPreflightInput = {
+				endpoint: input.endpoint,
+				config: input.config,
+				workspaceMount: options.workspaceMount,
+				workspaceImage: options.workspaceImage,
+			};
+			inspectWorkspace(wsInput);
+		}
 		absolutePath(options.stateRoot, "state root");
 		for (const value of [
 			options.timeouts?.readyTimeoutMs,

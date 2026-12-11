@@ -191,7 +191,7 @@ function mountId(path: string): string {
 	}
 }
 
-function inspectWorkspace(input: DomainPreflightInput): string {
+export function inspectWorkspace(input: DomainPreflightInput): string {
 	canonical(input.workspaceMount);
 	canonical(input.workspaceImage);
 	if (!input.config.workspaceRoot.startsWith(`${input.workspaceMount}/`))

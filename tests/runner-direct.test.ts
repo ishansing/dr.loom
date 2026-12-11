@@ -402,6 +402,42 @@ test("direct driver rejects v1 input and bad preflight before admission", async 
 	}
 });
 
+test("direct driver real mode requires ext4 workspace proof before admission", async () => {
+	const f = directFixture();
+	const uid = process.getuid?.() ?? 1000;
+	const base = {
+		artifactRootfs: join(f.base, "rootfs"),
+		cgroupParent: `/sys/fs/cgroup/user.slice/user-${uid}.slice/user@${uid}.service/app.slice`,
+		seccompProfile: seccomp,
+		hostUid: 1000,
+		subuidBase: 100000,
+		stateRoot: join(f.base, "state"),
+	};
+	const db = ready();
+	try {
+		await expect(
+			runDirectDomain(db, ctx, f.input, policy, base),
+		).rejects.toThrow("preflight");
+		expect(s.listDomains(db)).toEqual([]);
+	} finally {
+		db.close();
+	}
+	const db2 = ready();
+	try {
+		await expect(
+			runDirectDomain(db2, ctx, f.input, policy, {
+				...base,
+				workspaceMount: join(f.base, "sysfs"),
+				workspaceImage: join(f.base, "rootfs"),
+			}),
+		).rejects.toThrow("preflight");
+		expect(s.listDomains(db2)).toEqual([]);
+	} finally {
+		db2.close();
+		f.cleanup();
+	}
+});
+
 test("direct driver bad protocol fails closed", async () => {
 	const f = directFixture();
 	const result = await f.run("bad-protocol");

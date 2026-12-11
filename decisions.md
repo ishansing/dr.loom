@@ -2949,7 +2949,17 @@ headless CI, `65532 -> 165531` ACLs, `bwrap` seccomp/swap parity, pre-unpacked
 rootfs, and 100 ms heartbeat latency under disk I/O. ADR-006/031 statuses, code,
 installs and G2 unchanged; spike needs separate owner approval.
 
-**************WP-2b-2 direct driver — 2026-12-11:** implemented `runDirectDomain` in
+****************WP-1c vulnerability scan — 2026-12-11:** executed pinned Trivy 0.77.0
+(binary sha256 `ced1c210…`, tarball verified vs release checksums; Sigstore
+bundle present but cosign absent — unverified, recorded) with frozen DB
+(`trivy-db:2`, built 2026-12-11T07:12Z, db sha256 `432099b4…`) over the WP-1a
+rootfs ([report49](research/pi/49-p2-wp1c-vulnerability-scan.md)): exit 0,
+`Results: []` — zero findings **and zero coverage** (rootfs has no package
+inventory/os-release). Procedure proven; artifact gate waits for a
+package-carrying base (WP-1d) and an owner acceptance policy. No install
+outside `/tmp/opencode/wp1scan`, no policy adopted.
+
+**WP-2b-2 direct driver — 2026-12-11:** implemented `runDirectDomain` in
 `src/runner-direct.ts` (test-first fake-launcher tests; lab eval on real crun
 passes: candidate SHA ok, owned 165531, stopped with subtree proof, events
 mirror Docker semantics). Preflight reuses exported `inspectInput`/`canonical`

@@ -277,6 +277,11 @@ high-risk taxonomy and audit retention (`research/phase-1/06-r11-audit-vocabular
 
 ### 1. Phase Objective & Scope
 
+**WP-1c vulnerability scan — 2026-12-11:** owner “commit and continue” after
+WP-2b-2 selects the scan gate: pinned Trivy binary + frozen DB in throwaway
+state, full-inventory scan of the WP-1a rootfs per corrected report43.
+No acceptance policy adopted; findings recorded raw.
+
 **WP-2b-2 direct driver — 2026-12-11:** owner “push and continue” selects the
 supervision driver: `runDirectDomain` (preflight, v2 admission, bundle write,
 crun spawn, pipe supervision with 100 ms writeGate, leaf-kill stop proof,
@@ -643,6 +648,9 @@ profile/schema, automatic retry/reuse/quiescence or provider change.
 
 WP-0a environment: development host metadata (`Linux 7.3.6-17-omarchy`, UID `1000`, local Bun `1.4.5` vs CI `1.4.4`); not production-binding (see [report45](research/pi/45-p2-direct-sandbox-feasibility.md#L13-L43)).
 
+WP-1c installs nothing system-wide: pinned Trivy binary and DB cache live
+only under `/tmp/opencode/wp1scan/`; scan runs with an explicit minimal env.
+
 WP-2b-2 extends `src/runner-direct.ts` (driver + spawn seam), adds a fake
 direct worker fixture and a gated lab eval; portable tests use the seam, lab
 eval uses real crun only under explicit `LOOM_LAB_DIRECT_*` env.
@@ -942,6 +950,9 @@ closes only its response connection after an actual successful stop acknowledgem
 ### 3. Architecture & File Manifest
 
 WP-0a manifest: `research/pi/45-p2-direct-sandbox-feasibility.md`, `SPEC.md`, and `decisions.md` pointer only; no `src/`, tests, lockfile, or ADR-status changes.
+
+WP-1c files: scanner/DB/results only under `/tmp/opencode/wp1scan/`; repo
+changes limited to report49, SPEC, decisions.
 
 WP-2b-2 files: `src/runner-direct.ts`, `tests/runner-direct.test.ts`,
 `tests/fixtures/direct-worker.ts`, `tests/evals/runner-direct.ts`, SPEC/
@@ -1386,6 +1397,10 @@ uncertain-stop/post-delta/native-observation facts in existing private result da
 
 WP-0a validation: assert-based document/host-fact check on report45, links, ADR-031 `Proposed` status, and no code/test/lockfile edits; app tests N/A.
 
+WP-1c validation: binary SHA-256 vs release checksums, DB metadata/hash
+recorded before scan, scan JSON parsed and counted against report49, scan
+exit code recorded; no severity/fixed filtering of the inventory.
+
 WP-2b-2 tests (test-first, fake launcher): happy candidate+stop, early worker
 exit, ready-timeout kill, v1 rejection; lab eval asserts real-crun candidate,
 UID-65532 ownership and leaf teardown. Full portable suite must stay green.
@@ -1730,6 +1745,10 @@ an operation that never executed. Repeat the same recovery corpus three times.
 
 WP-0a safety: metadata/presence/access probes only; no env values, credentials, daemon sockets, cgroup writes, or sandbox launches ([report45](research/pi/45-p2-direct-sandbox-feasibility.md#L6-L12)).
 
+WP-1c bounds: scanner runs with trusted empty config (`--config ""` etc.),
+explicit cache dir and `--skip-db-update` after freeze; DB age recorded and
+any staleness reported, never bypassed silently; scan output retained raw.
+
 WP-2b-2 security: leaf-kill targets only the admitted leaf under the
 configured cgroup parent; missing/replaced leaf stays unknown; ext4 workspace
 mount validation is NOT ported in this slice (recorded gap for lab profile);
@@ -2049,6 +2068,9 @@ Finally restores only private proxy mode before existing owned cleanup on failur
 
 WP-0a rollback: docs-only; revert report45 and SPEC/decision entries (host/runtime/inventory untouched).
 
+WP-1c blast radius: downloads/DB cache under `/tmp/opencode/wp1scan` only;
+rollback deletes that tree. No packages installed, no host config touched.
+
 WP-2b-2 blast radius: driver module only; Docker runner/store untouched.
 Lab effects confined to its leaf + state dir; rollback deletes module/eval.
 
@@ -2309,6 +2331,10 @@ reuse/reset/native-action fences survive; no production recovery code changes.
 ### 7. Definition of Done (DoD)
 
 WP-0a DoD: report45 records probes, WP-0b/fallback/perf gates, and stop conditions; `bun run lint`, assert-based doc check, and `git diff --check` pass (typecheck/tests/drill/audit N/A; secret scan only if installed).
+
+WP-1c DoD: report49 records scanner/DB pins, exact commands, exit codes and
+full findings inventory (or explicit coverage limits); lint/validator/
+diff-check pass. App gates N/A (no repo code).
 
 WP-2b-2 DoD: red tests first; targeted + full portable gates; lab eval run
 with explicit env recorded (or explicit blocker). Typecheck/lint/drill/audit
@@ -4537,6 +4563,18 @@ and Python doc validation (91 local links/anchors/line-ranges excluding
 external `../I2P/README.md`, 31 unique ADRs, 7 active sections) pass. App
 typecheck/tests/coverage/dependency audit N/A (docs only); `gitleaks` absent
 in `PATH` (limitation recorded). No commit/push or authority change.
+
+#### WP-1c vulnerability-scan execution — 2026-12-11
+
+Pinned Trivy 0.77.0 in `/tmp/opencode/wp1scan` (tarball sha256 verified vs
+release checksums; binary `ced1c210…`; Sigstore bundle present, cosign absent
+→ unverified, recorded). Froze DB first: `mirror.gcr.io/aquasec/trivy-db:2`
+metadata v2 UpdatedAt 2026-12-11T07:12Z, DownloadedAt 11:21Z, db sha256
+`432099b4…`. Scanned WP-1a rootfs offline (`--skip-db-update`, empty trusted
+config, full inventory): exit 0, `Results: []`, 0 language files — **zero
+coverage** (no package inventory/os-release in rootfs), recorded as such in
+report49; no clean-image claim, no acceptance policy adopted. Validator
+recomputes binary/DB/scan hashes and counts. Lint exit 0. Uncommitted.
 
 #### WP-2b-2 direct driver execution — 2026-12-11
 

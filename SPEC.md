@@ -277,6 +277,11 @@ high-risk taxonomy and audit retention (`research/phase-1/06-r11-audit-vocabular
 
 ### 1. Phase Objective & Scope
 
+**Readiness concerns — 2026-12-11:** owner directs working the seven verified
+readiness concerns (store v2, ADR/report44 sync, WP-1 maintenance, portability,
+I/O heartbeat, numeric gates, egress deferral). Docs/design slice only: sync
+rationale texts and record decisions; no spike, code, schema or status change.
+
 **WP-0a review corrections — 2026-12-11:** owner requests committing the
 [dbfbf38 review](research/reviews/2026-12-11-p2-feasibility-dbfbf38.md) and
 fixing R-001–R-004 plus parent identity/collect findings. Docs hygiene and
@@ -605,6 +610,9 @@ profile/schema, automatic retry/reuse/quiescence or provider change.
 
 WP-0a environment: development host metadata (`Linux 7.3.6-17-omarchy`, UID `1000`, local Bun `1.4.5` vs CI `1.4.4`); not production-binding (see [report45](research/pi/45-p2-direct-sandbox-feasibility.md#L13-L43)).
 
+Readiness sources are in-tree code/docs plus report45's verified source set;
+no new host probes or CI/AppArmor experiments in this slice.
+
 WP-0a corrections reuse already-verified official sources recorded in report45's
 new source section; no new host probes. Sanitized evidence only.
 
@@ -879,6 +887,10 @@ closes only its response connection after an actual successful stop acknowledgem
 ### 3. Architecture & File Manifest
 
 WP-0a manifest: `research/pi/45-p2-direct-sandbox-feasibility.md`, `SPEC.md`, and `decisions.md` pointer only; no `src/`, tests, lockfile, or ADR-status changes.
+
+Readiness files: `decisions.md` (ADR-031 text), report44, SPEC, decisions
+pointer. No `src/`/schema/lockfile edits — store v2 is designed here, built
+only after WP-0b proves binding semantics.
 
 WP-0a correction files: report45, SPEC, decisions only. Committed review stays
 unchanged; no code/tests/schema/lockfile/ADR-status edits.
@@ -1300,6 +1312,10 @@ uncertain-stop/post-delta/native-observation facts in existing private result da
 
 WP-0a validation: assert-based document/host-fact check on report45, links, ADR-031 `Proposed` status, and no code/test/lockfile edits; app tests N/A.
 
+Readiness validation: assert-based doc check (disproven phrases removed, store
+v2/threshold/portability/egress decisions present, ADR-031 Proposed, no code
+diff). App/runtime tests N/A.
+
 WP-0a correction validation: assert-based doc check (sanitization, source
 citations, mapping/configuration and identity wording, links, no code diff).
 App/runtime tests N/A.
@@ -1616,6 +1632,9 @@ an operation that never executed. Repeat the same recovery corpus three times.
 
 WP-0a safety: metadata/presence/access probes only; no env values, credentials, daemon sockets, cgroup writes, or sandbox launches ([report45](research/pi/45-p2-direct-sandbox-feasibility.md#L6-L12)).
 
+Readiness text must not upgrade proposals to facts: pidfd, provenance, mapping
+and perf numbers stay labeled assumed/unproven until WP-0b/WP-1 evidence exists.
+
 WP-0a corrections do not launder historical claims: missing identity, failed
 units or unavailable validation evidence stay unknown/blocked, never pass.
 No raw account names, paths or environment values in corrected records.
@@ -1906,6 +1925,9 @@ Finally restores only private proxy mode before existing owned cleanup on failur
 
 WP-0a rollback: docs-only; revert report45 and SPEC/decision entries (host/runtime/inventory untouched).
 
+Readiness rollback: revert this docs diff only; no runtime/schema/inventory
+state exists to undo.
+
 WP-0a correction rollback: revert this docs diff only; committed review and
 host/runtime/inventory state untouched (note: sanitization cannot rewrite
 already-committed history).
@@ -2142,6 +2164,10 @@ reuse/reset/native-action fences survive; no production recovery code changes.
 ### 7. Definition of Done (DoD)
 
 WP-0a DoD: report45 records probes, WP-0b/fallback/perf gates, and stop conditions; `bun run lint`, assert-based doc check, and `git diff --check` pass (typecheck/tests/drill/audit N/A; secret scan only if installed).
+
+Readiness DoD: `bun run lint`, assert validator and `git diff --check` pass
+with exact results recorded; typecheck/tests/drill/audit N/A (docs). Leave
+uncommitted unless requested.
 
 WP-0a correction DoD: `bun run lint`, updated assert validator and
 `git diff --check` pass with exact results recorded; typecheck/tests/drill/
@@ -4343,6 +4369,22 @@ and Python doc validation (91 local links/anchors/line-ranges excluding
 external `../I2P/README.md`, 31 unique ADRs, 7 active sections) pass. App
 typecheck/tests/coverage/dependency audit N/A (docs only); `gitleaks` absent
 in `PATH` (limitation recorded). No commit/push or authority change.
+
+#### Readiness-concerns execution — 2026-12-11
+
+Owner directs working the seven verified concerns. Docs/design slice: synced
+ADR-031 rationale and report44 (pidfd-from-birth/provenance/Firecracker-primary
+claims removed; ADR-031 stays Proposed); specified WP-2 store profile/schema
+v2 as additive spike-gated prerequisite (no speculative schema before WP-0b
+binding proof); enumerated WP-1 base-maintenance obligations and single Bun
+version pin; limited WP-0b to the WP-0a host profile with cgroup-manager/
+AppArmor preflight; set numeric spike gates from profile anchors
+(spawn-to-ready ≤5 s ×10, teardown ≤2 s, heartbeat tick ≤500 ms under ≥60 s
+disk writes); deferred allowlisted egress. Verification:
+`bun run lint` exit 0; `python3 -I -B /tmp/opencode/loom-readiness/validate.py`
+exit 0; `git diff --check` exit 0. Typecheck/tests/drill/audit N/A (docs);
+Gitleaks absent, none claimed. No spike/code/schema/install/launch or status
+change. Uncommitted.
 
 #### WP-0a feasibility-check execution — 2026-12-11
 

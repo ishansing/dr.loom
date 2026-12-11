@@ -19,7 +19,7 @@ plan. Execution of WP-0–WP-2 requires explicit owner authorization.
 | Blocker | Root cause in current design | How the workaround removes it |
 | --- | --- | --- |
 | `Bun #50322` ([report39](39-p2-bun-transport-feasibility-audit.md)) | `dockerJson` (`src/runner.ts`) and `attach` (`src/runner-launch.ts`) use Bun's `node:http` over an ambient Unix socket without pre-send `SO_PEERCRED` or qualified FD ownership. | Direct-child spawning (`Firecracker + jailer` or direct `crun`/namespaces) communicates over controller-owned pipes or `vsock`, removing Docker HTTP/upgrade transport. |
-| `Moby #54399` ([report33](33-p2-transport-peer-feasibility.md), [report40](40-p2-upstream-evidence-contract.md)) | `RootlessKit -> dockerd -> containerd -> shim -> runc` introduces an unattested `dockerd -> containerd` client hop and orphaned shim recovery issues. | Loom's controller spawns **one** direct sandbox child into a dedicated cgroup v2 subtree and retains its `pidfd` from birth—no `dockerd` or `containerd` hop to attest. |
+| `Moby #54399` ([report33](33-p2-transport-peer-feasibility.md), [report40](40-p2-upstream-evidence-contract.md)) | `RootlessKit -> dockerd -> containerd -> shim -> runc` introduces an unattested `dockerd -> containerd` client hop and orphaned shim recovery issues. | Loom's controller spawns **one** direct sandbox child into a dedicated cgroup v2 subtree placed before exec (the cgroup path is a locator, not identity — retained-handle/subtree proof required, see [report45](45-p2-direct-sandbox-feasibility.md))—no `dockerd` or `containerd` hop to attest. |
 | Image provenance ([report41](41-p2-image-signature-verification.md)) | `oven/bun:1.4.4-slim` lacks `cosign` / `id-token` signing in Bun's `release.yml`, and builder run `39761233959` ended in `failure`. | `release.yml`'s `sign` job **does** GPG-sign Bun binary release archives; assemble a minimal rootfs/image from a verified base + GPG-verified Bun `1.4.4` binary and scan by digest (`report43`). |
 
 ---
@@ -28,20 +28,38 @@ plan. Execution of WP-0–WP-2 requires explicit owner authorization.
 
 ### WP-0 — Bounded host check & one-slice feasibility spike (gate before `src/` refactor)
 
-1. **Read-only host capability check:** verify `/dev/kvm` access, cgroup v2
-   controller delegation for the operator UID, and installed/pin-able
-   `firecracker` + `jailer` (primary [R-15](../../research/phase-2/19-r15-sandbox.md#L32-L49)
-   MicroVM rung) vs `crun` / `bwrap` (fallback OS/OCI direct-child rung if
-   `/dev/kvm` is absent).
+1. **Read-only host capability check (WP-0a, done — [report45](45-p2-direct-sandbox-feasibility.md)):**
+   `/dev/kvm` usable but `firecracker`/`jailer` absent; `crun` 1.31/`bwrap`/
+   `systemd-run` present; cpu/memory/pids delegated, `io` not. Per WP-0a the
+   spike candidate is rootless `crun`, fallback `systemd-run --user --scope`
+   + `bwrap`; Firecracker is deferred (install + guest agent need separate
+   approval). Qualify **exactly one host profile** (the WP-0a development
+   host) for WP-0b; portable CI stays unchanged, and any second cgroup-manager
+   mode (`--systemd-cgroup` vs `cgroupfs`) or headless/AppArmor-restricted
+   profile needs its own spike evidence and preflight (user-session/D-Bus
+   presence, unprivileged-userns restrictions) before use.
 2. **One-slice spike (isolated prototype/eval, no `src/` churn yet):**
    - Spawn the existing synthetic `worker.ts` protocol inside a single direct
      sandbox child bound to a fresh cgroup v2 leaf (`<cgroup-root>/loom-<domainId>`).
-   - Retain the child's kernel `pidfd` at spawn; run the `ready -> start ->
-     candidate-proposed -> stop` frame exchange over the owned stream.
+   - Retain the direct child's exposed exit handle where the launcher provides
+     one (Bun exposes no pidfd-from-birth — report45); run the `ready -> start ->
+     candidate-proposed -> stop` frame exchange over the owned stream, proving
+     the stdio/pipe path through the chosen launcher.
    - Inject a detached, `SIGTERM`-ignoring descendant inside the domain, send
-     `SIGKILL` to the domain/cgroup (`cgroup.kill` or `pidfd` + subtree reap),
-     and verify **both** `pidfd` exit and empty `cgroup.procs` before any
-     quiescence signal is reported.
+     `SIGKILL` to the domain/cgroup (`cgroup.kill`), and verify **both** child
+     exit and retained-subtree `populated 0` with no post-stop writes or
+     repopulation before any quiescence signal is reported (direct
+     `cgroup.procs` emptiness alone is insufficient).
+   - **Numeric gates (derived from existing profile anchors `src/store.ts`
+     `readyTimeoutMs=10000`, `stopGraceMs=2000`; confirm against a recorded
+     baseline at spike start, widen only with recorded rationale before WP-2):**
+     cold spawn-to-`ready` ≤ 5 s in every one of ≥10 trials (report max + p95);
+     `cgroup.kill` → handle exit + subtree `populated 0` ≤ 2 s per trial;
+     during ≥60 s of sustained guest disk writes, no 100 ms `writeGate` tick
+     (`src/runner-launch.ts` `live()`) delayed > 500 ms and zero false
+     deadline/interrupted failures. If jitter breaches, evaluate mitigations
+     from spike data (DB/workspace device separation, `io` limits if ever
+     delegated, tick tolerance) — do not weaken the gate silently.
 3. **Stop condition:** if neither `/dev/kvm` (`Firecracker + jailer`) nor
    unprivileged cgroup v2 delegation (`crun` / namespaces) is available on the
    target host profile, stop and fall back to **Section 5** instead of
@@ -57,7 +75,13 @@ plan. Execution of WP-0–WP-2 requires explicit owner authorization.
    signature/checksum-verified minimal Linux base, install only the GPG-verified
    `bun` binary and required runtime libs, produce a deterministic rootfs (ext4
    image for Firecracker or OCI layout/digest for `crun`), and record its exact
-   SHA-256 digest.
+   SHA-256 digest. **Maintenance obligation (accepted cost of leaving the
+   Docker Hub image):** Loom now owns base-image refresh/re-verification,
+   runtime-lib and CA-certificate updates, `/etc/passwd`/`/etc/group` entries
+   for UID/GID 65532 (exact contents set by spike/WP-1 prototype evidence, not
+   assumed), frozen-DB scan cadence, and Bun version policy — the artifact pins
+   exactly one Bun version (profile/CI anchor: 1.4.4) and the worker is tested
+   on that version, never on a divergent local build.
 3. **Execute a fresh, frozen-DB vulnerability inventory ([corrected report43](43-p2-image-vulnerability-scan-research.md)):**
    separately approve scanner/DB provenance, maximum DB age, trusted configuration
    and the artifact-appropriate scan source before execution. Pin tool/binary and
@@ -93,8 +117,9 @@ plan. Execution of WP-0–WP-2 requires explicit owner authorization.
      - `auditUnresolvedDomains` and `loom audit` remain read-only and
        unchanged; unknown domains still fence successor admission.
      - Explicit operator stop targets one unresolved `domainId`, verifies
-       domain/cgroup ownership, kills the domain (`cgroup.kill` / hypervisor
-       termination), and checks `cgroup.procs` emptiness.
+       domain/cgroup ownership and generation, kills the domain
+       (`cgroup.kill` / hypervisor termination), and checks retained-subtree
+       `populated 0` plus exited handle and no post-stop writes.
      - Only an independently observed empty cgroup + exited domain handle +
        no post-stop writes may transition an unresolved domain out of `unknown`
        (never infer quiescence from an unavailable cgroup or timeout).
@@ -103,15 +128,32 @@ plan. Execution of WP-0–WP-2 requires explicit owner authorization.
 
 ## 3. Existing invariants that must remain unchanged
 
+- **Store extension prerequisite (WP-2):** `src/store.ts` today hardcodes
+  profile v1 — `CHECK (profile_version = 1)`, the Docker Hub `oven/bun@sha256:…`
+  digest in `OFFLINE_DOMAIN_PROFILE`, `unix://`-only endpoints, and a 64-hex
+  `containerId` binding. WP-2 therefore needs an additive profile/schema v2
+  (migration via existing `schema_migrations`): v2 rows carry backend
+  (`crun` first), artifact digest and cgroup locator (relative leaf name,
+  validated per backend); endpoint scheme is per-backend and never reused as
+  a Docker socket; `created` records the Loom-chosen runtime binding ID
+  (64-hex crun container ID), with the cgroup path as locator evidence only;
+  `domainHash`/evidence strings hash the row's actual profile; v1 rows stay
+  readable unchanged. **Do not implement schema v2 until WP-0b proves the
+  binding semantics** — no speculative schema for an unproven mechanism.
 - **Store & gate order (`src/store.ts`):** `writeGate` (`kill -> deadline ->
   grant -> policy -> lease`) inside `BEGIN IMMEDIATE`, append-only audit/domain
-  event triggers, and `auditUnresolvedDomains` / `loom audit` read-only behavior.
+  event triggers, and `auditUnresolvedDomains` / `loom audit` read-only behavior
+  (gate order/audit invariants unchanged; the v2 extension above is additive).
 - **Worker confinement ([R-15](../../research/phase-2/19-r15-sandbox.md#L51-L73)):**
   read-only root/input (`/input/worker.ts` verified by `workerSha256`), single
   dedicated writable run directory on the 2 GiB ext4 workspace, 64 MiB `/tmp`
   and `/dev/shm` caps, 256 PID/task limit, CPU/RAM caps, no network egress by
   default, nonzero unprivileged UID, all Linux capabilities dropped, and no
   access to Loom DB or host credentials.
+- **No egress in this workaround:** the offline profile stays
+  `network: "none"`. Allowlisted egress (R-15) is a future phase with its own
+  ADR choosing `/usr/bin/pasta` vs a bind-mounted host proxy Unix socket
+  (`slirp4netns` is absent on the WP-0a host); neither blocks WP-0b/WP-2.
 - **No blind replay or auto-adoption ([report42](42-p2-startup-reconciliation-design.md#L92-L99)):**
   startup remains audit-and-fence; never adopt by container/cgroup name, revive
   leases, or infer quiescence on missing/corrupt state.

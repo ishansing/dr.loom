@@ -2949,6 +2949,17 @@ headless CI, `65532 -> 165531` ACLs, `bwrap` seccomp/swap parity, pre-unpacked
 rootfs, and 100 ms heartbeat latency under disk I/O. ADR-006/031 statuses, code,
 installs and G2 unchanged; spike needs separate owner approval.
 
+**Readiness concerns — 2026-12-11:** owner directs addressing the seven verified
+concerns before further readiness work. Synced ADR-031/report44 rationale
+(pidfd/provenance/Firecracker-primary claims removed; ADR-031 stays Proposed),
+specified the WP-2 store profile-v2 extension as a spike-gated prerequisite
+(no speculative schema yet), enumerated WP-1 base-maintenance obligations,
+limited WP-0b to one qualified host profile with cgroup-manager/AppArmor
+preflight, set numeric spike gates derived from the existing profile anchors
+(spawn-to-ready, teardown, heartbeat jitter), and deferred allowlisted egress
+(no-network offline profile stands; pasta vs proxy-socket is a future ADR).
+Docs/design only; no spike, code, schema or G2 change.
+
 **WP-0a review corrections — 2026-12-11:** committed the
 [dbfbf38 review](research/reviews/2026-12-11-p2-feasibility-dbfbf38.md)
 (`fdf52c3`) and applied R-001–R-004 plus parent identity/collect findings:
@@ -3021,6 +3032,7 @@ unavailable) and are limitations, not passes. Local verification used Bun
 
 **Status:** Proposed — documented for implementation planning; owner approval
 and WP-0 spike evidence required before superseding/amending ADR-006 or editing code.
+(Rationale corrected 2026-12-11 per WP-0a/report45; still Proposed.)
 
 **Context & Problem Statement:** P2 native admission and `G2` remain blocked
 across three external dependencies: [Bun #50322](https://github.com/oven-sh/bun/issues/50322)
@@ -3039,19 +3051,22 @@ independent quiescence remain stalled.
    `SO_PEERCRED` transport subprocess talking to Loom-launched embedded
    `dockerd` (experimental mode, still leaves shim quiescence open).
 3. Pivot worker isolation to a single direct-child R-15 domain
-   (`Firecracker + jailer` when `/dev/kvm` is available, or direct rootless
-   `crun`/namespaces + cgroup v2) and build the worker artifact/rootfs from
-   GPG-signed Bun release binaries + frozen-DB scan (`report43`), keeping
+   (rootless `crun`/namespaces + cgroup v2 as the WP-0a spike candidate;
+   `Firecracker + jailer` deferred — binaries absent on the WP-0a host and a
+   guest agent is unapproved new surface) and build the worker artifact/rootfs
+   from GPG-signed Bun release binaries + frozen-DB scan (`report43`), keeping
    existing Docker paths behind an internal `DomainBackend` seam.
 
 **Decision & Rationale:** Propose Option 3 in
 [report44](research/pi/44-p2-direct-sandbox-workaround-plan.md) as the
 primary implementation path, with Option 2 retained as fallback if host or
-deployment policy mandates `dockerd`. Direct-child spawning gives Loom a single
-kernel `pidfd` and dedicated cgroup v2 subtree from birth, eliminating both
-`Bun #50322` and `Moby #54399` while directly answering R-15 quiescence; using
-Bun's GPG-signed release archives (`sign` job in `release.yml`) resolves image
-provenance without Docker Hub `cosign` support.
+deployment policy mandates `dockerd`. Direct-child spawning removes the Docker
+HTTP/upgrade transport (`Bun #50322`) and the `dockerd -> containerd` hop
+(`Moby #54399`) by construction. WP-0a found no pidfd-from-birth in Bun's public
+spawn API, so supervision identity is a cgroup leaf placed before exec — a
+locator only, requiring retained-handle/subtree proof (report45). Quiescence,
+GPG key pinning and artifact provenance remain to be proven by WP-0b/WP-1;
+this Proposed record claims neither.
 
 **Consequences & Tech Debt:** Existing `src/runner.ts` / `src/runner-launch.ts`
 rootless Docker tests remain preserved behind the `DomainBackend` seam until

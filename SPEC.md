@@ -277,6 +277,12 @@ high-risk taxonomy and audit retention (`research/phase-1/06-r11-audit-vocabular
 
 ### 1. Phase Objective & Scope
 
+**WP-1h reproducible rootfs build — 2026-12-11:** owner “commit and continue”
+after WP-2b-4 selects codifying the manual WP-1d/e/g pipeline into
+`scripts/build-direct-rootfs.ts` (pinned digest fetch/verify, unpack, apt
+upgrade in mapped userns, verified-Bun overlay, hygiene strip, manifest) and
+proving it reproduces the WP-1g manifest. No repo runtime code change.
+
 **WP-2b-4 artifact pinning — 2026-12-11:** owner “commit and continue” after
 WP-1g selects driver integrity binding: preflight recomputes the artifact
 rootfs manifest and requires it to equal the admitted `artifactDigest`
@@ -679,6 +685,9 @@ profile/schema, automatic retry/reuse/quiescence or provider change.
 
 WP-0a environment: development host metadata (`Linux 7.3.6-17-omarchy`, UID `1000`, local Bun `1.4.5` vs CI `1.4.4`); not production-binding (see [report45](research/pi/45-p2-direct-sandbox-feasibility.md#L13-L43)).
 
+WP-1h adds `scripts/build-direct-rootfs.ts` (+ tsconfig include) and runs it
+into throwaway output; network is limited to Docker Hub + Debian archives.
+
 WP-2b-4 adds hashing helpers + preflight checks in `src/runner-direct.ts`
 only; portable tests compute manifests over tmp fixtures. No schema change
 (artifactDigest already admitted+hash-bound).
@@ -1003,6 +1012,9 @@ closes only its response connection after an actual successful stop acknowledgem
 ### 3. Architecture & File Manifest
 
 WP-0a manifest: `research/pi/45-p2-direct-sandbox-feasibility.md`, `SPEC.md`, and `decisions.md` pointer only; no `src/`, tests, lockfile, or ADR-status changes.
+
+WP-1h files: `scripts/build-direct-rootfs.ts`, `tsconfig.json`,
+SPEC/decisions, report55. Outputs only under the script's --out/--cache dirs.
 
 WP-2b-4 files: `src/runner-direct.ts`, `tests/runner-direct.test.ts`,
 `tests/evals/runner-direct.ts`, SPEC/decisions.
@@ -1469,6 +1481,10 @@ uncertain-stop/post-delta/native-observation facts in existing private result da
 
 WP-0a validation: assert-based document/host-fact check on report45, links, ADR-031 `Proposed` status, and no code/test/lockfile edits; app tests N/A.
 
+WP-1h validation: script run produces manifest; equality with WP-1g
+`6883facd…` is the reproducibility proof (any drift explained line-by-line);
+rescan/driver trial only if manifest differs. Lint/typecheck cover script.
+
 WP-2b-4 tests (test-first): tampered rootfs and wrong seccomp pin reject
 `preflight` with zero admissions; correct pins pass existing driver tests;
 lab eval passes real pins (mount still blocked here, recorded).
@@ -1841,6 +1857,10 @@ an operation that never executed. Repeat the same recovery corpus three times.
 
 WP-0a safety: metadata/presence/access probes only; no env values, credentials, daemon sockets, cgroup writes, or sandbox launches ([report45](research/pi/45-p2-direct-sandbox-feasibility.md#L6-L12)).
 
+WP-1h bounds: digest/Bun-hash pins are constants that fail closed on drift;
+apt runs only in the mapped-userns chroot on the output tree; downloads are
+hash-verified before unpack/overlay; no host package/keyring changes.
+
 WP-2b-4 security: launch is bound to the admitted artifact bytes (manifest
 over regular files only — symlinks neither followed nor hashed, recorded
 limit); seccomp pin is canonical-JSON hash. Hashing the
@@ -2190,6 +2210,9 @@ Finally restores only private proxy mode before existing owned cleanup on failur
 
 WP-0a rollback: docs-only; revert report45 and SPEC/decision entries (host/runtime/inventory untouched).
 
+WP-1h blast radius: new script + tsconfig include; outputs in caller-chosen
+dirs (default under /tmp/opencode/wp1h). Rollback deletes script/tree.
+
 WP-2b-4 blast radius: driver preflight only; Docker path/store untouched.
 Rollback reverts the slice (admitted digests remain valid data).
 
@@ -2471,6 +2494,9 @@ reuse/reset/native-action fences survive; no production recovery code changes.
 ### 7. Definition of Done (DoD)
 
 WP-0a DoD: report45 records probes, WP-0b/fallback/perf gates, and stop conditions; `bun run lint`, assert-based doc check, and `git diff --check` pass (typecheck/tests/drill/audit N/A; secret scan only if installed).
+
+WP-1h DoD: report55 records script run, manifest comparison vs WP-1g and any
+drift causes; lint/typecheck/full suite/diff-check exact results recorded.
 
 WP-2b-4 DoD: red tests first; targeted+full gates green with exact counts;
 lab eval wiring updated (pass-path still mount-blocked, recorded).
@@ -4737,6 +4763,20 @@ path-part ordering fixed it, recorded). Lab eval updated to compute real
 pins; pass-path still mount-blocked. Verification: targeted runner-direct
 9 pass; lint exit 0 (43 files); typecheck exit 0; full suite **217 pass/0
 fail**, coverage 94.74%/91.15%; drill/audit/diff-check exit 0. Uncommitted.
+
+#### WP-1h reproducible-build execution — 2026-12-11
+
+Added `scripts/build-direct-rootfs.ts` (+ tsconfig include): pinned-digest
+fetch/verify, cached blobs, GNU-tar unpack, verified-Bun overlay, 65532
+entries, mapped-userns apt upgrade (auto ranges; single-mapping chown failure
+recorded), CA-after-apt with dereference+symlink assert (two copy bugs found
+by manifest diffing and fixed), hygiene strip incl. volatile
+ldconfig/alternatives files, manifest via `directRootfsManifest`.
+Reproduction: manifest `9f233466…`; per-file diff vs WP-1g shows zero
+differing common files, only the two stripped volatiles absent by design.
+Rescan (frozen DB ~6 h): identical 205/0-fixable. Harness trial on
+script-built rootfs passes (clone3 ENOSYS, SHA ok, teardown 0.051 s); lab
+eval still mount-blocked. Lint/typecheck exit 0 (script included). Uncommitted.
 
 #### WP-1g rootfs-hygiene execution — 2026-12-11
 

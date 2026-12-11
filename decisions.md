@@ -2957,6 +2957,15 @@ the canonical-JSON hash; mismatch fails `preflight` before admission.
 Test-first (tamper/wrong-pin red → green); lab eval updated to compute real
 pins (pass-path still mount-blocked). No schema change.
 
+****WP-1h reproducible build — 2026-12-11:** codified the WP-1d/e/g pipeline in
+`scripts/build-direct-rootfs.ts` (pinned Debian digest + Bun SHA-256 fail
+closed; blob SHA verify; mapped-userns apt upgrade; CA-after-apt with
+dereference assert; volatile-file strip) and proved reproduction
+([report55](research/pi/55-p2-wp1h-reproducible-build.md)): script manifest
+`9f233466…` differs from manual WP-1g only by the two stripped volatile
+files, zero differing common files; rescan identical 205/0-fixable, harness
+trial passes. `tsconfig.json` includes `scripts/`. No policy/status change.
+
 **WP-1g rootfs hygiene — 2026-12-11:** stripped apt state/logs (19 MiB lists,
 archives, logs) and restored pristine Debian resolv.conf on a WP-1e copy
 ([report54](research/pi/54-p2-wp1g-rootfs-hygiene.md)): manifest `6883facd…`

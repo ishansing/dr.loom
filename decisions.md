@@ -2949,7 +2949,17 @@ headless CI, `65532 -> 165531` ACLs, `bwrap` seccomp/swap parity, pre-unpacked
 rootfs, and 100 ms heartbeat latency under disk I/O. ADR-006/031 statuses, code,
 installs and G2 unchanged; spike needs separate owner approval.
 
-****WP-0b spike — 2026-12-11:** owner “commit and continue” executed the bounded
+******WP-1a provenance/rootfs — 2026-12-11:** verified Bun 1.4.4 offline
+([report47](research/pi/47-p2-wp1a-provenance-rootfs.md)): signed SHASUMS
+assert-signer `F3DCC08A…A7B22B59` (Robobun; pinned-commit corroborated in
+`upload-assets.ts:56` + Dockerfiles; key expires 2026-12-11, signature made
+2026-10-22), zip SHA-256 matches, binary hashes record 1.4.4. Assembled
+throwaway rootfs (manifest `2bc65748…`) ran UID 65532 with exact map
+readback, candidate owned 165531, tmpfs `mode=1777` + default-ACL lessons.
+Scan/seccomp/WP-2 remain gated; no install beyond release downloads in
+`/tmp/opencode/wp1a`, no status change.
+
+**WP-0b spike — 2026-12-11:** owner “commit and continue” executed the bounded
 spike ([report46](research/pi/46-p2-wp0b-spike-results.md)): 10 rootless-crun
 trials + controller-kill + jitter proxy, all gates pass at spike scale
 (spawn-to-ready max 0.029 s, teardown max 0.051 s, tick max 17 ms final run).

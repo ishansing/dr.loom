@@ -277,6 +277,12 @@ high-risk taxonomy and audit retention (`research/phase-1/06-r11-audit-vocabular
 
 ### 1. Phase Objective & Scope
 
+**WP-1a provenance/rootfs — 2026-12-11:** owner “commit and continue” after
+WP-0b selects provenance-first artifact work: fetch official Bun 1.4.4 release
+asset + signature, pin the signing-key fingerprint from official sources,
+verify offline in throwaway GNUPG home, assemble minimal rootfs under
+`/tmp/opencode`, and trial UID 65532 mapping. Scan/seccomp remain later gates.
+
 **WP-0b spike — 2026-12-11:** owner “commit and continue” after readiness
 selects the bounded spike: synthetic worker in a throwaway rootless-crun
 bundle under `/tmp/opencode`, proving spawn/ready, detached-descendant kill,
@@ -616,6 +622,10 @@ profile/schema, automatic retry/reuse/quiescence or provider change.
 
 WP-0a environment: development host metadata (`Linux 7.3.6-17-omarchy`, UID `1000`, local Bun `1.4.5` vs CI `1.4.4`); not production-binding (see [report45](research/pi/45-p2-direct-sandbox-feasibility.md#L13-L43)).
 
+WP-1a downloads only the official Bun 1.4.4 linux-x64 asset/signature and the
+pinned public key by fingerprint; artifact pins Bun 1.4.4 (CI/profile anchor),
+not local 1.4.5.
+
 WP-0b runs only on this development host (crun 1.31, Bun 1.4.5 local) in
 disposable `/tmp/opencode` state; results bind that host/profile only and are
 not CI or production qualification.
@@ -897,6 +907,9 @@ closes only its response connection after an actual successful stop acknowledgem
 ### 3. Architecture & File Manifest
 
 WP-0a manifest: `research/pi/45-p2-direct-sandbox-feasibility.md`, `SPEC.md`, and `decisions.md` pointer only; no `src/`, tests, lockfile, or ADR-status changes.
+
+WP-1a files: downloads/GNUPG home/rootfs/trial state only under
+`/tmp/opencode/wp1a/`; repo changes limited to report47, SPEC, decisions.
 
 WP-0b files: spike harness/state only under `/tmp/opencode/wp0b-spike/`;
 repo changes limited to report46, SPEC and decisions pointer.
@@ -1325,6 +1338,10 @@ uncertain-stop/post-delta/native-observation facts in existing private result da
 
 WP-0a validation: assert-based document/host-fact check on report45, links, ADR-031 `Proposed` status, and no code/test/lockfile edits; app tests N/A.
 
+WP-1a validation: GPG signature status must show the pinned fingerprint;
+archive/rootfs hashes recorded; UID-65532 trial asserts actual maps, ACL
+ownership and protocol gates. Any unverifiable provenance stops assembly.
+
 WP-0b validation: spike harness asserts spawn-to-ready, enforcement probes,
 detached-descendant stop and heartbeat timing against report44 numeric gates;
 record pass/fail per gate in report46. Portable app tests unchanged/N/A.
@@ -1649,6 +1666,10 @@ an operation that never executed. Repeat the same recovery corpus three times.
 
 WP-0a safety: metadata/presence/access probes only; no env values, credentials, daemon sockets, cgroup writes, or sandbox launches ([report45](research/pi/45-p2-direct-sandbox-feasibility.md#L6-L12)).
 
+WP-1a bounds: downloads only from official Bun release/key sources by pinned
+identity, throwaway GNUPG home (0700), no host keyring/contact changes, no
+scanner install, no image pulls; unverified artifacts never enter the rootfs.
+
 WP-0b safety bounds: synthetic worker only, no network namespace sharing, no
 credentials/env inheritance, dedicated cgroup leaf, hard timeouts, cleanup of
 its own bundle/state; any launch/setup failure is recorded as spike evidence,
@@ -1947,6 +1968,10 @@ Finally restores only private proxy mode before existing owned cleanup on failur
 
 WP-0a rollback: docs-only; revert report45 and SPEC/decision entries (host/runtime/inventory untouched).
 
+WP-1a blast radius: downloaded files and trial rootfs/cgroup under
+`/tmp/opencode/wp1a` only; rollback deletes that tree. Host package/keyring
+state untouched.
+
 WP-0b blast radius: throwaway bundle/rootfs/cgroup in `/tmp/opencode` and one
 user-slice leaf; rollback deletes spike state and kills only its leaf.
 Repo rollback removes report46/SPEC/decisions entries.
@@ -2190,6 +2215,10 @@ reuse/reset/native-action fences survive; no production recovery code changes.
 ### 7. Definition of Done (DoD)
 
 WP-0a DoD: report45 records probes, WP-0b/fallback/perf gates, and stop conditions; `bun run lint`, assert-based doc check, and `git diff --check` pass (typecheck/tests/drill/audit N/A; secret scan only if installed).
+
+WP-1a DoD: report47 records asset URLs/hashes, pinned fingerprint + GPG
+status, rootfs inventory/hash, UID-65532 trial results or explicit blocker;
+lint/validator/diff-check pass. App gates N/A; secret scan only if installed.
 
 WP-0b DoD: report46 records per-gate pass/fail with exact timings/errors;
 `bun run lint`, assert validator and `git diff --check` pass. Typecheck/app
@@ -4399,6 +4428,25 @@ and Python doc validation (91 local links/anchors/line-ranges excluding
 external `../I2P/README.md`, 31 unique ADRs, 7 active sections) pass. App
 typecheck/tests/coverage/dependency audit N/A (docs only); `gitleaks` absent
 in `PATH` (limitation recorded). No commit/push or authority change.
+
+#### WP-1a provenance/rootfs execution — 2026-12-11
+
+Official Bun 1.4.4 assets fetched to `/tmp/opencode/wp1a/downloads` only.
+Fingerprint `F3DCC08A8572C0749B3E18888EAB4D40A7B22B59` corroborated at pinned
+commit (`upload-assets.ts:56`, `dockerhub/debian-slim/Dockerfile:57`
+`--assert-signer`); public key fetched by fingerprint from
+`hkps://keys.openpgp.org` into throwaway GNUPGHOME (Robobun <robobun@oven.sh>,
+created 2023-01-25, expires 2026-12-11T10:32:55Z). Isolated
+`gpg --assert-signer --verify SHASUMS256.txt.asc` exit 0
+(GOODSIG/VALIDSIG 2026-10-22/ASSERT_SIGNER); zip sha256
+`bf8ccbfb…395c` matches signed SHASUMS; extracted binary sha256
+`10702245…ac235`, `--version` 1.4.4. Rootfs manifest SHA-256
+`2bc65748…fcf1` (10 files incl. loader-path fix, passwd/group 65532, CA
+bundle). UID-65532 crun trial: exact uid/gid_map readback
+(`0→1000, 65532→165531`), candidate host-owned 165531 mode640 SHA-verified
+via default ACL, tmpfs needs `mode=1777`, teardown 0.051 s. No scanner/
+seccomp/WP-2 work; no host keyring/package changes. Validator/lint/
+diff-check exit 0 (see below). Uncommitted.
 
 #### WP-0b spike execution — 2026-12-11
 

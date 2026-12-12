@@ -358,6 +358,18 @@ and direct-crun qualification remain separate evidence.
   follow-up; a real-`crun` golden variant remains blocked on the
   interactive workspace mount in agent sessions (sudo password required
   this session, 2026-12-12).
+- **Direct-backend result (2026-12-12, lab-only harness):** a raw-`crun`
+  adapter variant (worker writes candidate in-container; host verifies
+  hash, drains leaf, returns applied) passed both paths on this host:
+  normal `{"outcome":"verified-direct","state":"applied",hash 605d6989…}`
+  — same candidate hash as the portable golden — and `--lost-ack`
+  `{"state":"unknown","relay":"refused","dispatches":1}` with candidate
+  landed. Limits: harness bypasses `runDirectDomain`'s ext4 workspace
+  proof (tmp work dir + ACLs, like the WP-2b spike), so this evidences
+  real execution + outbox fencing, not the full driver workspace gate;
+  that remains the pinned lab eval's evidence. Harness is under
+  `/tmp/opencode/labrec3/` (not a CI gate); rootfs/seccomp were rebuilt
+  hash-identical after a `/tmp` wipe.
 
 ### 1. Phase Objective & Scope
 

@@ -83,6 +83,27 @@ NextUpdate; scan JSON SHA-256 `b4413837…`.
    owner revises the G2 gate text. G2 does not close on packet evidence alone.
 6. Human review disposition (Ishan) on this packet; AI review ≠ sign-off.
 
+## Post-review evidence update — 2026-12-12 (later same day)
+
+Superseding evidence since the `d888c73`/`b2b9e01` reviews (reports57/59,
+SPEC execution records):
+
+- **Blocker 1 discharged (this host):** pinned lab eval passes at the
+  WP-2b-7/8/9 revisions on real `crun` (after the crun-removal drain fix,
+  `1a0cce0`). Normal-stop proof now requires anchoredRemoval evidence
+  (WP-2b-9, `1520fe7`).
+- **Blocker 2 discharged as a mechanism:** leaf dev+ino persisted at
+  `started`; `recoverDirectDomain` (controllerGone-attested, stop-only,
+  still unresolved) exercised on real `crun` after driver `-9`
+  (report57 WP-2b-9 addendum).
+- **Blocker 3 partial:** sessionless (`setsid env -i`, no tty)
+  representative-workload qualification passes (report59); linger/second
+  host still open.
+- **Scan:** refreshed DB `d6256f91…`, NextUpdate `2026-12-13T07:06:32Z`:
+  205 findings, 0 fixable, same 9 named exceptions.
+- **Blocker 5:** decision brief at report60 (provider authorization vs
+  gate revision) — owner disposition pending; providers still disabled.
+
 ## Recommendation
 
 Record step 1–2 evidence as above, run blocker 1 in an owner terminal,

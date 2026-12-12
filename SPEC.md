@@ -4936,6 +4936,15 @@ pins; pass-path still mount-blocked. Verification: targeted runner-direct
 9 pass; lint exit 0 (43 files); typecheck exit 0; full suite **217 pass/0
 fail**, coverage 94.74%/91.15%; drill/audit/diff-check exit 0. Committed as 5eca0d2.
 
+#### Step-3 brief + packet update execution — 2026-12-12
+
+Report [60](research/pi/60-p2-g2-step8-decision-brief.md): step-8 options
+(provider authorization vs recommended G2 gate revision to offline
+profile vs hold); advisory only, no authorization adopted. Packet58 gains
+post-review evidence update (blockers 1–2 discharged on this host,
+blocker 3 partial, scan NextUpdate 2026-12-13T07:06:32Z). Fixed-revision
+re-review launched on the resulting commit. Docs only.
+
 #### Headless workload qualification execution — 2026-12-12
 
 Report [59](research/pi/59-p2-headless-workload-qualification.md): named

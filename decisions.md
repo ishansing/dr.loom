@@ -2966,6 +2966,12 @@ the canonical-JSON hash; mismatch fails `preflight` before admission.
 Test-first (tamper/wrong-pin red → green); lab eval updated to compute real
 pins (pass-path still mount-blocked). No schema change.
 
+**G2 step-8 decision brief — 2026-12-12:** report60 presents provider-run
+authorization (with egress scope) vs recommended offline-profile gate
+revision vs hold; advisory only, owner disposition pending, providers
+remain disabled. Packet58 updated with post-review evidence (blockers
+1–2 discharged on this host, 3 partial).
+
 **Headless-sessionless workload qualification — 2026-12-12:** representative
 offline workload on the named sessionless target (report59): confinement
 probes denied (input/rootfs writes, network), candidate hash-verified,

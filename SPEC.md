@@ -275,6 +275,44 @@ high-risk taxonomy and audit retention (`research/phase-1/06-r11-audit-vocabular
 
 ## Active phase specification
 
+### P3 / G3 preparation — draft, awaiting activation
+
+1. **Objective and scope.** PR #8 merged at
+   `05a0ba8ac915b17139de39afcda111a6e459d106`. Carry forward the offline
+   direct-crun G2 closure. G3 must demonstrate idea → plan/tasks → bounded
+   implementation → review → trusted verification → reproducible candidate
+   and evidence, including a worker crash and fresh-operator takeover.
+2. **Environment and upstream.** Use the merged revision and existing Pi,
+   framework, and Bun pins as the baseline. Verify them before execution.
+   The G2 lab evidence covers one sessionless host. P3 entry evidence still
+   needs a named headless profile, fresh artifact scan evidence at use time,
+   and separately authorized provider fixture/repository runs with bounded
+   egress, metering, and cancellation evidence.
+3. **Architecture and first work package.** Start with one offline worker
+   and a small-runbook golden: trace intake and planning into a durable task
+   record, trusted verification, and a candidate evidence bundle. Reuse the
+   existing run/store/policy seams; determine the implementation file list
+   after tracing callers and before editing code. This preparation changes
+   only `SPEC.md`.
+4. **Test matrix.** For the first slice, test normal flow, missing or drifted
+   framework inputs, changed final payload, redactor/verifier failure, and
+   resume after worker loss without duplicate effects. For G3, repeat the
+   small, standard, and greenfield goldens and negative runbooks; record
+   duration, cost, human interventions, and failed attempts.
+5. **Security and observability.** Keep providers and egress disabled during
+   the offline slice. Re-prove final-payload authorization and Pi output
+   redaction failures on the direct profile before provider-backed use.
+   Preserve unresolved-domain fences; missing usage is unknown, never free.
+6. **Blast radius and rollback.** Preparation has no runtime or data effects.
+   Roll back by reverting this section. Keep the G2 evidence and inventory
+   history intact when implementing P3.
+7. **Definition of done.** Preparation: `bun run lint` and `git diff --check`.
+   For implementation: `bun run lint`, `bun run check`, `bun test --coverage`,
+   `bun run drill`, `bun audit`, and a trusted secret scan on the candidate.
+   Pin exact golden, crash/takeover, and entry-qualification commands in the
+   execution packet before those runs. G3 closure requires recorded evidence
+   and owner disposition; this draft does not activate P3.
+
 ### 1. Phase Objective & Scope
 
 **Owner decisions execution — 2026-12-11:** owner Decision 1 (scan Option 2)

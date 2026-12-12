@@ -5,6 +5,7 @@ import {
 	mkdirSync,
 	mkdtempSync,
 	readFileSync,
+	renameSync,
 	rmSync,
 	writeFileSync,
 } from "node:fs";
@@ -273,6 +274,18 @@ function directFixture() {
 				mkdirSync(leaf, { recursive: true });
 				writeFileSync(join(leaf, "cgroup.kill"), "");
 			}
+			if (mode === "moved-leaf") {
+				// Pathname gone but generation alive elsewhere (moved, not
+				// removed) with malformed events: ambiguous, must not drain.
+				try {
+					writeFileSync(
+						join(leaf, "cgroup.events"),
+						"populated 0\npopulated 1\n",
+					);
+				} catch {}
+				renameSync(leaf, `${leaf}-moved`);
+				return;
+			}
 			if (mode === "vanish-leaf") {
 				// Simulate crun removing the cgroup on exit: events become
 				// unreadable (dup lines) and the pathname disappears.
@@ -506,6 +519,7 @@ test("direct recovery drains populated leaf only on identity match", async () =>
 		const recovered = await recoverDirectDomain(db, result.domain!.domainId, {
 			cgroupParent: join(f.base, "sysfs"),
 			timeoutMs: 2000,
+			controllerGone: true,
 		});
 		expect(recovered.stopped).toBe(true);
 		expect(recovered.failure).toBeNull();
@@ -547,6 +561,7 @@ test("direct recovery accepts anchored generation removed after kill", async () 
 		const recovered = await recoverDirectDomain(db, result.domain!.domainId, {
 			cgroupParent: join(f.base, "sysfs"),
 			timeoutMs: 2000,
+			controllerGone: true,
 		});
 		expect(recovered.stopped).toBe(true);
 		expect(recovered.failure).toBeNull();
@@ -570,6 +585,7 @@ test("direct recovery refuses mismatched or missing leaf without touching it", a
 		const refused = await recoverDirectDomain(db, result.domain!.domainId, {
 			cgroupParent: join(f.base, "sysfs"),
 			timeoutMs: 400,
+			controllerGone: true,
 		});
 		expect(refused.stopped).toBe(false);
 		expect(refused.failure).toBe("cleanup");
@@ -578,9 +594,38 @@ test("direct recovery refuses mismatched or missing leaf without touching it", a
 		const missing = await recoverDirectDomain(db, result.domain!.domainId, {
 			cgroupParent: join(f.base, "sysfs"),
 			timeoutMs: 400,
+			controllerGone: true,
 		});
 		expect(missing.stopped).toBe(false);
 		expect(missing.failure).toBe("cleanup");
+	} finally {
+		db.close();
+	}
+	f.cleanup();
+});
+
+test("direct driver moved leaf never counts as drained", async () => {
+	const f = directFixture();
+	const result = await f.run("moved-leaf");
+	expect(result.stopped).toBe(false);
+	expect(result.failure).toBe("cleanup");
+	f.cleanup();
+});
+
+test("direct recovery refuses while controller may be live", async () => {
+	const f = directFixture();
+	const { result, dbPath } = await f.runPersistent("happy");
+	const leaf = join(f.base, "sysfs/loom-direct-leaf");
+	writeFileSync(join(leaf, "cgroup.kill"), "");
+	const db = s.openDb(dbPath);
+	try {
+		const refused = await recoverDirectDomain(db, result.domain!.domainId, {
+			cgroupParent: join(f.base, "sysfs"),
+			timeoutMs: 400,
+		});
+		expect(refused.stopped).toBe(false);
+		expect(refused.failure).toBe("interrupted");
+		expect(readFileSync(join(leaf, "cgroup.kill"), "utf8")).toBe("");
 	} finally {
 		db.close();
 	}

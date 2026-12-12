@@ -9,6 +9,7 @@ import {
 	openSync,
 	readdirSync,
 	readFileSync,
+	readlinkSync,
 	readSync,
 	rmdirSync,
 	rmSync,
@@ -379,6 +380,33 @@ function sleep(ms: number): Promise<void> {
 	return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+/**
+ * Removal evidence for an anchored generation: events lookup fails with
+ * ENOENT/ENODEV, the pathname is ENOENT, and the held fd's symlink reports
+ * ` (deleted)`. Merely unreadable or malformed events, or a missing
+ * pathname with the generation merely moved, do not qualify.
+ */
+function anchoredRemoval(fd: number, leafDir: string): boolean {
+	try {
+		readFileSync(`/proc/self/fd/${fd}/cgroup.events`, "utf8");
+		return false;
+	} catch (e) {
+		const code = (e as { code?: string }).code;
+		if (code !== "ENOENT" && code !== "ENODEV") return false;
+	}
+	try {
+		lstatSync(leafDir, { bigint: true });
+		return false;
+	} catch (e) {
+		if ((e as { code?: string }).code !== "ENOENT") return false;
+	}
+	try {
+		return readlinkSync(`/proc/self/fd/${fd}`).endsWith(" (deleted)");
+	} catch {
+		return false;
+	}
+}
+
 /** Strict populated read on an anchored leaf fd (observer contract §4):
  * exactly one well-formed `populated 0|1` line; anything else is null. */
 function populatedFromFd(fd: number): number | null {
@@ -577,15 +605,16 @@ export async function runDirectDomain(
 	};
 	const waitLeafEmpty = async (ms: number): Promise<boolean> => {
 		if (!leafAnchor) return false;
+		const anchorFd = leafAnchor.fd;
 		// Drained means: populated 0 on the anchored generation, or the
-		// anchored generation itself is gone (fd unreadable + pathname
-		// missing). A cgroup can only be removed when empty, so crun's
-		// teardown removal on container exit also proves drain; a
-		// replaced pathname (different generation) never counts.
+		// anchored generation itself was removed (anchoredRemoval evidence).
+		// A cgroup can only be removed when empty, so crun's teardown
+		// removal on container exit also proves drain; a replaced or merely
+		// moved pathname never counts.
 		const drained = (): boolean => {
 			const value = populated();
 			if (value === 0) return true;
-			return value === null && !existsSync(leafDir);
+			return value === null && anchoredRemoval(anchorFd, leafDir);
 		};
 		const deadline = Date.now() + ms;
 		while (Date.now() < deadline) {
@@ -943,7 +972,11 @@ export interface DirectRecoveryResult {
 export async function recoverDirectDomain(
 	db: import("bun:sqlite").Database,
 	domainId: string,
-	options: { cgroupParent: string; timeoutMs?: number },
+	options: {
+		cgroupParent: string;
+		timeoutMs?: number;
+		controllerGone?: boolean;
+	},
 ): Promise<DirectRecoveryResult> {
 	const refuse = (domain: DomainRecord, failure: string) => ({
 		domain,
@@ -958,6 +991,9 @@ export async function recoverDirectDomain(
 		typeof domain.cgroupLeaf !== "string"
 	)
 		return refuse(domain, "backend");
+	// The store cannot prove controller death (no heartbeat); the trusted
+	// caller must attest it. Without attestation, touch nothing.
+	if (options.controllerGone !== true) return refuse(domain, "interrupted");
 	const startedRef = domain.events.find(
 		(e) => e.kind === "started",
 	)?.evidenceRef;
@@ -981,11 +1017,11 @@ export async function recoverDirectDomain(
 			writeFileSync(`/proc/self/fd/${fd}/cgroup.kill`, "1");
 		} catch {}
 		const deadline = Date.now() + (options.timeoutMs ?? 3000);
-		// Identity was verified at open; a generation that then disappears
-		// (fd unreadable + pathname gone) was removed only when empty.
+		// Identity was verified at open; a generation that then shows
+		// anchoredRemoval evidence was removed only when empty.
 		const drained = (): boolean => {
 			const value = populatedFromFd(fd);
-			return value === 0 || (value === null && !existsSync(leafDir));
+			return value === 0 || (value === null && anchoredRemoval(fd, leafDir));
 		};
 		let empty = drained();
 		while (!empty && Date.now() < deadline) {

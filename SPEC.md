@@ -288,6 +288,13 @@ selects consolidating WP-0/WP-1/WP-2 evidence into an owner decision brief
 (ADR-031 acceptance + scan acceptance policy options). Advisory only: no
 ADR/policy adoption, code, probe or status change.
 
+**WP-2b-9 drain-proof tightening — 2026-12-12:** owner “start” on the G2
+plan step 1. Disappearance-as-drain now requires removal evidence on the
+anchored fd (events lookup ENOENT/ENODEV + pathname ENOENT + fd symlink
+` (deleted)`), not merely unreadable+missing; `recoverDirectDomain`
+refuses unless caller attests `controllerGone:true`. Lab: normal eval +
+actual Loom recovery after killing the driver process.
+
 **WP-2b-8 leaf identity persistence + recovery — 2026-12-12:** owner reported
 human review complete and directed push + continue. Step 1 (blocker 2):
 persist leaf dev+ino in the `started` evidenceRef; add stop-only
@@ -725,6 +732,9 @@ Decision brief uses existing report evidence/hashes and fresh public issue
 checks (Bun #50322 / Moby #54399 OPEN, no comments, 2026-12-11); no new
 host probes, installs or launches.
 
+WP-2b-9 touches `src/runner-direct.ts` (drain evidence + controllerGone gate)
+and `tests/runner-direct.test.ts`; lab scripts under /tmp only.
+
 WP-2b-8 touches `src/runner-direct.ts` (started evidenceRef + recovery export)
 and `tests/runner-direct.test.ts`. No schema/store change (identity rides the
 existing evidenceRef text).
@@ -1068,6 +1078,9 @@ WP-0a manifest: `research/pi/45-p2-direct-sandbox-feasibility.md`, `SPEC.md`, an
 
 Decision-brief files: add `research/pi/56-p2-adr031-decision-brief.md`;
 SPEC/decisions pointers only.
+
+WP-2b-9 files: `src/runner-direct.ts`, `tests/runner-direct.test.ts`,
+SPEC/decisions/report57. Lab state under mounted workspace + /tmp pins.
 
 WP-2b-8 files: `src/runner-direct.ts`, `tests/runner-direct.test.ts`,
 SPEC/decisions.
@@ -1552,6 +1565,10 @@ Decision-brief validation: assert-based doc check (evidence matrix, options,
 recommendation, owner-only decisions enumerated; ADR-031 still Proposed; no
 adoption wording); links resolve; docs-only diff.
 
+WP-2b-9 tests (test-first): moved-leaf (pathname gone, generation alive,
+malformed events) never drains; recovery refuses without `controllerGone`
+and on ambiguous disappearance; existing vanish/drain/refusal tests green.
+
 WP-2b-8 tests (test-first): started evidenceRef carries `leaf:<dev>:<ino>`;
 recovery drains a populated fake leaf only on identity match (records
 recovered-stopped `unknown`, domain stays unresolved); mismatched/missing
@@ -1949,6 +1966,11 @@ Decision-brief bounds: unfixed CRITICAL/HIGH findings are named, not
 averaged away; any proposed acceptance policy is a draft for owner approval
 and adopts nothing; mount-blocked evidence stays blocked.
 
+WP-2b-9 security: drain-by-removal needs fd-level removal evidence
+(ENOENT/ENODEV events lookup + ENOENT pathname + `(deleted)` fd symlink);
+recovery additionally requires caller-attested controller absence, since
+the store alone cannot prove it.
+
 WP-2b-8 security: recovery is stop-only — it never releases the fence,
 records quiescence, reuses the workspace, or touches a mismatched/missing
 generation; absence of persisted identity (pre-WP-2b-8 domains) refuses.
@@ -2327,6 +2349,8 @@ WP-0a rollback: docs-only; revert report45 and SPEC/decision entries (host/runti
 Decision-brief blast radius: docs only; rollback removes report56 and these
 entries. No runtime/schema/inventory state exists to undo.
 
+WP-2b-9 blast radius: direct driver/recovery only; Docker path/store untouched.
+
 WP-2b-8 blast radius: direct driver only; Docker path/store untouched.
 Rollback reverts the slice (persisted evidenceRefs remain valid history).
 
@@ -2626,6 +2650,10 @@ WP-0a DoD: report45 records probes, WP-0b/fallback/perf gates, and stop conditio
 
 Decision-brief DoD: report56 complete with gate matrix + numbered owner
 decisions; lint/validator/diff-check pass with exact results recorded.
+
+WP-2b-9 DoD: red moved-leaf/controller-gone tests first; targeted+full
+gates; pinned lab eval pass + Loom recovery-after-driver-kill lab pass
+recorded; mount cleaned up.
 
 WP-2b-8 DoD: red persistence/recovery tests first; targeted+full gates;
 push + CI. Lab rerun remains blocker 1 (interactive mount).

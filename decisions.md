@@ -2966,13 +2966,14 @@ the canonical-JSON hash; mismatch fails `preflight` before admission.
 Test-first (tamper/wrong-pin red → green); lab eval updated to compute real
 pins (pass-path still mount-blocked). No schema change.
 
-****WP-2b-7 anchored stop proof + G2 packet — 2026-12-12:** owner approved the
+**WP-2b-7 anchored stop proof + G2 packet — 2026-12-12:** owner approved the
 G2-closure plan (steps 1–4). WP-2b-6 pathname fallback removed: anchoring
 mandatory, leaf I/O only via held dirfd, unanchorable → `cleanup`/never
-stopped, identity-guarded rmdir only (report57). Controller-loss spike
+stopped, identity-checked (non-atomic) rmdir only, cosmetic (report57).
+Controller-loss spike
 (run 3): after driver+crun-client `-9`, cross-process recovery verified
 dev+ino, killed via anchored fd, observed `populated 0`, rmdir ok; runs 1–2
-record the orphaned-crunk self-cleanup variant. Gap: dev+ino not yet
+record the orphaned-crun self-cleanup variant. Gap: dev+ino not yet
 persisted in store (next slice). Fresh rescan 2026-12-12 (DB valid to
 2026-12-13T01:13Z): 205 findings, 0 fixable, same 9 named exceptions —
 Decision 1 policy holds until NextUpdate. Lab eval re-run BLOCKED

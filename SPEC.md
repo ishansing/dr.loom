@@ -4889,7 +4889,15 @@ Critical/High. Post-review remediation in this follow-up (unreviewed,
 awaiting Ishan): R-001 pre-spawn leaf-absence fail-closed, R-003 strict
 exactly-one `populated` parsing (both test-first red→green), R-002
 non-atomic-rmdir wording, R-004 observer §§1–3 disposition row in report58,
-R-005 row-7 revision qualifier. Blockers 1–6 unchanged.
+R-005 row-7 revision qualifier. Blockers 1–6 unchanged. Committed as
+`b2b9e01`; gates at that revision: lint/typecheck pass, **221 pass/0 fail**,
+coverage 95.07%/91.28%, drill/audit/diff-check pass (local Bun 1.4.5);
+CI run 48948404014 success. Re-review `REV-b2b9e01-G2remediation` persisted
+at `research/reviews/2026-12-12-p2-g2-packet-b2b9e01.md` (READY FOR HUMAN
+REVIEW, disposition PENDING). Follow-up tidy (owner-noted minors): stale
+decisions wording/typos corrected, targeted count now 15/15, pre-existing-
+leaf test asserts spawn skipped + stale leaf untouched, malformed/missing
+`populated` tests added, `leafEmptyTimeoutMs` option (default 3000 ms).
 
 #### G2 packet + spike + rescan execution — 2026-12-12
 

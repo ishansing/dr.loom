@@ -339,7 +339,11 @@ export interface DirectRunOptions extends DirectBundleOptions {
 		argv: string[],
 		init: { cwd: string; env: Record<string, string> },
 	) => DirectProcess;
-	timeouts?: { readyTimeoutMs?: number; stopGraceMs?: number };
+	timeouts?: {
+		readyTimeoutMs?: number;
+		stopGraceMs?: number;
+		leafEmptyTimeoutMs?: number;
+	};
 }
 
 export type DirectLaunchInput = Omit<DomainLaunchInput, "authority"> & {
@@ -853,7 +857,9 @@ export async function runDirectDomain(
 					await Promise.race([exitPromise, sleep(1000)]);
 				}
 				killLeaf();
-				const empty = await waitLeafEmpty(3000);
+				const empty = await waitLeafEmpty(
+					options.timeouts?.leafEmptyTimeoutMs ?? 3000,
+				);
 				stopped = exited && empty;
 				if (!failure && !stopped) failure = "cleanup";
 				else if (!failure && stopped && !candidate && exitCode !== 0)

@@ -25,7 +25,10 @@ Artifacts rebuilt from recorded pins after `/tmp/opencode` loss:
 check-then-remove) `rmdir` uses the pathname — cosmetic cleanup, never
 proof (review R-002). Test-first:
 `no-leaf` fake red (`stopped=true`) → green; recreated-leaf and happy
-paths unchanged. Targeted 11/11; full gates in SPEC execution record.
+paths unchanged. Targeted 11/11 at `d888c73`, 13/13 after the `b2b9e01`
+review remediation (pre-existing-leaf + duplicate-populated tests; 15/15
+after the malformed/missing-populated follow-up); full gates in SPEC
+execution record.
 
 **Lab eval re-run BLOCKED in this session:** the 2 GiB workspace image
 mount needs interactive polkit or passwordless sudo; neither is available

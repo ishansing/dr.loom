@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { createHash } from "node:crypto";
 import {
+	existsSync,
 	mkdirSync,
 	mkdtempSync,
 	readFileSync,
@@ -233,7 +234,9 @@ function directFixture() {
 			workerSha256: createHash("sha256").update(workerBytes).digest("hex"),
 		},
 	};
+	const spawnState = { called: false };
 	const fakeSpawn = (mode: string) => () => {
+		spawnState.called = true;
 		if (mode !== "no-leaf") {
 			mkdirSync(leaf, { recursive: true });
 			writeFileSync(join(leaf, "cgroup.events"), "populated 1\nfrozen 0\n");
@@ -270,12 +273,15 @@ function directFixture() {
 				writeFileSync(join(leaf, "cgroup.kill"), "");
 			}
 			try {
-				writeFileSync(
-					join(leaf, "cgroup.events"),
+				const events =
 					mode === "dup-populated"
 						? "populated 0\npopulated 1\nfrozen 0\n"
-						: "populated 0\nfrozen 0\n",
-				);
+						: mode === "bad-populated"
+							? "populated 2\nfrozen 0\n"
+							: mode === "missing-populated"
+								? "frozen 0\n"
+								: "populated 0\nfrozen 0\n";
+				writeFileSync(join(leaf, "cgroup.events"), events);
 			} catch {}
 		};
 		const watcher = setInterval(() => {
@@ -328,14 +334,18 @@ function directFixture() {
 			subuidBase: 100000,
 			stateRoot,
 			spawnProcess: fakeSpawn(mode),
-			timeouts: { readyTimeoutMs: 1500, stopGraceMs: 800 },
+			timeouts: {
+				readyTimeoutMs: 1500,
+				stopGraceMs: 800,
+				leafEmptyTimeoutMs: 400,
+			},
 			...extra,
 		}).finally(() => {
 			db.close();
 		});
 	};
 	const cleanup = () => rmSync(base, { recursive: true, force: true });
-	return { base, workspaceRoot, input, run, cleanup };
+	return { base, workspaceRoot, input, run, cleanup, spawnState };
 }
 
 test("direct driver happy path: candidate, stopped, unqualified unknown recorded", async () => {
@@ -390,12 +400,35 @@ test("direct driver pre-existing leaf fails closed before spawn", async () => {
 	expect(result.stopped).toBe(false);
 	expect(result.failure).toBe("cleanup");
 	expect(result.candidate).toBeNull();
+	expect(f.spawnState.called).toBe(false);
+	expect(
+		readFileSync(join(f.base, "sysfs/loom-direct-leaf/cgroup.events"), "utf8"),
+	).toBe("populated 1\nfrozen 0\n");
+	expect(existsSync(join(f.base, "sysfs/loom-direct-leaf/cgroup.kill"))).toBe(
+		false,
+	);
 	f.cleanup();
 });
 
 test("direct driver duplicate populated lines never read as empty", async () => {
 	const f = directFixture();
 	const result = await f.run("dup-populated");
+	expect(result.stopped).toBe(false);
+	expect(result.failure).toBe("cleanup");
+	f.cleanup();
+});
+
+test("direct driver malformed populated value never reads as empty", async () => {
+	const f = directFixture();
+	const result = await f.run("bad-populated");
+	expect(result.stopped).toBe(false);
+	expect(result.failure).toBe("cleanup");
+	f.cleanup();
+});
+
+test("direct driver missing populated line never reads as empty", async () => {
+	const f = directFixture();
+	const result = await f.run("missing-populated");
 	expect(result.stopped).toBe(false);
 	expect(result.failure).toBe("cleanup");
 	f.cleanup();

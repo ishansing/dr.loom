@@ -275,6 +275,6175 @@ high-risk taxonomy and audit retention (`research/phase-1/06-r11-audit-vocabular
 
 ## Active phase specification
 
+### 1. Phase Objective & Scope
+
+**Owner decisions execution — 2026-12-11:** owner Decision 1 (scan Option 2)
+and Decision 2 (accept ADR-031, amend ADR-006) recorded; mount attempt still
+blocked in agent session (polkit/no tty), so WP-2b-3 pass-path remains an
+explicit acceptance condition, not claimed. Typo + stale Uncommitted markers
+cleaned in the same docs slice.
+
+**Decision brief — 2026-12-11:** owner “commit and continue” after WP-2b-5
+selects consolidating WP-0/WP-1/WP-2 evidence into an owner decision brief
+(ADR-031 acceptance + scan acceptance policy options). Advisory only: no
+ADR/policy adoption, code, probe or status change.
+
+**G2 CLOSED (offline direct-crun profile) — 2026-12-12:** owner approved
+REV-50801a3 + `58b1c86` fixes, signed dispositions on all packet reviews
+(agent-recorded per instruction), and recorded G2 closure under the
+revised Option-2 exit criteria (decisions.md). P3 entry gate carries
+provider runs, egress, linger/second-host, rows 4–5 remainders.
+
+**WP-2b-10 CLI recovery wiring — 2026-12-12:** owner human-review verdict
+accepts `5240dce` as accurate offline milestone, G2 held open pending
+owner decisions + secret scan/CLI wiring. Wire `recoverDirectDomain` into
+owned CLI `recover` command; enforce `/sys/fs/cgroup` parent in recovery
+(fake seam test-only); `controllerGone` supervisor-attested via CLI flag.
+Run pinned gitleaks. Step-8 choice (report60) and linger scope remain
+owner decisions, recorded pending — not decided by agent.
+
+**WP-2b-9 drain-proof tightening — 2026-12-12:** owner “start” on the G2
+plan step 1. Disappearance-as-drain now requires removal evidence on the
+anchored fd (events lookup ENOENT/ENODEV + pathname ENOENT + fd symlink
+` (deleted)`), not merely unreadable+missing; `recoverDirectDomain`
+refuses unless caller attests `controllerGone:true`. Lab: normal eval +
+actual Loom recovery after killing the driver process.
+
+**WP-2b-8 leaf identity persistence + recovery — 2026-12-12:** owner reported
+human review complete and directed push + continue. Step 1 (blocker 2):
+persist leaf dev+ino in the `started` evidenceRef; add stop-only
+`recoverDirectDomain` (identity-verified anchored drain, records `unknown`
+recovered-stopped observation; no quiescence/fence release, workspace stays
+non-reusable while unresolved).
+
+**WP-2b-7 anchored stop proof — 2026-12-12:** owner approved the G2-closure
+plan step 1: finish WP-2b-6 by removing the pathname fallback — anchoring is
+mandatory, all leaf reads/writes go through the held dirfd
+(`/proc/self/fd/<fd>/…`), and unanchorable launches fail closed
+(`cleanup`, never stopped). Supersedes the WP-2b-6 best-effort fallback note.
+
+**WP-2b-6 retained leaf identity — 2026-12-11:** owner “continue” after the
+WP-2b-3 lab pass selects hardening the driver stop proof: anchor the cgroup
+leaf (dev+ino via held dirfd) at creation; a recreated/mismatched leaf never
+counts as stopped and is never removed by the driver. Test-first; lab eval
+re-run with mounted workspace.
+
+**WP-2b-5 lab-eval pinning — 2026-12-11:** owner “commit and continue” after
+WP-1h selects hardening the lab eval caller: expected rootfs-manifest and
+seccomp hashes are explicit env pins (not computed from the supplied paths),
+used as the admitted digest/seccomp pin so driver preflight verifies them.
+Eval-only change; still mount-blocked here.
+
+**WP-1h reproducible rootfs build — 2026-12-11:** owner “commit and continue”
+after WP-2b-4 selects codifying the manual WP-1d/e/g pipeline into
+`scripts/build-direct-rootfs.ts` (pinned digest fetch/verify, unpack, apt
+upgrade in mapped userns, verified-Bun overlay, hygiene strip, manifest) and
+proving it reproduces the WP-1g manifest. No repo runtime code change.
+
+**WP-2b-4 artifact pinning — 2026-12-11:** owner “commit and continue” after
+WP-1g selects driver integrity binding: preflight recomputes the artifact
+rootfs manifest and requires it to equal the admitted `artifactDigest`
+(optional seccomp canonical-hash pin likewise), before admission. Test-first.
+
+**WP-1g rootfs hygiene — 2026-12-11:** owner “commit and continue” after WP-1f
+selects artifact hygiene: strip apt state/logs and host resolv.conf from a
+copy of the refreshed rootfs, rescan (expect unchanged findings), re-trial
+driver. No policy/code/schema change.
+
+**WP-1f seccomp minimization — 2026-12-11:** owner “commit and continue” after
+WP-2b-3 selects empirical profile pruning: greedy ALLOW-group removal against
+the WP-1b crun trial (normal flow must pass; clone3 stays blocked), producing
+a hash-pinned minimized profile. No repo code change; trial state in /tmp.
+
+**WP-2b-3 workspace validation — 2026-12-11:** owner “commit and continue”
+after WP-1e selects porting ext4 workspace-mount validation into the direct
+driver preflight (real spawns require mount+image proof; fake-spawn tests
+skip). Lab pass-path may block on loop-mount authorization — recorded if so.
+
+**WP-1e package refresh — 2026-12-11:** owner “commit and continue” after
+WP-1d selects the refresh gate: Debian pin unchanged (rechecked), so upgrade
+a copy of the WP-1d rootfs via rootless apt in a user+mount namespace, rescan
+with the frozen DB, and re-trial the driver. No acceptance policy adopted.
+
+**WP-1d package-carrying base — 2026-12-11:** owner “commit and continue” after
+WP-1c selects the coverage prerequisite: digest-pin Debian-slim amd64 from
+Docker Hub registry content hashes, unpack layer(s) in throwaway state,
+overlay verified Bun 1.4.4 + 65532 entries, rescan with the frozen DB and
+re-trial the driver. No acceptance policy, install or repo code change.
+
+**WP-1c vulnerability scan — 2026-12-11:** owner “commit and continue” after
+WP-2b-2 selects the scan gate: pinned Trivy binary + frozen DB in throwaway
+state, full-inventory scan of the WP-1a rootfs per corrected report43.
+No acceptance policy adopted; findings recorded raw.
+
+**WP-2b-2 direct driver — 2026-12-11:** owner “push and continue” selects the
+supervision driver: `runDirectDomain` (preflight, v2 admission, bundle write,
+crun spawn, pipe supervision with 100 ms writeGate, leaf-kill stop proof,
+unqualified recording) with portable fake-launcher tests and a gated lab eval.
+No schema change; Docker paths unchanged and reject v2.
+
+**WP-2b-1 bundle builder — 2026-12-11:** owner “commit and continue” after
+WP-2a selects the pure OCI bundle-config builder for the direct driver
+(`src/runner-direct.ts`), test-first. No process launch, bundle writes, driver
+supervision or schema change in this slice.
+
+**WP-2a store profile-v2 — 2026-12-11:** owner “commit and continue” after
+WP-1b selects the test-first store extension: additive profile/schema v2 for
+direct-crun domains (backend, artifact digest, cgroup locator, per-backend
+endpoint), v1 fully backward-compatible. No driver, launcher or scan change.
+
+**WP-1b seccomp profile — 2026-12-11:** owner “commit and continue” after
+WP-1a selects the seccomp gate: pin a Docker-default-derived OCI seccomp
+profile by hash, trial it on the verified rootfs (normal flow passes,
+`clone3` probe denied ENOSYS vs EINVAL control). No scanner/code/schema change.
+
+**WP-1a provenance/rootfs — 2026-12-11:** owner “commit and continue” after
+WP-0b selects provenance-first artifact work: fetch official Bun 1.4.4 release
+asset + signature, pin the signing-key fingerprint from official sources,
+verify offline in throwaway GNUPG home, assemble minimal rootfs under
+`/tmp/opencode`, and trial UID 65532 mapping. Scan/seccomp remain later gates.
+
+**WP-0b spike — 2026-12-11:** owner “commit and continue” after readiness
+selects the bounded spike: synthetic worker in a throwaway rootless-crun
+bundle under `/tmp/opencode`, proving spawn/ready, detached-descendant kill,
+controller-stop recovery inputs and report44 numeric gates. No `src/`, schema,
+image/workspace lab state or ADR-status change; evidence in report46.
+
+**Readiness concerns — 2026-12-11:** owner directs working the seven verified
+readiness concerns (store v2, ADR/report44 sync, WP-1 maintenance, portability,
+I/O heartbeat, numeric gates, egress deferral). Docs/design slice only: sync
+rationale texts and record decisions; no spike, code, schema or status change.
+
+**WP-0a review corrections — 2026-12-11:** owner requests committing the
+[dbfbf38 review](research/reviews/2026-12-11-p2-feasibility-dbfbf38.md) and
+fixing R-001–R-004 plus parent identity/collect findings. Docs hygiene and
+evidence precision only; no reprobe, install, launch, spike or status change.
+
+**WP-0a read-only feasibility check — 2026-12-11:** step 1 only (metadata/API probes in [report45](research/pi/45-p2-direct-sandbox-feasibility.md)); no installs, launches, spike, code, ADR-006/031 status or G2 change.
+
+**Scan-research corrections — 2026-12-10:** owner requests committing the
+review and fixing R-001–R-004. Correct report43 and linked contract/plan
+wording only: full inventory before separately approved acceptance policy,
+freshness enforcement, trusted configuration and durable replacement sources.
+No installation, scan, layer pull, runtime change or qualification approval.
+
+**Direct-sandbox workaround plan — 2026-12-10:** user requested documenting
+the recommended workaround approach for implementation. Define an ordered
+design-only plan (`report44` + Proposed `ADR-031`) bypassing `Bun #50322`,
+`Moby #54399`, and unsigned `oven/bun:1.4.4-slim` via a direct-child R-15
+sandbox (`Firecracker + jailer` if `/dev/kvm` exists, else direct `crun`/
+namespaces + cgroup v2) and GPG-signed Bun binary rootfs/image build. Docs
+only: no code, host probing, dependency, schema, or `G2` authority change.
+
+**Vulnerability-scan research — 2026-12-10:** “commit and continue” after the
+CLI audit selects source-only research on scanning `oven/bun:1.4.4-slim` by
+digest (scanner policy, DB freshness, offline limits). No scanner install,
+image pull, container run or trust decision; record procedure/blocker in
+report43.
+
+**CLI audit verb — 2026-12-09:** owner “continue” selects the recommended next
+slice: expose the read-only audit as `loom audit --db PATH [--json]` (absent DB
+creates nothing). No stop/dispatch argument, schema or launcher change.
+
+**Startup audit implementation — 2026-12-09:** “commit and continue” after
+report42 selects the smallest slice: a read-only store-level unresolved-domain
+audit projection with tests. No CLI verb, launcher dispatch, schema or backend
+contact; explicit stop-only remains the only recovery effect.
+
+**Startup-reconciliation design — 2026-12-09:** “commit and continue” after
+report41 selects a design-only contract for production startup reconciliation.
+Define audit/fence/stop-only behavior reusing existing semantics; no automatic
+recovery implementation, CLI verb, schema change or live dispatch. Native
+admission stays blocked on upstream transport evidence regardless of design.
+
+**Approved image-signature research — 2026-12-09:** owner selects source-only
+research on verifying the `oven/bun:1.4.4-slim` provenance attestation
+(Sigstore/cosign policy, signing identity, offline limits). No tool install,
+image pull, container run, dependency re-pin or trust decision. Record a
+bounded verification procedure or explicit blocker in report41.
+
+**Approved upstream publication — 2026-12-09:** owner approves publishing both
+sanitized report40 maintainer questions (Bun same-socket credentials/ownership;
+Moby initialized-client evidence) after the collaboration-readiness merge.
+Publication only: no upstream patch/code, dependency re-pin, runtime change or
+gate waiver. Record issue links/states in SPEC/decisions.
+
+**Approved upstream-contract continuation — 2026-11-04:** owner “commit and
+continue” commits report39 as `676e15c` and selects the offered direction2:
+source-only upstream-supported evidence-contract assessment/draft. Check relevant
+existing public requests before drafting a minimal capability ask. No publication,
+upstream patch, implementation, dependency/runtime change or physical allowance.
+
+**Approved Bun transport audit — 2026-11-04:** owner “start with 1” selects one
+bounded source-only audit after `d695ccb`: Bun native FD adoption/ownership and
+HTTP agent/request/attach lifecycle at the recorded revision. Stop if qualification
+requires private internals, unproved handoff or a substantial custom bridge. No
+implementation, upstream submission, runtime change or physical experiment.
+
+**Approved acquisition-design continuation — 2026-11-04:** owner “commit and
+continue” commits report37 as `3eab2ec` and continues the owned-platform supported
+acquisition design (not an upstream change). Evaluate concrete launch provenance
+and actual-request connection evidence; return supported construction or explicit
+blocker. No implementation, platform/mode adoption, physical or live allowance.
+
+**Approved evidence-contract continuation — 2026-11-04:** owner “commit and
+continue” commits report36 as `ff57e61` and selects the proposed owned-launch/
+mode/health evidence contract. Draft evidence ownership, dispatch validity,
+invalidation/recovery/refusal and future acceptance cases; no implementation,
+topology/contract adoption, physical experiment or new live allowance.
+
+**Approved embedded-candidate assessment — 2026-11-04:** owner “Start with the
+recommended approach” selects source-only experimental embedded-containerd
+assessment after `a612c20`. Assess build inclusion, rootless compatibility,
+failure/recovery and proposed observer-contract changes. Not mode/ownership
+adoption, contract amendment, artifact inspection, provisioning or implementation.
+
+**Source-only ownership-feasibility continuation — 2026-10-31:** owner “continue”
+after design commit `40a28c4` selects further source-only feasibility, not adoption
+of Proposed ADR-029. Check rootless wrapper/manager identity and managed/external/
+embedded topology evidence against report34's proof obligations. No selected mode,
+provisioning, runtime/manager query, process/FD/socket inspection or implementation.
+
+**Approved ownership/recovery design review — 2026-10-31:** owner “yes” selects
+the proposed design-only review after report33 commit `08cdccb`. Retain rootless
+Docker29.9.2/API1.56; compare platform-managed runtime ownership with direct Loom
+supervision and unchanged attach. Recommend a seam and recovery contract, not a
+runtime migration or identity waiver. No implementation, service/unit creation,
+manager query, live inspection/request, start/stop/restart or provisioning.
+
+**Approved transport-peer feasibility review — 2026-10-31:** owner “yes” approves
+the proposed source-only search for a supported way to correlate dockerd's actual
+downstream transport peer, or an explicit blocker within existing limits. Report32
+committed as `e9cfd67`; its one live allowance is consumed. No live API/proc/FD/
+socket/runtime inspection, new probe connection, implementation or lifecycle.
+
+**Approved API metadata diagnostic — 2026-10-30:** owner “commit and start”
+commits research30/31 as `1fdbf67` and selects the proposed one-request metadata
+diagnostic, including transient receipt of the full bounded `/info` response.
+Reuse the exact controller-view Docker Unix endpoint selection already exercised
+in research29 (fixed `/run/user/<controller-uid>/docker.sock`, no context/env/cache
+lookup). One connection/GET `/v1.56/info` only after offline tests and daemon
+reanchoring; any precondition refusal stops without fallback. No containerd dial.
+
+**Approved association-plan start — 2026-10-30:** owner “Start” selects the
+proposed source-only next course: correct prior-art overclaims, trace the selected
+Moby daemon→client endpoint→server identity chain, and specify a minimal future
+diagnostic or an explicit blocker. No live retry, runtime/proc/PID-file/socket/
+cgroup/worker read, collector implementation or supervision redesign is approved.
+
+**Approved PID/process-identity prior-art research — 2026-10-30:** owner requests
+research on the PID association problem and how comparable open-source harnesses
+(OMP, OpenCode) handle child-process identity, cancellation and orphan recovery.
+Research-only: no runtime/PID-file/proc read, no new locator attempt, no
+implementation, dependency, provider or lifecycle change. Output informs a later
+design decision; it does not authorize one.
+
+**Approved default-derived diagnostic — 2026-10-30:** owner “commit and continue”
+commits research28 and selects its next default-derived candidate option. Permit
+one further bounded read-only diagnostic despite explicitly unknown startup
+configuration history: only an absent non-explicit default config path may select
+the actual launch-environment-derived locator candidate. No assertion that defaults
+were effective; no other guard waived, guessed alternatives or automatic retries.
+
+**Approved locator discovery — 2026-10-30:** owner “start” approves the immediately
+proposed narrow read-only discovery of effective exec-root/filesystem view followed
+by one bounded PID-file read and guarded candidate identity check. This supersedes
+the owner-supplied-path requirement only for this discovery attempt. No guessed
+path sequence, thread/process walk, worker inspection or runtime changes. Stop on
+ambiguity; G2 and all reuse/reset/action fences remain open/unchanged.
+
+**Locator-plan continuation — 2026-10-30:** owner “commit and continue” commits
+the256-bound result as `14fa21c`. Source-only planning for an alternative single
+containerd PID-file locator, without another process walk/limit increase. Establish
+exact pinned Moby/containerd path/writer semantics and the smallest future approval
+scope; no actual PID-file/runtime/worker read or retry is authorized by this plan.
+
+**Approved256-thread retry — 2026-10-30:** owner “commit and continue(Approved)”
+commits research25 as `5cce786` and explicitly approves the proposed single
+read-only retry with256 daemon thread entries, unchanged16 direct-child IDs and
+all prior exclusions. Preserve64-bound failure; no automatic further retry or
+bound increase. Diagnostic daemon→containerd association only, not worker/native
+observer, full runtime selection or G2 approval.
+
+**Approved daemon→containerd diagnostic — 2026-10-30:** owner selected “Check
+containerd” after archive report commit `be19fc2`. Reanchor the selected rootless
+socket peer, bound inspection to64 daemon thread entries/16 direct-child IDs,
+then fingerprint one same-owner, parent/identity-rechecked containerd candidate
+against verified archive bytes. Skip other children. No arguments/environment/
+memory, worker handles, shim/runc inspection, signal/config/container lifecycle.
+Result is diagnostic association, not full runtime selection or G2 authority.
+
+**Approved bounded archive verification — 2026-10-30:** owner selected “Verify
+archives” after report23 commit `6254b25`. Download only exact official Linux
+x86_64 Docker29.9.2 and rootless-extras29.9.2 archives, verify recorded SHA256/size,
+then stream-hash selected regular members against research22's recorded artifact
+hashes. No fresh runtime process/executable inspection, filesystem member extraction, install,
+execution, worker/daemon access or lifecycle. Byte continuity is not signature,
+reproducibility or active runtime-selection proof.
+
+**Publisher-metadata continuation — 2026-10-30:** owner “commit and continue”
+commits the verified artifact report as `c57fc78`. Research first-party publication
+metadata for exact Docker/static-rootless-extras29.9.2 bundles and the historical
+recorded SHA256 values. Source/docs/small metadata and archive HEAD only; no archive
+GET/body, extraction, caches, installs, daemon/runtime/worker access or lifecycle.
+No active runtime/source-build/member-byte qualification is inferred.
+
+**Approved daemon/runtime provenance check:** owner explicitly approved the
+proposed read-only check after `aa0a6bb`. Recheck selected rootless socket version
+and diagnostic daemon executable association, compare controller-visible and
+daemon-root-visible runtime artifacts, extract only whitelisted offline build
+metadata/package ownership. No worker handles/process enumeration, container
+inspection or lifecycle; native observer remains disabled and G2 remains open.
+
+**Approved Unix stream support:** owner answered “do what you recommend” to narrow
+nonblocking AF_UNIX/SOCK_STREAM admission alongside FIFOs. Implement at the existing
+synthetic read_from seam; reject datagram/seqpacket/Internet/unconnected sockets
+and blocking descriptors. Retain deadlines/EOF/poisoning and disabled native CLI.
+No dialing/listening, pipe bridge, worker/daemon access or native lifecycle.
+
+**Synthetic sender continuation:** owner “commit and continue” commits boundary
+coverage as `1162e0d`. Qualify the existing contract's FileSink write/end path
+against the reader using only a private Bun parent and self-owned Python child.
+Test fragmented acquire, host confirmation after the synthetic acquire reply,
+EOF after confirm, and missing EOF timing out. Native CLI remains disabled;
+this is control transport evidence, not worker acquisition or a native lifecycle.
+
+**Post-commit synthetic boundary checks:** owner “commit and continue” commits
+the verified reader as `665e5ce`. Continue only at its existing `read_from` test
+seam: qualify two exactly8192-byte frames and expiration between acquire/confirm.
+No new behavior is requested; retain implementation unchanged if it already
+satisfies these cases. No native input handler, worker access or lifecycle.
+
+**Current continuation — bounded synthetic control input:** owner “commit and
+continue” commits the source trace as `a9b35da` and continues the already accepted
+host-only identity-protocol test seam. Extend the research decoder with bounded
+reads from a borrowed nonblocking control FD; test only self-owned pipes, a
+nonpipe negative fixture and scripted clock/OS results. Native CLI remains
+disabled. No daemon/worker/cgroup
+access, lifecycle, provenance waiver, runtime or authority change.
+
+**Current continuation — pinned Moby semantic trace (2026-10-29):** owner requested
+“continue” after `1bf0697`. Trace release-source inspect PID lifecycle and OCI
+cgroup construction at Moby0367cbeb49b9d98cb0b4f51e95f7b54b4803e76c. Source
+legwork only: no daemon requests, process/worker/cgroup inspection, executable
+reads, lifecycle, source execution, build, dependency/runtime or authority change.
+Separate release semantics from selected-artifact and kernel-view evidence.
+
+**Current continuation — selected artifact/distribution provenance:** owner
+requested “continue” after `6a7d44a`. Continue read-only: compare an anchored
+executable FD for the selected socket's reported daemon peer with the local
+packaged binary, and inspect exact-version official packaging records. This is
+diagnostic artifact evidence, not an atomic socket/handler identity or native
+worker admission proof. No worker/cgroup access, native implementation, lifecycle,
+source execution, package installation, credential/cache inspection or runtime change.
+
+**Current continuation — read-only backend provenance:** synthetic core committed
+as `226d00f` under owner “commit and continue”. Resolve the selected daemon's
+reported build revision and investigate release-specific inspect-PID/cgroup
+semantics against primary sources. Read-only selected `/version` and installed
+package/build metadata only; no worker/proc/cgroup acquisition, lifecycle, upgrade,
+provider/SDK use or native implementation. Synthetic/native authority is unchanged.
+
+**Current continuation — synthetic observer core:** owner “commit and continue”
+commits the test contract as `75347b1` and approves its synthetic-only first slice.
+Implement strict identity frames, kernel-snapshot consistency checks and independent
+pidfd/cgroup observation classification in the research probe, with in-memory
+stdlib self-tests. No native handler, process/cgroup access, real polling loop,
+Docker dispatch or permission/authority change. Previous design/acquisition records
+remain historical; unresolved provenance still prevents native qualification.
+
+**Current continuation — observer test-contract design:** corrected acquisition
+evidence committed as `53b2c93` under owner “commit and continue”. Prepare
+`docs/p2-kernel-observer-test-contract.md` only; historical acquisition allowances
+below are consumed. Define read-only worker identity/cgroup binding and retained-
+handle observations without granting quiescence, new execution or runtime authority.
+No implementation, container dispatch, process/cgroup inspection or phase change
+is performed by this design slice.
+
+**Current continuation — approved bounded observer:** after research commit
+`bd17c45`, owner answered “continue” to the explicit one-owned-container/test-only
+Python observer proposal. Approval covers existing synthetic launch/stop paths and
+at most10 seconds of observation, not runtime authority changes. First establish
+the identity/access prerequisite without dispatch: connect only the selected lab
+Unix endpoint, inspect kernel peer credentials and that exact peer's proc namespace
+handles. If acquisition is blocked, stop before spending the one lifecycle or
+writing speculative polling/integration code. Earlier records remain historical.
+
+**2026-10-28 continuation after `e48f31b`:** owner requested “continue” after the
+explicit corrected-acquisition/additional-lifecycle proposal. Authorize at most
+one additional existing synthetic lifecycle, not retries or authority changes.
+At sync, `/tmp/opencode` is empty and the old private harness/logs are unavailable;
+prior durable observer state and approved image exist, but the workspace is
+unmounted. Reconstruct a new harness revision and independently validate it;
+never present reconstruction as recovery of original bytes or old checks as fresh.
+Existing approval permits remounting the same image; no formatting/permission
+repair or ordinary-directory fallback. Stop on any unresolved prerequisite.
+
+Owner requested “commit and continue”; IPC/owned worker committed as `3ed86ee`
+on clean `feat/p2-isolated-runner`. Implement the first governed synthetic Docker
+create→attach→start→proposal→stop path over existing inventory/preflight/protocol.
+Qualify actual nonroot write/supervisor read and denied root/input writes on the
+approved rootless lab. No SDK/provider, general execution service, CLI, package,
+push, automatic action/task completion or G2 closure. Stopped-container metadata
+alone will NOT record quiescence: leave inventory unresolved until independent
+cleanup qualification/reconciliation is implemented.
+
+**Continuation after `20442be`:** owner requested “commit and continue”. Extend
+the existing owned access probe to qualify actual64 MiB tmpfs ENOSPC enforcement
+on `/tmp` and `/dev/shm` under unchanged profile1. Test-only continuation within
+offline P2, not a new runtime API/phase. No persistent-workspace fill, process
+pressure, host-memory OOM, resource-profile change or cleanup-state transition.
+
+**PID-cap continuation after `d68d832`:** owner again requested “commit and
+continue”. Within unchanged offline profile1, qualify actual cgroup PID denial
+using the existing owned access fixture. This continuation adds bounded in-domain
+child processes only; prior tmpfs slice's no-process-pressure scope is historical.
+No host process spawning by the probe, fork bomb, resource-limit increase,
+persistent-disk fill, host OOM, SDK/provider or cleanup-state transition.
+
+**Descendant-stop continuation after `b80b675`:** owner requested “commit and
+continue”. Add one actual-domain regression for a trusted detached, SIGTERM-
+ignoring descendant and bounded host-observed heartbeat shutdown. Test fixtures
+only; no cleanup/reconciliation API, quiescence recording, reuse/reset permission,
+SDK/provider, resource-profile or production change. This tests one known actor,
+not absence of all escaped processes or full G2 qualification.
+
+**Supervisor-crash continuation after `9f0849c`:** owner requested “commit and
+continue”. Add one actual post-start supervisor-SIGKILL/reopen regression using
+the existing bounded descendant fixture. Prove an active worker can outlive its
+controller, inventory/action uncertainty survives reopen, and successor admission
+remains fenced. Test-owned recovery cleanup independently proves identity before
+stop and records unknown only. No supported recovery API/service, lease revival,
+quiescence/reset/reuse/task completion, daemon restart, SDK/provider or G2 change.
+
+**Approved stop-only recovery continuation:** owner explicitly approved the
+proposed contract through the recovery-authority question. Implement one explicit
+trusted-supervisor stop operation as the existing nonroot user; root means Loom
+authority, never UID0. It may clean up unresolved already-bound domains after
+kill/lease loss or missing launch files, without create/start/adoption/deletion,
+extra budget, automatic startup work, quiescence/completion or reuse permission.
+
+**Active-worker refusal continuation after `5b67c49`:** owner requested “commit
+and continue”. Add actual active-worker coverage for temporary backend refusal
+and foreign inspect replies through the existing private Unix fault proxy, then
+explicit caller retry after restoring that same proxy. Test-only; no Docker daemon
+restart/reconfiguration, alternate backend, retry scheduler, authority expansion,
+new execution/adoption, budget draw, quiescence/reuse or production/provider change.
+
+**Lost-stop-reply continuation after `0a37304`:** owner requested “commit and
+continue”. Test an owned stop that executes on the actual backend but whose
+successful acknowledgement is discarded by the private proxy. Recovery must
+report uncertainty, not not-executed/successful task completion. Later explicit
+inspection of the same bound ID may observe stopped without sending another
+stop/create/start or drawing budget. Test-only; no daemon restart or authority,
+profile/schema, automatic retry/reuse/quiescence or provider change.
+
+### 2. Environment & Upstream State
+
+WP-0a environment: development host metadata (`Linux 7.3.6-17-omarchy`, UID `1000`, local Bun `1.4.5` vs CI `1.4.4`); not production-binding (see [report45](research/pi/45-p2-direct-sandbox-feasibility.md#L13-L43)).
+
+Decision brief uses existing report evidence/hashes and fresh public issue
+checks (Bun #50322 / Moby #54399 OPEN, no comments, 2026-12-11); no new
+host probes, installs or launches.
+
+WP-2b-10 touches `src/runner-direct.ts` (recovery parent enforcement),
+`src/cli.ts` (`recover` command), tests; gitleaks binary in /tmp only.
+
+WP-2b-9 touches `src/runner-direct.ts` (drain evidence + controllerGone gate)
+and `tests/runner-direct.test.ts`; lab scripts under /tmp only.
+
+WP-2b-8 touches `src/runner-direct.ts` (started evidenceRef + recovery export)
+and `tests/runner-direct.test.ts`. No schema/store change (identity rides the
+existing evidenceRef text).
+
+WP-2b-7 touches only `src/runner-direct.ts` stop proof (+ pinned lab re-run).
+
+WP-2b-6 touches only `src/runner-direct.ts` stop proof (+ lab re-run via sudo
+mount the owner authorized). No schema/store change.
+
+WP-2b-5 changes only `tests/evals/runner-direct.ts` env contract; no driver,
+store or schema change. Expected hashes are operator-supplied pins, never
+derived from the artifacts under test.
+
+WP-1h adds `scripts/build-direct-rootfs.ts` (+ tsconfig include) and runs it
+into throwaway output; network is limited to Docker Hub + Debian archives.
+
+WP-2b-4 adds hashing helpers + preflight checks in `src/runner-direct.ts`
+only; portable tests compute manifests over tmp fixtures. No schema change
+(artifactDigest already admitted+hash-bound).
+
+WP-1g operates on copies of the WP-1e refreshed rootfs under
+`/tmp/opencode/wp1g/`; WP-1d/WP-1e evidence trees stay pristine.
+
+WP-1f reuses the WP-1b harness/profile verbatim as the starting point;
+minimization trials run the synthetic worker only (no strace available).
+
+WP-2b-3 reuses `inspectWorkspace` from `runner.ts` (ext4 loop mount, 2 GiB
+image, offset/size checks); no new host state. Lab mount attempt via udisks
+is recorded verbatim if refused.
+
+WP-1e rechecks the debian:12-slim digest (unchanged), copies the WP-1d rootfs,
+and apt-upgrades the copy only (Debian archives via shared host netns).
+Frozen DB age is re-recorded at rescan.
+
+WP-1d downloads only the pinned Debian-slim manifest/config/layer blobs by
+digest from Docker Hub registry (sha256 verified per blob) into
+`/tmp/opencode/wp1d/`; reused DB cache from WP-1c stays frozen (age recorded).
+
+WP-1c installs nothing system-wide: pinned Trivy binary and DB cache live
+only under `/tmp/opencode/wp1scan/`; scan runs with an explicit minimal env.
+
+WP-2b-2 extends `src/runner-direct.ts` (driver + spawn seam), adds a fake
+direct worker fixture and a gated lab eval; portable tests use the seam, lab
+eval uses real crun only under explicit `LOOM_LAB_DIRECT_*` env.
+
+WP-2b-1 adds `src/runner-direct.ts` + index export and portable tests only;
+store/launcher/schema unchanged, no host/runtime contact.
+
+WP-2a touches only `src/store.ts` (+ index export if already exported),
+existing migration machinery and portable tests; no host/runtime contact.
+
+WP-1b fetches only Moby's pinned default seccomp profile JSON; profile is
+adapted to OCI form for x86_64 and hash-pinned in the bundle config.
+(clone3 EPERM-vs-EINVAL A/B probe; ptrace is allowed by this profile.)
+
+WP-1a downloads only the official Bun 1.4.4 linux-x64 asset/signature and the
+pinned public key by fingerprint; artifact pins Bun 1.4.4 (CI/profile anchor),
+not local 1.4.5.
+
+WP-0b runs only on this development host (crun 1.31, Bun 1.4.5 local) in
+disposable `/tmp/opencode` state; results bind that host/profile only and are
+not CI or production qualification.
+
+Readiness sources are in-tree code/docs plus report45's verified source set;
+no new host probes or CI/AppArmor experiments in this slice.
+
+WP-0a corrections reuse already-verified official sources recorded in report45's
+new source section; no new host probes. Sanitized evidence only.
+
+Re-fetch bounded official documentation at recorded revisions; retained
+replacement evidence cannot reconstruct missing historical delegate bodies.
+Documented scanner versions are not installed or selected dependencies.
+
+Workaround plan traces current `src/runner.ts`, `src/runner-launch.ts`,
+`src/store.ts`, `research/phase-2/19-r15-sandbox.md`, and `report33`–`43` on
+`feat/p2-isolated-runner`. Host `/dev/kvm`, cgroup v2 delegation, and
+`firecracker`/`crun` availability were not probed; `Bun #50322` and `Moby
+#54399` remain open without replies and `oven/bun:1.4.4-slim` stays unqualified.
+
+Scan research reuses verified registry digest facts only. Official
+Trivy/Grype/Sigstore-adjacent docs are evidence; current tool versions never
+prove the pinned image's vulnerability state without an executed scan.
+
+CLI audit uses the existing read-only store open path; portable tests only, no
+lab/backend contact. Help/usage and docs/cli.md updated with the verb.
+
+Audit implementation is portable store logic over existing inventory (no Docker
+lab/socket/process contact) and is verified by the synthetic test suite. Future
+CLI exposure needs its own scope decision.
+
+Design traces current launcher/store/CLI source on this branch only. No Docker
+lab, daemon, socket, process or runtime inspection; upstream Bun/Moby issues
+(50322/54399) remain open without replies at design time and are not treated
+as shipped contracts. Backend qualification prerequisites from report37/38
+still apply unchanged.
+
+Signature research reuses the verified registry facts (index/amd64 digests and
+attestation referrer recorded 2026-12-09) plus official Sigstore/Docker/BuildKit
+docs and the pinned Bun release workflow as public evidence. No cosign/other
+tool is installed or executed; no registry auth beyond anonymous pull-scope
+metadata already used. Current-main/workflow claims never prove the pinned
+release's signing path without revision binding.
+
+Publication re-checks dedup immediately before posting with authenticated `gh`
+search (bounded queries/results recorded); pinned Bun/Moby source facts stay
+unchanged and current issue state never proves shipped support. No credentials,
+local paths, configs or private logs are sent. Collaboration merge PR #7
+(`5b0f349`) is on `master`; P2 branch remains the working branch.
+
+Upstream contract separates pinned Bun/Moby baseline facts from current open/closed
+public issue/PR evidence; neither current main nor issue discussion proves shipped
+support. Reuse hash-checked source/scanner. Official public HTTPS only, no auth or
+credential/context/cache lookup, identity/no redirects/20-second operation timeout,
+256KiB/body; bounded query pages/explicit incomplete-search limits, no broad scrape.
+
+Bun audit pins `38afee6c84fcf48c0edb2466aa4b27d287a59c30` (recorded Bun1.4.4),
+not fresh installed/build proof; selected Docker/Pi/SDK/provider choices unchanged.
+Reuse hash-checked net/FFI source and scanner, fetch only missing official pinned
+files. Each public body <=256KiB, identity/no redirects/20-second operation timeout;
+refuse oversized bodies before use and record incomplete paths without widening.
+
+Acquisition design retains pinned Moby/runtime/provider/SDK selections and reuses
+hash-checked local evidence. Systemd reference must resolve a fixed tag to commit,
+be labeled reference-only and never assert installed capability/version. Any
+Python/kernel transport references are evidence, not permission to build a bridge.
+Bound public source reads to256KiB/body, identity/no redirects/20-second operation
+timeout; no source/build/install execution or artifact/host inventory query.
+
+Evidence-contract review reuses report36's hash-checked pinned Moby sources and
+scanner. Check only missing load-bearing config/reload/client-lifetime facts via
+bounded official pinned source (256KiB/body, identity/no redirects,20-second network
+operation timeout). No artifact/installed-config/runtime/manager inspection or
+source execution. Runtime/SDK/provider/dependency choices unchanged.
+
+Embedded assessment retains Docker29.9.2/API1.56, pinned Moby
+`0367cbeb49b9d98cb0b4f51e95f7b54b4803e76c` and its vendored dependencies;
+SDK1.4.0 remains uninstalled/providers disabled. Reuse hash-checked private source
+if present; bounded official pinned reads otherwise. Source build defaults/tests
+do not prove selected executable flags, compatibility or reproducibility.
+Prior temporary source/scanner directories are unavailable; no installed Gitleaks
+was found. Restore only the previously hash-pinned Gitleaks8.30.1/checksums into
+private evidence, not Loom dependencies: bounded20MiB archive/256KiB checksums,
+identity encoding/20-second operation timeout. Manually allow only HTTPS GitHub
+release→`release-assets.githubusercontent.com` redirect; never log signed URL.
+Execute the scanner only after both known hashes and archive member are verified.
+
+Reuse pinned Moby/vendored source and recorded RootlessKit3.3.0 revision
+`888c3189e9cdf34dcdb19011e1c7c34eb94b5393`. Any manager reference source must be
+identified as reference-only, not an installed-version/capability assertion. No
+runtime/library selection change, current-main substitution or source execution.
+
+Ownership review reuses repository launch/inventory/recovery source and pinned
+Moby/vendored evidence. Revalidate relevant upstream rootless startup/supervision
+semantics by bounded public source, not installed-service/config/cache discovery.
+No dependency/runtime/SDK/provider selection change. Manager capabilities and
+dedicated topology remain unqualified proposals, not observed host facts.
+
+Feasibility baseline remains SDK1.4.0 (uninstalled), Docker29.9.2/API1.56 and
+Moby `0367cbeb49b9d98cb0b4f51e95f7b54b4803e76c` including vendored containerd/gRPC.
+Previous temporary source copies are unavailable; re-fetch bounded relevant public
+source over HTTPS with identity encoding, no redirects, execution/install/vendor.
+Do not reinterpret current upstream main or research as selected-build evidence.
+
+API slice: retain selected Docker29.9.2/API1.56, archive-verified dockerd bytes and
+installed Python standard library. Reuse immutable private reader/helpers and
+verified-members input from research29 with one shared Blocked class. No dependency
+download/install, SDK/provider, upstream execution or daemon/runtime re-selection.
+
+Association plan retains Docker29.9.2/API1.56 and Moby commit
+`0367cbeb49b9d98cb0b4f51e95f7b54b4803e76c`; inspect its vendored client/dialer
+source, not current main. Source/build equivalence stays qualified by research24.
+Bounded public HTTPS source only; no package installation or runtime re-selection.
+
+Pinned exact revisions only, recorded per source. OMP is the Pi-derived harness
+`can1357/oh-my-pi`; OpenCode is the harness running this session. Neither is
+adopted as a Loom dependency by citing it. Local Moby/runtime facts remain those
+already recorded; no fresh host inspection.
+
+Reuse pinned Moby semantics, verified expected ELF bytes and exact prior collector
+copies. Reanchor daemon/root and reparse bounded allowlisted launch inputs; do not
+reuse historic PID/path values. Missing default config is current observation only,
+not startup absence. No new source/download/package/runtime version selection.
+
+Reanchor the same selected rootless endpoint and expected dockerd bytes using the
+preserved private diagnostic. Pinned Moby source owns flag/default/config semantics.
+Allow bounded in-memory launch metadata filtering solely for exec-root, config-file,
+external/embedded selection and default-path inputs; never print/persist raw argv,
+environment or config. No credential/cache inspection or live provider access.
+
+Use existing pinned Moby0367cbeb49b9d98cb0b4f51e95f7b54b4803e76c and relevant
+vendored/shipped containerd sources identified in research19–21. Report24 ties
+publisher bytes to dated artifact snapshots, not exact source-build or actual
+launch configuration. Defaults/flags/rootless environment and PID namespace views
+must stay conditional; do not infer a selected path from version text alone.
+
+Reuse the exact reviewed64-bound collector/helpers and verified archive-member
+snapshot in a new private directory. Change only the task-count guard and its
+boundary tests; keep20-second internal/35-second outer timeout, fixed selected
+socket, no HTTP/Go/download/cache/config/arguments/environment/memory reads.
+Original failed sources/results remain immutable; no fresh shim/runc/worker work.
+
+Use installed Linux/Python proc identity and pidfd APIs, existing anchored-reader/
+hash parsers, and immutable report24/private archive-member result as expected
+dockerd/containerd sizes/hashes. No Go, metadata execution or binary download.
+One no-HTTP Unix connection only. Check controller /proc/self PID agrees with
+os.getpid and daemon PID namespace before interpreting child IDs; blocked on
+view/permission/identity ambiguity or any bound exceeded. No fallback endpoint.
+
+Use exact download.docker.com URLs/filenames from research23, historical archive
+SHA values from G0 and previously anchored peer-directory hashes from research22's
+private result. These are dated snapshots, not freshly rechecked running binaries.
+Download caps:100MiB total, expected sizes86,374,273 and12,013,420 bytes; no redirect,
+alternate host/version or retry. Identity encoding, normal TLS verification, finite
+read/overall deadlines. Only parse an archive after size and whole-file SHA match.
+
+Inputs are immutable `c57fc78` research22 and G0 installation record: Docker archive
+SHA9ac22599… and extrasf2663b23… were recorded, not independently authenticated.
+Check current publisher records without claiming original download authenticity
+or equality to current members. Distinguish upstream release source/OCI image
+attestations, intended build recipes, HTTP metadata and exact static-file digests.
+Do not treat ETag/Last-Modified or reported revisions as SHA256/signed provenance.
+
+Prior facts are research19–21, not fresh evidence: selected29.9.2/API1.56, resolved
+Moby0367cbeb release, reported containerd2.4.2 dirty base and distinct peer/package
+daemon hashes. Revalidate with one no-HTTP peer/executable check and one
+GET /v1.56/version only; allow one additional zero-HTTP reanchoring connection
+for the selected executable-location follow-up below. Do not query /info/config/
+workers or read launch arguments/environment/credentials/caches. Offline existing
+Go metadata reader uses GOENV=off, local toolchain/no proxy/sumdb and a fresh
+private HOME, never executes inspected daemon/runtime binaries. GOTELEMETRY=off
+proved insufficient to stop local collection; record that failed assumption and
+verify explicit off mode in a separate private HOME before further tool execution.
+Only the collector-owned HOME may then receive an off mode guard for future runs;
+preserve initial local tool state and never read/change user telemetry/config.
+
+Installed Python socket.py delegates fileno construction to _socket without dup.
+Release CPythonv3.15.2 socketmodule.c detects family/type from that descriptor;
+init_sockobject can set nonblocking mode if a default socket timeout is configured.
+Refuse non-None default timeout before wrapping, never reset global defaults or
+FD flags; caller keeps descriptor and socket-default configuration stable during
+the call. Detach the temporary view in finally, never close it. Source semantics
+are revision evidence, not a reproducible-build claim for the installed binary.
+
+Installed FileSink declaration (`node_modules/bun-types/s3.d.ts`) returns byte
+count/promise from write/flush/end; end accepts an optional Error, not a payload.
+Use installed Bun/Python, explicit child environment, isolated Python import and
+only synthetic frames. No packages, SDK, daemon, credentials or runtime changes.
+
+Use installed Python stdlib nonblocking os.read/select.poll/time.monotonic and
+unittest fixtures; no new dependency. Existing protocol limits remain two8192-byte
+frames,100ms maximum poll slices, one non-extendable10-second absolute budget.
+Controller must end input after confirm; otherwise the second read times out.
+Recorded portable baseline201 tests/2,957 assertions at95.88%/91.73%; Python core
+baseline15 self-tests. Neither is native worker/handle evidence.
+
+Use immutable docker-v29.9.2 release commit resolved in research20, plus exact
+vendored client/source revisions where relevant. Previously reported containerd
+v2.4.2/runtime/package facts and peer/package hash mismatch are historical input,
+not freshly recollected. A matching release prefix or vendored client version is
+not actual server/shim/runtime artifact, namespace or cgroup-view equivalence.
+
+Use existing operator-owned rootless socket and installed stdlib pidfd/proc
+facilities for its daemon peer only. Revalidate peer UID, PID/starttime, executable
+FD identity and nonterminal pidfd around hashing; block races/missing access.
+Python does not expose SO_PEERPIDFD in this build; do not guess a socket option
+number or claim atomic peer-pidfd transfer. Package references must match observed
+docker1:29.9.2-1/containerd2.4.2-1; current main alone is insufficient.
+
+For provenance, freshly distinguish server-reported version/GitCommit from local
+package and embedded build metadata. Fixed selected rootless endpoint/API1.56;
+never read ambient Docker client config or raw environment/credentials. Resolve
+exact official revisions where possible; master snapshots cannot close the
+installed-release gap. Self-reported revision is not a byte-reproducible build proof.
+
+Use installed Python3.15.2 stdlib (`json`, `datetime`, `select`, `unittest`), no
+dependency install. Existing pinned kernel/Python semantics in research18 define
+the synthetic poll-mask cases; this slice does not revalidate a live worker or
+claim coverage of OS calls. Existing Bun1.4.4 portable baseline201 tests/2,957
+assertions at95.88% functions/91.73% lines; compare freshly executed portable gates.
+
+Contract baseline is the2026-10-28 recorded candidate-access success, not freshly
+rerun native evidence. Installed Docker release inspect-PID provenance and exact
+runtime cgroup binding remain open prerequisites; prior pinned kernel/Python
+research describes handle semantics, not a completed worker identity protocol.
+Reuse full `assertDomainContainer` (including restart/private namespace settings)
+for future native snapshots rather than duplicating or weakening its checks.
+
+Research baseline: recorded Linux7.2.8-9-omarchy, Python3.15.2, Bun1.4.4 and
+rootless Docker29.9.2/API1.56. Prior readable handles belong to the RootlessKit
+namespace keeper only, not a container init. Separate versioned source guarantees
+from untested worker permissions, identity bridging and cgroup removal behavior.
+Fresh read-only versions still match. Linux unix(7) SO_PEERCRED documents the
+credentials at connect/listen/socketpair time, not proof that the peer is the
+daemon or that inspect PID numbers share the controller namespace. Revalidate
+the executable and namespace identity or fail blocked; never substitute keeper.
+Fresh2026-10-28 versions remain unchanged. Revalidate native mount/backend/image;
+temporary scanner is also absent and must be restored at its previously pinned
+8.30.1 release/hashes outside Loom before document security gates can pass.
+
+Baseline portable193 tests/2,880 assertions,99.47% functions/96.69% lines; full
+plus mandatory physical preflight194 tests/2,901 assertions,100%/98.48%. Existing
+ext42 GiB workspace is currently mounted rw/nosuid/nodev, rootless Docker29.9.2/
+API1.56 and pinned Bun image remain selected. Namespace UID/GID65532 maps to
+host165531 in the observed namespace; recheck actual maps before scoped ACL
+provisioning. Official Engine1.56 create/attach/start/stop/inspect schemas rechecked:
+nonrecursive bind options, memory+swap semantics, private cgroup namespace and
+204/304 stop results. No runtime/package upgrade or ambient Docker client config.
+Continuation baseline: native216 tests/3,276 assertions,100% functions/98.61%
+lines; portable199/2,943,96.40%/91.76%; approved split gate passed at `20442be`.
+Use installed Bun1.4.4/Node-compatible `statfsSync`, fixed1 MiB write chunks and
+Linux tmpfs capacity/ENOSPC behavior; no dependency/API promotion.
+PID continuation baseline: native216 tests/3,277 assertions,100%/98.61%; portable
+199/2,943,96.40%/91.76%. Recheck selected image's fixed `/bin/sleep` via real owned
+execution and Linux cgroup-v2 `pids.events`/EAGAIN behavior before claiming proof.
+Descendant baseline: native216 tests/3,279 assertions,100%/98.61%; portable199/
+2,943,96.40%/91.76%. Installed Bun subprocess type documents `detached:true` as
+setsid/new session/process-group leader. Verify real session IDs in the fixed
+image; Linux pid_namespaces(7) describes namespace-init termination killing its
+remaining processes. No binary, dependency or kernel/daemon changes.
+Crash baseline: native217 tests/3,300 assertions,100%/98.60%; portable199/2,943,
+96.40%/91.76%. Reuse installed Bun subprocess owned-handle SIGKILL/exited semantics,
+existing SQLite reopen getters/unknown observation and native Engine inspect/stop.
+Revalidate ownership through generic physical preflight/image ID and existing
+`assertDomainOwner`, not caller PID or worker text. No new dependency assumptions.
+Recovery implementation baseline is `e112478`: native218 tests/3,319 assertions,
+100% functions/98.59% lines; portable199/2,943 at96.40%/91.76%. Reuse pinned
+Docker29.9.2/API1.56/image and installed native HTTP/store semantics. Revalidate
+selected endpoint/engine/image independently of launch-only filesystem readiness.
+Continuation baseline: native221 tests/3,454 assertions at100%/98.61%; portable201/
+2,957 at95.88%/91.73%; approved empty-/tmp portable/preflight202/2,978. Same installed
+Engine/Bun/image and existing HTTP503/ownership validation semantics, no dependency
+or upstream API change. Transport refusal is not a real daemon-crash experiment.
+Lost-reply baseline: native221/3,528 at100% functions/98.59% lines; portable201/
+2,957 and empty-/tmp portable/preflight202/2,978. Existing selected Engine stop
+204/304 and HTTP transport error semantics are exercised, not upgraded. Proxy
+closes only its response connection after an actual successful stop acknowledgement.
+
+### 3. Architecture & File Manifest
+
+WP-0a manifest: `research/pi/45-p2-direct-sandbox-feasibility.md`, `SPEC.md`, and `decisions.md` pointer only; no `src/`, tests, lockfile, or ADR-status changes.
+
+Decision-brief files: add `research/pi/56-p2-adr031-decision-brief.md`;
+SPEC/decisions pointers only.
+
+WP-2b-10 files: `src/runner-direct.ts`, `src/cli.ts`,
+`tests/runner-direct.test.ts`, `tests/cli.test.ts`, SPEC/decisions.
+
+WP-2b-9 files: `src/runner-direct.ts`, `tests/runner-direct.test.ts`,
+SPEC/decisions/report57. Lab state under mounted workspace + /tmp pins.
+
+WP-2b-8 files: `src/runner-direct.ts`, `tests/runner-direct.test.ts`,
+SPEC/decisions.
+
+WP-2b-7 files: `src/runner-direct.ts`, `tests/runner-direct.test.ts`,
+SPEC/decisions.
+
+WP-2b-6 files: `src/runner-direct.ts`, `tests/runner-direct.test.ts`,
+SPEC/decisions. Lab state only under the mounted workspace + pinned envs.
+
+WP-2b-5 files: `tests/evals/runner-direct.ts`, SPEC/decisions only.
+
+WP-1h files: `scripts/build-direct-rootfs.ts`, `tsconfig.json`,
+SPEC/decisions, report55. Outputs only under the script's --out/--cache dirs.
+
+WP-2b-4 files: `src/runner-direct.ts`, `tests/runner-direct.test.ts`,
+`tests/evals/runner-direct.ts`, SPEC/decisions.
+
+WP-1g files: stripped rootfs/scan/trial state only under
+`/tmp/opencode/wp1g/`; repo changes limited to report54, SPEC, decisions.
+
+WP-1f files: minimized profile/results only under `/tmp/opencode/wp1f/`;
+repo changes limited to report53, SPEC, decisions.
+
+WP-2b-3 files: `src/runner.ts` (export only), `src/runner-direct.ts`,
+`tests/runner-direct.test.ts`, `tests/evals/runner-direct.ts`, SPEC/decisions,
+report52.
+
+WP-1e files: upgraded rootfs copy/scan/trial state only under
+`/tmp/opencode/wp1e/`; WP-1d rootfs and scan evidence untouched.
+
+WP-1d files: base blobs/rootfs/scan/trial state only under
+`/tmp/opencode/wp1d/`; repo changes limited to report50, SPEC, decisions.
+
+WP-1c files: scanner/DB/results only under `/tmp/opencode/wp1scan/`; repo
+changes limited to report49, SPEC, decisions.
+
+WP-2b-2 files: `src/runner-direct.ts`, `tests/runner-direct.test.ts`,
+`tests/fixtures/direct-worker.ts`, `tests/evals/runner-direct.ts`, SPEC/
+decisions/report44 note. No store/schema/index changes.
+
+WP-2b-1 files: `src/runner-direct.ts`, `src/index.ts` export,
+`tests/runner-direct.test.ts`, SPEC/decisions, report44 status note.
+
+WP-2a files: `src/store.ts`, `tests/domains.test.ts` (and fixtures only if the
+migration harness needs a version bump), SPEC/decisions/report44 status note.
+
+WP-1b files: profile + trial state only under `/tmp/opencode/wp1b/`;
+repo changes limited to report48, SPEC, decisions.
+
+WP-1a files: downloads/GNUPG home/rootfs/trial state only under
+`/tmp/opencode/wp1a/`; repo changes limited to report47, SPEC, decisions.
+
+WP-0b files: spike harness/state only under `/tmp/opencode/wp0b-spike/`;
+repo changes limited to report46, SPEC and decisions pointer.
+
+Readiness files: `decisions.md` (ADR-031 text), report44, SPEC, decisions
+pointer. No `src/`/schema/lockfile edits — store v2 is designed here, built
+only after WP-0b proves binding semantics.
+
+WP-0a correction files: report45, SPEC, decisions only. Committed review stays
+unchanged; no code/tests/schema/lockfile/ADR-status edits.
+
+Correction files: report43 plus its new source ledger, SPEC, decisions,
+`docs/p2-offline-runner-contract.md` and report44's scan step. Preserve the
+committed review unchanged; no application, test, schema or lockfile changes.
+
+Add `research/pi/44-p2-direct-sandbox-workaround-plan.md`; update `SPEC.md`,
+`decisions.md` (Proposed `ADR-031`), and `docs/p2-kernel-observer-test-contract.md`
+pointer only. No `src/`, `tests/`, `package.json`, lockfile, or schema changes.
+
+Add `research/pi/43-p2-image-vulnerability-scan-research.md`; update SPEC,
+contract manifest row and decisions pointer only. No code/tests/lock changes.
+
+CLI files: `src/cli.ts` (audit command/allowed options/help), `tests/cli.test.ts`,
+`docs/cli.md`. No store/launcher/schema changes beyond the prior audit export.
+
+Implementation files: `src/store.ts` (audit projection), `src/index.ts` (export),
+`tests/domains.test.ts` (acceptance tests), plus SPEC/decisions records. No CLI,
+launcher, schema, config or lockfile changes.
+
+Add `research/pi/42-p2-startup-reconciliation-design.md`; update SPEC, observer
+pointer and decisions only. Parent traces `runner-launch.ts` admission/stop-only
+paths, store unresolved inventory and CLI surface. No code/tests/schema/config/
+lockfile changes.
+
+Add `research/pi/41-p2-image-signature-verification.md`; update SPEC, the P2
+contract manifest row and decisions pointer only. Delegate researches
+Sigstore/cosign policy privately; parent binds it to the pinned Bun release
+workflow and registry attestation facts. No code/tests/lock/config changes.
+
+Publication package: two upstream issues created from report40 drafts (bodies
+staged privately under `/tmp/opencode`), plus SPEC/decisions records of numbers,
+URLs and states. No repository code/tests/config/lock/unit changes and no
+custom endpoint/proxy/helper.
+
+Add `research/pi/40-p2-upstream-evidence-contract.md`; update SPEC/ADR-029/observer
+pointer only. Delegate Bun request dedup/support evidence, parent Moby construction
+versus introspection contract and independent verification; parent owns sanitized
+repo draft. New private0700/0600 `loom-upstream-contract`/`loom-upstream-delegate`
+under `/tmp/opencode`; existing docs/code/tests/config/lock/units/history unchanged.
+No issue/PR creation, custom endpoint/proxy, FFI/native helper or replacement runtime.
+
+Add `research/pi/39-p2-bun-transport-feasibility-audit.md`; update SPEC/ADR-029/
+observer pointer only. Research-skill delegate traces native descriptor path,
+parent HTTP agent/request/hijack and existing callers; parent checks evidence and
+owns final documents. New private0700/0600 `loom-bun-transport-audit` and
+`loom-bun-native-delegate` under `/tmp/opencode`; existing evidence/code/tests/
+exports/lock/config/schema/unit/runtime data unchanged. No native binding/helper.
+
+Add `research/pi/38-p2-owned-platform-acquisition-design.md`; update SPEC/ADR-029/
+observer pointer only. Delegate checks supported manager launch/identity metadata;
+parent traces pinned Moby ordinary/activation listeners and actual-request transport
+requirements, independently checks claims and owns final report. New private
+`/tmp/opencode/loom-acquisition-design` and delegate's actual directory
+`/tmp/opencode/loom-acquisition-delegate0700` (literal suffix), directory0700/
+files0600 evidence; preserve old docs/code/tests/config/lock/units/data unchanged.
+Delegate disclosed a harness-managed spool excerpt outside its directory; do not
+claim all harness storage was confined there. Recorded Bun1.4.4/`38afee6c8` may
+be resolved and read source-only for transport-interface feasibility, not inspected
+as a fresh installed-version fact. Refuse oversized type declarations/listings.
+
+Add `research/pi/37-p2-owned-runtime-evidence-contract.md`; update SPEC/ADR-029/
+observer pointer only. Parent traces existing backend/HTTP/launch/recovery seam and
+owns draft; research-skill delegate returns private config/reload/client facts,
+parent independently checks them. No code/test/schema/config/lock/unit/exports
+changes; preserve all tracked history and existing private evidence. New0700/0600
+working evidence under `/tmp/opencode/loom-evidence-contract` and delegate-only
+`/tmp/opencode/loom-contract-delegate`.
+
+Add `research/pi/36-p2-embedded-candidate-assessment.md`; update SPEC, ADR-029 and
+observer pointer only. Research-skill delegate investigates build/rootless/test
+evidence privately; parent traces recovery and contract consequences, checks critical
+claims and owns repository documents. New private0700/0600 evidence only. Preserve
+application/tests/config/lock/schema/units, existing reports and physical evidence.
+
+Add `research/pi/35-p2-owned-topology-feasibility.md`; update SPEC/ADR-029 and
+observer pointer only. Research-skill delegate returns private source evidence;
+parent owns final report and independently checks critical claims. New private
+0700/0600 source/manifests/validation under `/tmp/opencode`; all code/tests/lock/
+config/runtime/storage and historical reports unchanged. No manager abstraction,
+experimental feature activation, unit file, migration or schema.
+
+Design output: `research/pi/34-p2-runtime-ownership-recovery-design.md`, SPEC,
+new proposed ADR-029 and observer-contract pointer. Parent traces `runner.ts`,
+`runner-launch.ts`, store domain admission/history, tests/fixtures and exports;
+research-skill background delegate returns bounded source evidence only. Parent
+owns report/governance; new private0700/0600 notes/source/hash/validation evidence.
+No application/test/schema/lock/unit/config/CLI edits or upstream vendoring.
+
+Feasibility output: `research/pi/33-p2-transport-peer-feasibility.md`, SPEC,
+ADR-028 and minimal observer-contract pointer only. Research-skill background
+delegate returns evidence plus a Markdown note under new `/tmp/opencode` evidence;
+parent independently checks critical claims and owns the repository report. New
+private0700/0600 source/hash/validation records; preserve all existing reports,
+probe, protected review and synthetic/failure evidence. No application/test edits.
+
+New private0700 API evidence key,0600 collector/tests/copies/manifests. New
+`research/pi/32-p2-containerd-api-metadata.md`, SPEC/ADR-028 and observer pointer;
+no app/probe/CI/config/lock edits. Collector reuses pure identity/hash and trusted
+directory helpers, not prior collect() (which reads launch/locator metadata).
+Exact allowed reanchor reads: controller proc-self/PID view and namespace inode
+stats; selected endpoint/parent metadata+ACL; one SO_PEERCRED-selected daemon's
+proc stat/owner/ns, pidfd+own fdinfo, exe link/retained ELF size/hash. Recheck those
+same identities before request and after response. No daemon argv/env/root/config,
+task/children walk, containerd/worker/shim/runc or cgroup-file reads.
+
+Add `research/pi/31-p2-daemon-runtime-association-plan.md`; correct research30,
+SPEC/ADR-028 and the observer-contract pointer. Research delegates return evidence
+only; parent writes the report. No app/probe/test/lock/config/CI changes. Retain
+starting uncommitted documentation work and prior evidence unchanged.
+
+One new `research/pi/30-p2-process-identity-prior-art.md`, SPEC/ADR-028 and
+current observer contract pointer. Delegates may read upstream sources over bounded
+HTTPS; parent owns the report and governance. No repository application/probe/
+test/dependency/config/CI edits, no vendored upstream code.
+
+New `research/pi/29-p2-default-derived-locator-diagnostic.md`, SPEC/ADR-028 and
+current observer contract pointer. New private evidence copies prior collector/
+reader/helpers/verified input. Extend responsible path walker to retain a single
+missing-component sentinel only when explicitly allowed for default config; final
+rechecks must preserve absence and trusted parent identity. All locator/candidate
+and executable/proc/pidfd/ns/liveness guards stay unchanged. No app/probe edits.
+If diagnostic error reporting loses a structured refusal, preserve executed sources
+and investigate/correct only an offline copy; this does not authorize a live retry.
+
+New `research/pi/28-p2-approved-locator-discovery.md`, SPEC/ADR-028 and current
+observer contract pointer only. New private0700/0600 collector/evidence copies
+existing anchoring/hash/identity helpers; originals immutable. Discovery inputs are
+allowlisted and bounded; PID-file read is one derived path in one retained daemon
+root view, with ownership/write/ACL/no-symlink checks. No repository application,
+probe, dependency, configuration, CI or test-source change.
+
+Research-skill delegate writes only
+`research/pi/27-p2-containerd-locator-contract.md`; parent owns SPEC/ADR-028 and
+minimal contract pointer. No implementation or runtime collector. Preserve old
+64/256 failures, input/source hashes and original returned report under new private
+0700/0600 evidence. No app/probe/tests/dependencies/config/CI or prior report edits.
+
+New `research/pi/26-p2-daemon-containerd-retry.md`, SPEC/ADR-028 and minimal current
+contract pointer. Private copy only: approved256 task bound and synthetic65/256
+acceptance/257 refusal cases, same child-identity/hash/namespace/parent/liveness
+rechecks and16-child bound. No repo app/probe/test/schema/dependency/config/CI edits.
+New0700/0600 source/input/command/result evidence, never overwrite research25 proof.
+
+New parent report `research/pi/25-p2-daemon-containerd-association.md`, SPEC,
+ADR-028 and minimal contract pointer only. Private collector copies verified
+member result and reviewed pure peer helpers; new thread/direct-child parsers
+are assert-tested before live access. Read daemon task directory/children only,
+not system-wide proc. Stat child ownership first; only same-owner candidates
+get identity fields, and only containerd-role/executable matches get retained
+runtime identity handles. No repository implementation/test/dependency/CI changes.
+
+Parent owns new `research/pi/24-p2-static-bundle-member-verification.md`, SPEC,
+ADR-028 and a minimal contract evidence link. Private assert-based Python stdlib
+collector stores only the two raw archives/scripts/manifests in new0700 evidence
+with0600 files; tarfile streaming reads selected member data, never extract/extractall
+or member-path writes. Fixed names dockerd/containerd/shim/runc/rootlesskit only.
+No repository code/test/dependency/config/CI or existing runtime files change.
+
+Research-skill background source researcher writes only
+`research/pi/23-p2-static-bundle-publisher-metadata.md`; parent owns SPEC/ADR-028
+and a minimal contract pointer if warranted. Retain original researcher return,
+critical independent claim checks and command/source/result hashes under a new
+private0700 evidence key/0600 files. No probe/app/test/config/dependency/CI changes.
+
+New parent report `research/pi/22-p2-selected-runtime-artifacts.md`, SPEC and
+ADR-028 only; optional minimal contract evidence link after results. Private
+collector extends reviewed retained peer/build parsers, anchored daemon proc/
+pidfd/executable and bounded hash checks. Compare exact known paths for dockerd,
+containerd, containerd-shim-runc-v2, runc and rootlesskit under /usr/bin in controller
+and that daemon's anchored root, not a broad search or runtime-process walk.
+Read daemon/controller namespace identities only; path artifacts are not proven
+active dependencies. Keep scripts/source hashes/results in new0700/0600 evidence.
+If /usr/bin views match but the running peer still differs, the additional
+zero-HTTP check may classify that exact daemon executable's path without exposing
+it, query package ownership, and inspect only the same fixed runtime filenames in
+its anchored parent directory. Reject symlink traversal or changed peer identity;
+no directory enumeration, PATH/config/command-line scan.
+
+Extend only `research/pi/probes/p2-observer.py` admission and its inline self-tests;
+reuse existing poll/read/frame machinery. Temporary socket view uses explicit
+fileno (no new endpoint/dup), detects actual family/type and requires a peer, then
+detaches on acceptance/refusal/errors. Update SPEC/ADR-028/contract. Reuse a new
+copy of the retained Bun sender fixture with a new source snapshot; preserve all
+original failed evidence. No app/store/schema/export/dependency/config/CI changes.
+
+No repository code changes for sender qualification: a private assert-based Bun
+fixture plus isolated Python driver import the hash-recorded reader. Driver owns
+its stdin flags, while read_from still borrows without flag changes. Keep fixture,
+source copy/hash, command/exit logs in a new0700 durable lab directory/0600 files.
+Only SPEC, ADR-028 and observer-contract evidence notes may change.
+
+Extend `IdentityFrames` in `research/pi/probes/p2-observer.py`; same decoder/schema
+and self-test entry, no transport wrapper or generic OS adapter. `read_from` borrows
+one stable nonblocking FIFO FD, never opens/closes/duplicates it or changes its
+flags. Parent
+owns test-pipe lifetime. Update this scope, contract and ADR-028. No app/store/
+native fixture/config/export/dependency/CI change, stdin/native entry handler absent.
+
+Background primary-source researcher writes only
+`research/pi/21-p2-moby-pid-cgroup-trace.md`. Parent owns this scope, ADR-028
+continuation and minimal observer-contract clarification of release-semantics
+versus selected-build admission. No source/probe/test/fixture/package/CI change;
+preserve all prior reports and private evidence. No new runtime adapter or permit.
+
+New report `research/pi/20-p2-distribution-build-provenance.md`, this scope and
+ADR-028 only. Background researcher owns only that report's official packaging
+legwork; parent owns daemon-only local artifact comparison and evidence review.
+Private assert-checked collector/filtered hashes/command manifests stay in fresh
+0700 durable lab storage. Existing research19 and synthetic core remain unchanged.
+
+Research writes `research/pi/19-p2-backend-pid-provenance.md` plus this scope and
+ADR-028 evidence, not application/probe/test code. Research skill authorizes one
+background primary-source researcher assigned only that report. Parent gathers
+sanitized local facts and reviews returned claims. New private logs/manifests stay
+in fresh0700 durable lab evidence; no existing state/evidence overwritten.
+
+Add `research/pi/probes/p2-observer.py` with pure validation/classification helpers
+and its own `--self-test` entry point, matching existing research-probe placement.
+No-argument/other invocations return a safe native-unqualified classification and
+exit2 without reading stdin or opening handles. Update this scope, the test-contract
+status and ADR-028 staged-implementation evidence. No app/test-fixture/config/
+export/schema/package/CI change; no general filesystem or native observer adapter.
+
+This slice changes this active scope and adds one proposed test contract; append
+the significant staged-verification decision to existing ADR-028. Proposed future
+implementation belongs with existing research probes, not `src/`, SQLite, CLI,
+package scripts or public exports. Native fixture transport remains host-only;
+the module never receives DB write/stop authority or worker-selected cgroup paths.
+
+Current acquisition slice touches `research/pi/18-p2-kernel-observer-readiness.md`,
+`decisions.md` and this scope/evidence record. The temporary assert-based Python
+prerequisite script/evidence stays private under `/tmp/opencode`; no application,
+fixture/config/export/dependency change. Implement a persistent observer only
+after prerequisite identity/access proof, within the approved one-container bound.
+This continuation uses new private key `loom-observer-repeat-34scy6go` and durable
+lab evidence key `observer-tools-2rju6xlt`. Keep new scripts/check manifests/results
+in that new0700 durable evidence directory as well as temporary execution storage.
+No new application/test/fixture/config/export/dependency integration is planned
+before acquisition proof. Prior missing temporary artifacts remain unavailable.
+
+`src/runner.ts` remains preflight/native HTTP owner; extend its bounded JSON
+transport for fixed internal POSTs/empty204/304 replies, preserving GET behavior.
+`src/runner-launch.ts` owns fixed create payload, inspect ownership/config checks,
+and `runSyntheticDomain(db, context, launchInput, workspacePaths, policy)`.
+Snapshot all caller inputs. Real effects use fresh Date.now gates, never a supplied
+fixture clock. Preflight before admission; existing `admitDomain` atomically
+applies policy/budget/audit/inventory. Deny/ask executes no POST. Duplicate domain
+IDs reject, never resume/replay a start. Recheck deadline/live write gate directly
+before create/start and the host start command; no network await inside SQLite.
+Enforce the approved one-worker ceiling per authoritative store: atomically fence
+all unresolved domains, including disjoint roots, before executable admission.
+The generic metadata admission API remains unchanged; only the executable profile
+has this stricter ceiling. Native overlapping launch attempts may admit only one.
+The synthetic executable profile also requires an empty dedicated workspace both
+before admission and immediately before start. Preserve/reject existing files;
+never delete them to pass. This prevents ambient cwd config/preload input from
+escaping the sealed-worker startup contract. General physical preflight remains
+usable for inspecting nonempty evidence; only executable admission is stricter.
+The initial executable profile accepts trusted root supervisor authority only;
+reject grant authority before effects. Delegated launch needs a shared per-dispatch
+grant/policy revalidation contract without a second budget draw, not duplicated
+authorization logic in the launcher. Existing grant-aware metadata admission is
+unchanged and is not permission to bypass this executable-profile restriction.
+
+Create by stable `loom-<domainId>` name and labels binding domain/run/config hash.
+Profile1: exact digest,65532:65532, explicit `/usr/local/bin/bun --no-env-file
+/input/worker.ts`, `/workspace` cwd, explicit synthetic-only environment (no host
+environment), read-only rootfs/input, nonrecursive private bind mounts and no extra
+volumes/devices/privilege/ports. Network none, all capabilities dropped,
+no-new-privileges, private PID/IPC/cgroup namespace,2 CPUs,4 GiB memory with no
+swap,256 PIDs,64 MiB `/tmp` and `/dev/shm`, no Docker logs/restart/auto-removal.
+No ambient daemon runtime selection: explicitly bind the installed selected `runc`
+runtime (current default confirmed through native `/info`) and inspect it.
+Persist exact64-hex created ID before start. Inspect exact ID/name/image/labels and
+critical config before start. Foreign/corrupt ownership forbids stop; mismatched
+security config blocks start but permits stopping only independently owned IDs.
+
+Attach before start through native HTTP upgrade, no Docker CLI/config. Register
+bounded parser before resuming output. Ready10 seconds from start dispatch (not
+from a potentially delayed acknowledgment), absolute wall deadline,
+100ms live kill/lease/deadline checks. Ready permits only the fixed host start
+command after a fresh gate; candidate is proposal metadata only. A valid proposal
+gets the cooperative IPC stop command and2-second grace. Failed/poisoned sessions
+close immediately and use independently owned Docker SIGTERM/2-second/KILL cleanup;
+5-second bounded inspect. Malformed/late/stderr output is withheld, fails safely
+and requests cleanup. EOF requires parser.finish for a normal proposal; worker
+failure/nonzero exit must not become success. Return only safe classified failure,
+validated candidate metadata and stopped observation, never task completion.
+
+Late create/start/stop/unknown facts remain recordable after kill. Transport/create
+uncertainty, foreign collisions, daemon loss and unqualified cleanup remain unknown;
+never invent not-created/not-executed or retry. Even normal observed stop appends
+unknown/unqualified-cleanup, retaining workspace/reset fences and pending native
+action. No automated audit finish, lease renewal or reset. Cleanup never deletes
+containers/workspaces/evidence. Abrupt supervisor exit remains a recovery blocker
+until a later owned reconciliation implementation is qualified.
+
+`tests/runner-launch.test.ts`: fixed-payload/ownership/config and native Unix HTTP
+negative checks. `tests/evals/runner-domain.ts`: explicitly selected actual lab
+corpus, with durable synthetic DB/input evidence under an explicit operator-owned
+`LOOM_LAB_STATE` directory and new dedicated run directories on the capped mount.
+Only these new directories/files get named-user ACLs: mapped65532 gets read/execute
+input and rwx workspace; ordinary group/other get none. Default workspace ACL gives
+the supervisor read access; candidate mode must preserve that ACL's read mask.
+No chown, root helper, UID0 or world-writable fallback. Existing image/data untouched.
+An actual65532 candidate-write red reproduced supervisor EACCES:0600 zeroed the
+named-user ACL's effective read mask. Synthetic candidate mode0640 preserves the
+supervisor read mask while default ordinary-group/other ACL entries remain none;
+no existing file ACL is widened or repaired and no recursive change is performed.
+`tests/fixtures/runner-access-worker.ts` is an owned container-only access probe,
+refusing any runtime UID/GID other than65532 before filesystem probes; emits only
+the existing ready/proposal grammar and bounded synthetic candidate report.
+Existing worker mode/fixtures updated only if a failing real access test requires it.
+For the continuation, extend only `tests/fixtures/runner-access-worker.ts` and its
+existing actual-domain assertion in `tests/evals/runner-domain.ts`. After current
+identity/capability/cgroup checks and host start, validate each temp root is tmpfs
+with64 MiB capacity; exclusively create one synthetic file there. At most65
+one-MiB writes per mount using a single fixed buffer; require ENOSPC before any
+successful write above64 MiB and record bounded capacity/written/denied facts in the existing
+hash-bound candidate. No general probe API, arbitrary paths, raw exceptions,
+extra IPC frames or host-side execution of absolute-path writes.
+For PID continuation, reuse these same two fixture/assertion files. After existing
+identity/cgroup/tmpfs checks and host start, read local `pids.events max`, attempt
+at most256 fixed `/bin/sleep 30` children with no stdin/stdout/stderr pipes or
+inherited environment, and require EAGAIN plus an increased local max event count.
+Always SIGKILL only recorded owned child handles and await all their exit promises
+before candidate output. Report bounded limit/started/denied/events-increased/
+all-reaped facts; do not assume a fixed child count because threads count too.
+The supervisor's existing deadline/owned-stop remains the failure backstop.
+Capture each child's exit promise immediately after spawn, before saturation;
+deferred exit observation reproduced failure before reaping at the PID ceiling.
+Do not mask that failure with arbitrary sleeps, extra task headroom or a relaxed
+profile. Exact Bun internal cause remains a hypothesis, not an upstream finding.
+Add `tests/fixtures/runner-descendant-worker.ts`, a sealed self-contained trusted
+fixture executed only as65532 real/effective UID/GID. Parent uses existing fixed
+IPC grammar; after host start, spawns exactly one same-file child with detached
+session, fixed args/env and ignored stdio. Both register SIGTERM handlers and
+30-second timers. The child's live event loop bounds heartbeat lifetime; the
+parent timer does not bound a blocked synchronous IPC read (host supervision
+still owns that bound, and supervisor-crash recovery remains unqualified).
+Child appends at most1,500 single-byte heartbeat ticks and
+records numeric PID/parent/group/session facts. Parent verifies child readiness,
+binds the reported PID to its own child handle, sends that handle one SIGTERM;
+child appends a `T` marker and continues dot ticks, proving handler delivery and
+continued work. Child installs that handler before publishing readiness. Parent
+emits only a fixed candidate proposal, then ignores cooperative stop while alive.
+No worker-supplied PID is used for host signals/authority. Startup failure is
+owned-domain failure, not a reason to weaken the supervisor or adopt foreign state.
+
+`tests/evals/runner-domain.ts` adds the real test using existing prepare/launch:
+concurrently observe positive heartbeat growth before result, require forced-stop
+failure with stopped=true/withheld candidate, verify detached numeric session
+facts, then require unchanged heartbeat size over five100ms samples after stop.
+Persist only bounded synthetic observation/hash facts privately if needed. All
+domain inventory/action completion/reuse fences remain unchanged.
+Add `tests/fixtures/runner-supervisor.ts`, a test-only native controller driver
+reading one private synthetic launch envelope and opening the existing prepared
+store, then invoking existing `runSyntheticDomain`; ignore stdio, no ambient env
+or providers. `tests/evals/runner-domain.ts` writes that envelope mode0600, closes
+its initial DB handle, launches the driver by owned process handle, observes real
+heartbeat growth, SIGKILLs the driver, awaits its exit and reopens the same store.
+Reuse the existing heartbeat observer as a shared two-caller test helper without
+changing its bounded timeout/error behavior. Assert live growth continues after
+the crash, exact durable container ID/pending action/budget1/unresolved fence.
+
+Test-owned cleanup is a narrow local helper, not exported production recovery:
+read durable domain, generic preflight selected image/mount/worker, exact native
+inspect ownership check, append stop-requested, stop only that owned ID, inspect
+again and append unknown/unqualified cleanup. No uncertain create/start retry,
+foreign adoption, kill/reset or deletes. A finally path kills/awaits the test
+controller and attempts this cleanup once if not already attempted; failed or
+unprovable cleanup remains a named test failure, never silent best effort/reuse.
+
+For approved implementation, `src/runner.ts` exposes module-internal
+`preflightDomainBackend(endpoint)` returning validated imageId; full launch
+preflight still validates all prior input/workspace requirements and errors.
+`src/runner-launch.ts` adds `stopSyntheticDomain(db, {domainId, authority:{kind:
+"root"}})` returning existing domain/stopped/failure result fields. Clone/strictly
+validate input and reject delegated/extra authority before any effects; validate
+durable inventory, reject resolved/missing/corrupt records. Unbound records remain
+unknown with failure=unbound and no backend adoption/dispatch. Bound records get
+fresh backend/image proof and share private owned-stop implementation with live
+cleanup. Stop-requested persistence failure does not prevent proven-owned cleanup;
+inventory failure is never success. Every normal result retains unknown inventory
+and pending native action; failed final inventory writes throw a safe inventory
+error after effects. No caller-supplied endpoint/container ID/config/clock.
+
+Affected callers/tests: replace crash test's manual stop implementation with the
+new stop interface (keep finally cleanup); keep existing launch fault corpus and
+unit payload/ownership checks. `tests/runner.test.ts` covers backend validation
+without launch paths, `tests/runner-launch.test.ts` authority/input/missing-record
+rejection, and selected native eval covers intact/missing-path/kill/lease-loss,
+foreign/unbound/backend-fault/idempotent-stop/inventory-write failures. No schema,
+SDK/provider, dependency, public index or CLI export changes.
+This continuation modifies only `tests/evals/runner-domain.ts` and documentation.
+Extend the existing private backend fixture with a phase-local `setFault` and
+an unavailable mode returning503 without forwarding requests. Existing ownership
+mode changes only synthetic inspect response labels, never actual container config.
+Extend the current crash/recovery scenario loop with backend-outage and foreign-
+inspect cases after controller death. Real actor must keep advancing heartbeat
+after refused recovery; failed result preserves original bound ID, unknown state,
+pending action and successor fence. Assert no additional POST, raw sentinel body
+exposure, start or budget draw. Explicitly restore the same proxy, then use the
+existing recovery interface to stop the original domain; no new production helper.
+For lost reply, add one phase-local stop-disconnect proxy mode and one scenario
+to the same crash/recovery loop in `tests/evals/runner-domain.ts`; application and
+actor fixtures stay unchanged. Forward the one owned native stop, consume204/304
+then destroy the controller response instead of forwarding success. Require one
+stop POST and cleanup failure/stopped=false/unknown inventory, while independent
+read-only native state and five100ms heartbeat samples show this actor stopped.
+Keep the response-loss mode armed across the later explicit recovery call: only
+fresh GET inspection should be needed, no second stop/create/start. Persist bounded
+uncertain-stop/post-delta/native-observation facts in existing private result data.
+
+### 4. Test Plan & Coverage Matrix
+
+WP-0a validation: assert-based document/host-fact check on report45, links, ADR-031 `Proposed` status, and no code/test/lockfile edits; app tests N/A.
+
+Decision-brief validation: assert-based doc check (evidence matrix, options,
+recommendation, owner-only decisions enumerated; ADR-031 still Proposed; no
+adoption wording); links resolve; docs-only diff.
+
+WP-2b-10 tests: recovery refuses non-sysfs parent without fake seam;
+CLI `recover` refuses without `--controller-gone` (`interrupted`) and with
+non-sysfs parent (`backend`), JSON result, no writes on refusal.
+
+WP-2b-9 tests (test-first): moved-leaf (pathname gone, generation alive,
+malformed events) never drains; recovery refuses without `controllerGone`
+and on ambiguous disappearance; existing vanish/drain/refusal tests green.
+
+WP-2b-8 tests (test-first): started evidenceRef carries `leaf:<dev>:<ino>`;
+recovery drains a populated fake leaf only on identity match (records
+recovered-stopped `unknown`, domain stays unresolved); mismatched/missing
+leaf refuses with no kill and no recovered observation.
+
+WP-2b-7 tests (test-first): no-leaf fake must yield stopped=false/cleanup
+(anchor mandatory); recreated-leaf and happy paths unchanged green; pinned
+lab eval re-run on real crun must pass.
+
+WP-2b-6 tests (test-first): recreated-leaf fake must yield stopped=false/
+cleanup failure; existing happy/failure tests unchanged green; pinned lab
+eval re-run after remount must pass again.
+
+WP-2b-5 validation: lint/typecheck; eval without pins fails fast with the
+env contract; with pins it still blocks at the absent workspace mount
+(recorded). No portable test change (eval is lab-gated by design).
+
+WP-1h validation: script run produces manifest; equality with WP-1g
+`6883facd…` is the reproducibility proof (any drift explained line-by-line);
+rescan/driver trial only if manifest differs. Lint/typecheck cover script.
+
+WP-2b-4 tests (test-first): tampered rootfs and wrong seccomp pin reject
+`preflight` with zero admissions; correct pins pass existing driver tests;
+lab eval passes real pins (mount still blocked here, recorded).
+
+WP-1g validation: stripped-rootfs manifest hash recorded; rescan counts must
+match WP-1e (205, 0 fixable) or difference explained; driver trial passes.
+
+WP-1f validation: every kept removal has a passing trial; final profile
+re-trial shows normal flow + clone3 ENOSYS; removed-name list and canonical
+hash recorded in report53; groups only exercised by untested paths are
+flagged, not silently pruned without note.
+
+WP-2b-3 tests: real-mode driver without workspace opts and with bogus
+mount/image rejects preflight pre-admission; fake-spawn tests unchanged;
+lab eval records pass or mount-blocked evidence explicitly.
+
+WP-1e validation: apt exit codes recorded; new rootfs manifest hash; rescan
+counts compared against WP-1d baseline (256) with DB age stated; driver trial
+passes on upgraded rootfs or blocker recorded.
+
+WP-1d validation: every blob SHA-256 equals its descriptor; rootfs manifest
+hash recorded; rescan JSON counted against report50; driver lab eval passes
+on the new rootfs. Layer unpack uses safe extraction (no absolute/traversal).
+
+WP-1c validation: binary SHA-256 vs release checksums, DB metadata/hash
+recorded before scan, scan JSON parsed and counted against report49, scan
+exit code recorded; no severity/fixed filtering of the inventory.
+
+WP-2b-2 tests (test-first, fake launcher): happy candidate+stop, early worker
+exit, ready-timeout kill, v1 rejection; lab eval asserts real-crun candidate,
+UID-65532 ownership and leaf teardown. Full portable suite must stay green.
+
+WP-2b-1 tests (test-first): exact OCI config shape for an admitted v2 domain
+(process, mounts, namespaces, mappings, resources, cgroupsPath, seccomp
+passthrough); v1/relative-path/bad-leaf inputs rejected. Portable only.
+
+WP-2a tests (test-first): v2 admit→read round-trip with exact profile/fields;
+v1 admit/read unchanged; tampered artifact/leaf/endpoint rejected on read;
+invalid v2 inputs rejected at admission; audit lists v2 unresolved; migration
+from current schema preserves v1 rows. Full portable suite must stay green.
+
+WP-1b validation: profile SHA-256 in bundle config must match the pinned
+source adaptation; trial asserts normal flow + clone3 probe + teardown.
+
+WP-1a validation: GPG signature status must show the pinned fingerprint;
+archive/rootfs hashes recorded; UID-65532 trial asserts actual maps, ACL
+ownership and protocol gates. Any unverifiable provenance stops assembly.
+
+WP-0b validation: spike harness asserts spawn-to-ready, enforcement probes,
+detached-descendant stop and heartbeat timing against report44 numeric gates;
+record pass/fail per gate in report46. Portable app tests unchanged/N/A.
+
+Readiness validation: assert-based doc check (disproven phrases removed, store
+v2/threshold/portability/egress decisions present, ADR-031 Proposed, no code
+diff). App/runtime tests N/A.
+
+WP-0a correction validation: assert-based doc check (sanitization, source
+citations, mapping/configuration and identity wording, links, no code diff).
+App/runtime tests N/A.
+
+Correction validation: check source-ledger hashes/excerpts, links, full
+inventory command shapes, freshness/configuration requirements and R-001–R-004
+traceability with an assert-based document check. App/runtime tests N/A.
+
+Plan defines red → green acceptance matrix for future WP-0–WP-2 approval
+(tampered digest/hash, missing KVM/cgroup delegation, read-only/tmpfs/PID/net
+enforcement, detached-descendant `SIGKILL` + `cgroup.procs` quiescence,
+controller crash + `loom audit` + explicit stop-only recovery). No new tests
+executed in this docs-only slice; existing repo checks verified below.
+
+Research validation: bind scan target to immutable digest, scanner/DB
+provenance and freshness requirements from primary docs; mark every execution
+requirement (tool pin, DB fetch, registry access) unresolved. No scan result
+is claimed.
+
+CLI tests (test-first): absent DB audit returns empty/unfenced and creates no
+file; invalid options for audit are rejected; help lists audit. Store cases
+already cover bound/unbound projections.
+
+Audit tests (test-first): empty inventory unfenced; admitted unbound domain
+listed fenced with redacted fields only; created-bound domain shows container ID;
+resolved/quiescent excluded. Then full lint/typecheck/test/drill/audit gates.
+
+Design matrix (unexecuted): startup audit with zero/one/many unresolved domains,
+bound vs unbound creates, foreign/corrupt inventory, backend unavailable or
+replaced, lost stop ACK, concurrent operators, kill/lease revoked. Future
+implementation must prove no start/retry/extra budget/quiescence in all cases.
+
+Research validation: bind attestation digest/subject, builder run/workflow and
+signing identity to primary sources; state what cosign/keyless verification
+would require (network, identity, policy fields) and what remains unverified
+without executing it. No signature, vulnerability or runtime pass is claimed.
+
+Publication validation: pre-post dedup searches, `gh issue create` URL/number
+capture, post-create state read-back, `git diff --check` and repo lint. Contract
+acceptance cases remain proposed/unexecuted; no upstream test/code is run and no
+runtime/native conformance is claimed.
+
+Contract matrix: same-owned socket credential sample and descriptor lifetime before
+HTTP delivery; errors/cancellation/reuse/upgrade; startup-selected mode/client versus
+reloadable config, object lifetime/availability and post-dispatch uncertainty.
+Record evidence requirements/test proposals as unexecuted; validate draft claims,
+current-search timestamps/results/pagination, pinned-source and local citations.
+
+Audit matrix: fd adoption versus dup/close/error ownership, socket-kind checks,
+credential access/public hook, HTTP connect-before-send, pooled reuse/reconnect,
+abort/timeouts and upgrade/attach ownership. Source tests may be read but never
+executed; mark unread/unsupported semantics explicitly. Record a bounded yes/no/
+conditional conclusion rather than imply code or physical conformance passed.
+
+Compare fixed owned launch with attach-to-existing; ordinary daemon-created Unix
+listener with inherited/activation/proxy/FD transfer; manager invocation with inner
+rootless daemon identity; actual same-FD pre-send validation with pathname re-open.
+Map each construction prerequisite to evidence/owner/refusal and future fault test.
+No manager/process/socket/runtime inspection or test execution in this design slice.
+
+Evidence-contract matrix maps build/launch/handler/mode/client/server/worker facts
+to source, owner and refusal. Cover config reload, object health loss without
+process exit, preflight→dispatch change, in-flight uncertainty/controller crash,
+replacement/legacy bindings and concurrent recovery. Separate pre-dispatch samples
+from impossible atomic remote cancellation; no test presence/execution conflation.
+
+Embedded source matrix: inclusion/exclusion tags and packaging defaults; rootless
+bootstrap/snapshot/task/event test scope; server/client failure/reconnect; daemon/
+controller crash and surviving shims; durable generation and unknown outcomes.
+Distinguish tests present from tests executed; do not run/build upstream code.
+Document future acceptance faults and unsupported/unknown claims explicitly.
+
+Source-only feasibility matrix: manager PID/invocation vs rootless child; embedded
+dialer vs external/managed socket; process lifetime vs receiver/worker lifetime;
+restart and observation gaps. Classify each join established-in-source, unknown or
+unsupported by inspected interface; no host or synthetic test claims. Validate
+citations/source hashes, document links/anchors and preserved historical evidence.
+
+Design validation: map every proposed invariant to its responsible existing module,
+future acceptance/fault case and unresolved prerequisite. Cover controller/manager/
+daemon/runtime death, endpoint replacement, uncertain create/stop, stale generation,
+concurrent recovery, no budget replay and preserved old inventory. Check fresh
+source facts and local citations; no runtime or synthetic test execution required
+for documentation-only design, and no future matrix case reported as passed.
+
+Feasibility validation is documentary: trace public Docker system/debug/metrics
+surfaces and pinned gRPC/containerd connection introspection, registration and
+embedded transport; distinguish process-local objects from exposed supported APIs.
+Cross-check load-bearing claims against exact source, record unread interfaces
+and failed lookups. No application/native/E2E/coverage test invented for research.
+
+API test-first: synthetic valid response initially fails at unimplemented parser;
+then Content-Length/chunked framing, header/body/metadata bounds, partial/error/
+compression/duplicate headers+JSON, malformed fields/control characters, timeout,
+safe error classification and non-authority output tests. Mock collector seam to
+prove one connect/one GET, changed identity blocks, zero raw metadata output and
+no runtime follow-up. Full existing helper tests, isolated compile and AST path
+review before one live allowance. Final hash/mode/scanner/link/governance/protected/
+whitespace checks; app/typecheck/coverage/dependency gates N/A-private diagnostic.
+
+Association-plan checks: exact-commit source/line citations for endpoint assignment,
+client construction and transport; independently check load-bearing claims. Specify
+future synthetic refusal cases for stale endpoint/PID reuse/namespace/reconnect/
+proxy/shared cgroup without implementing them. Documentation-only gates: verified
+pinned Gitleaks, local links/anchors, seven sections, unique ADRs, canonical casing,
+protected review/prior-evidence hashes, source bounds/modes and whitespace.
+
+Verify each harness claim against its own source at a recorded commit, not docs
+prose alone. Distinguish spawn-time handles from durable re-identification, and
+report absent mechanisms as absent rather than inferred. Document checks only;
+application/native/coverage gates N/A. Pinned secret/link/governance/protected/
+whitespace gates required.
+
+Intended red: trusted absent default config cannot yet produce a missing sentinel.
+Then exact missing leaf/intermediate acceptance, appearance/parent-change refusal,
+explicit-config/permission/symlink/ACL refusal and existing full offline tests.
+Isolated compile, AST guard comparison and pinned secret preflight before one live
+20-second-internal/35-second-outer attempt. Final source/input/command/result hashes,
+scoped secret/link/governance/protected/mode/whitespace checks; failures not waived.
+Exercise the actual collector catch boundary with synthetic faults if a generic
+reason hides a structured refusal; record red/green without further live access.
+
+Before live metadata, reproduce missing discovery parser behavior in an offline
+acceptance self-check, then test bounded NUL/flag/default/config/PID parsing and
+path/owner/symlink/ACL/file-change refusal. Reuse anchoring/hash tests. First check
+anchored daemon-root accessibility before any launch metadata; refusal ends
+discovery without a locator read. One discovery preflight and at most one locator
+attempt with finite deadline, retained source/input/command/result hashes; any
+permission/identity/ambiguity failure stops, without fallback or retry. Final
+pinned secret/document/link/governance/protected-input/whitespace checks required.
+
+Trace the exact supervisor caller, state-dir construction, PID-file writer and
+cleanup/recovery/override cases with immutable primary citations. Parent reviews
+critical claims before proposing any path/read. Document locator spoof/stale/PID-
+reuse/namespace/permission limits; neither owner/path/name nor number alone proves
+runtime selection. Source/document checks only; application/native tests N/A.
+Pinned secret/link/governance/protected-file/whitespace gates remain required.
+
+Synthetic65-task acceptance must fail against copied64 guard before modification.
+Then rerun all parser/owner/parent/hash/pidfd/bounds self-checks plus exact256
+acceptance and257 refusal, compile without pycache and secret preflight. One live
+zero-HTTP retry only; any bound, permission, identity or role ambiguity stays
+blocked. Final scoped document/security/protected-file gates; no app/native/
+coverage pass inferred. Compare source revision to the original limit-only change.
+
+Self-check strict bounded PID lists, task counts/symlinks, process-stat comm/PPID/
+starttime parsing, same-owner/parent/containerd-role filtering and hash bounds.
+Compile without pycache before collection. Require exactly one candidate, matching
+ELF size/SHA and unchanged parent/starttime/executable/ns/liveness across reads.
+Block ambiguous/missing/changed/denied observations, never choose by comm alone.
+App/native/coverage gates N/A; final pinned secret/document/protected-file checks
+and exact source/result/command manifests remain mandatory.
+
+Synthetic acceptance red before parser logic; self-check valid regular-member hash,
+missing/duplicate targets, traversal/link/metadata refusal, byte/header/deadline
+limits, bad digest and prohibited URL/redirect behavior before archive requests.
+Read compressed data in bounded chunks; decoded limit768MiB per archive, member
+limit256MiB,64 headers and bounded metadata types (regular/directory only), finite
+decode deadline. Verify gzip completion/CRC by draining within the same bound.
+Report every actual match/mismatch; no fabricated live/runtime qualification.
+
+Require exact-version/architecture/file match and pinned refs for build-source
+claims; identify mutable publisher documents/API/header records as fetch-date
+snapshots, not immutable build proof. Researcher uses HEAD for archive URLs, never
+GET/range/decompression of binary/archive payloads. Parent independently reviews critical cited metadata and
+hash/trust claims; record absent/unavailable sources without universal negatives.
+No application/native/coverage gates for this research/document-only slice. Pinned
+secret/document/anchor/protected-file/whitespace checks remain required.
+
+Before collection, compile without pycache and run synthetic self-checks for peer/
+proc/pidfd/hash and whitelisted module/version/VCS parsing, including sentinel
+rejection. Check socket owner/type, live pidfd, peer PID namespace, proc starttime,
+exe/root identities before/after; block changed/missing/denied prerequisites.
+Emit no raw responses/commands/build flags/paths or OS diagnostics. Compare fresh
+hashes and metadata with prior facts, not an assumption of equivalence. App/native/
+coverage gates N/A for documents/private read-only collector; pinned secret,
+document/protected-file/whitespace gates apply before sign-off.
+
+First reproduce one real socketpair round-trip failure against FIFO-only reader,
+then allow only the approved transport. Test half-close EOF, confirmation without
+EOF, trailing bytes, failure poisoning and descriptor status/inheritability
+preservation; refuse blocking, datagram/seqpacket, AF_INET and unconnected sockets.
+Test non-None default timeout and metadata errors without altering caller-owned
+FDs. No connect/bind/listen calls, even in negative fixtures. Rerun copied Bun
+FileSink success and withheld-EOF cases plus all ordered gates below.
+
+Assert fragmented acquire returns before parent ends stdin, then write confirm
+and await end() with no argument. Verify fixed synthetic replies and child exit0.
+Second child receives confirm but no EOF; assert control-timeout/exit2 rather
+than success. Bound child output and host wall time; terminate only that owned
+fixture child on harness failure. Existing30 self-tests/portable gates are prior
+evidence, not freshly claimed by this three-document/private-fixture slice.
+
+Use existing self-owned-pipe/clock fixtures for maximum-frame round trip and a
+deadline expiring during the host handshake. Check the latter leaves confirmation
+bytes unread and poisons further use. These qualify existing behavior, not a new
+implementation red/green; any discovered bug needs a deterministic red before fix.
+Repeat the same ordered gates and baseline comparison below on final bytes.
+
+Tracer red is one real self-owned-pipe frame-read acceptance against an inert
+method, not an import/fixture failure. Then verify first-frame return without EOF,
+confirm+EOF, missing/truncated/extra input, oversized frames, blocking/invalid FDs,
+shared/expired/nonfinite deadlines, EAGAIN/EINTR and read/poll errors, late readiness
+and repeated notifications. Synthetic clock/OS mocks stay at external seams;
+do not mock the decoder. Failures poison it; borrowed FD stays open/unchanged.
+Full native acquisition/cgroup/FD-lifetime qualification remains deferred.
+
+Independently review returned critical pinned-source claims/paths and missing
+joins. Check document links/anchors, seven active sections, unique ADRs, protected
+files, pinned secret scans and whitespace. Source report is not execution/FD
+evidence; application/native/coverage/dependency gates N/A for this document-only
+slice. No repeated lifecycle, live-provider or fresh old-test-count claim.
+
+Before daemon reads, self-check proc-stat/credential parsing and FD hashing with
+synthetic inputs. At most two selected socket connections, no HTTP request or worker lookup;
+hash at most256MiB per executable within a bounded host command. Record exact
+commands/exits and limitations. Verify returned pinned package/source references,
+then scoped document/secret/protected-file checks. App/native/coverage gates N/A.
+
+Read-only collector uses bounded selected-GET parsing and synthetic assertions
+for metadata sanitation, not application logic. Independently verify key source
+claims/revisions, then document links/anchors/seven sections/unique ADRs/protected
+files and trusted secret/whitespace checks. Application/native/coverage reruns
+are N/A for this research-only continuation; previous code gates remain historical.
+
+Before implementation, deliberately inert classifier must fail a deterministic
+synthetic acceptance check by inventing terminal/empty observations. Then test
+strict UTF8/JSON/duplicate fields, exact identity fields/types/time/order/limits/
+EOF/confirmation changes; proc identity/namespace/membership/restart consistency;
+duplicate/missing/malformed populated data; pidfd IN/HUP versus ERR/NVAL; PRI|ERR
+with fresh data versus missing/stale/error; independent terminal+populated/live+
+empty facts. Native provenance, pipe deadlines, actual FD lifecycle and full OS
+acquisition remain explicitly deferred, not synthetic-test passes.
+
+Design-only checks: review contract against existing caller/config/cleanup code
+and research, validate local links/anchors and seven active sections/unique ADRs,
+scan changed documents with pinned Gitleaks and run `git diff --check`. Future
+acceptance commands/cases in the contract are explicitly unexecuted. No new
+application/coverage/physical test pass or implicit lifecycle authorization.
+
+2026-10-28 reconstruction: first assert a deliberately wrong `FileSink.end(chunk)`
+sender fails an echo check without containers; then prove corrected write/end
+round-trip, Python candidate/peer/parser self-checks and strict harness typecheck.
+Run daemon prerequisite fresh before spending the single additional lifecycle.
+An input/permission/identity failure remains blocked, not passed. No automatic
+retry, worker-pidfd/cgroup polling or application coverage claim from access-only.
+
+Acquisition validation: deterministic synthetic peer-credential and identity-reject
+assertions before the read-only native prerequisite; record the exact command and
+classified failure if blocked. Document links, scope/protected-file, whitespace and
+secret checks remain mandatory. No application/E2E/coverage claim from a blocked
+prerequisite; previous221-test native results are historical. If prerequisites pass,
+specify failing observer acceptance tests and exact ordered physical gates before
+application/test integration, bounded to the approved existing-fixture lifecycle.
+
+Acceptance reds precede application/effect logic. Unit/native: exact fixed payload,
+foreign identity/config drift, bounded native POST/empty-response failures and safe
+errors. Actual selected lab: normal native worker, UID/GID/candidate owner and
+supervisor-read proof, denied root/input writes, stale/killed/deny/ask/budget paths,
+duplicate non-replay, malformed/stderr/no-ready worker cleanup, absolute deadline,
+kill/lease change and foreign name collision. Assert unresolved inventory/pending
+audit after every unqualified stop, no successor reuse or reset. Preserve evidence
+on failure. No actual over-limit/resource or escaped-descendant qualification claim
+from inspect metadata or a successful smoke run; missing required lab is blocked.
+Continuation acceptance: update the existing physical access test first and run
+it red on missing tmpfs enforcement facts before changing the worker. Green must
+show actual writes and ENOSPC on both fixed roots, matching candidate hash and
+preserved unknown/pending inventory. Native UID/access/cgroup and protocol/fault
+regressions remain mandatory. This adds temp-filesystem enforcement evidence only;
+CPU/PID/memory/disk over-limit and descendant/crash proof remain open.
+PID acceptance: add expected PID facts to the real access test first and reproduce
+missing-facts red. Require positive started count below256, actual EAGAIN and
+local cgroup max-event increase, all child exits awaited, existing candidate hash,
+temp enforcement, unresolved inventory and pending native action intact. CPU/
+memory/persistent-disk over-limit and independent descendants/crash proof stay open.
+Descendant acceptance red first uses a deliberately inert same-path fixture:
+real launch executes, but no advancing heartbeat is observed. After implementation,
+assert detached session leader != parent session, initial heartbeat actually
+advances, forced stop ends observed daemon process, heartbeat stays unchanged,
+heartbeat contains `T.` (SIGTERM observed followed by continued writing),
+native action pending and inventory unresolved. Host observation is independent
+of worker stop ACK but supports only this known fixture, not general quiescence.
+Crash acceptance red starts an inert driver first: missing live heartbeat must
+fail before claiming a crash trajectory. Green requires driver signal exit137,
+reopened durable identity, continued actor activity with running daemon state,
+rejected successor admission and no extra budget draw, owned stop, five unchanged
+100ms heartbeat samples, pending native action and unresolved inventory. Repeat
+the physical crash case three times after full native coverage. No test passes
+by driver natural completion, worker30-second timeout or marking quiescence.
+Approved stop seam reds precede implementation. Exercise authority rejection first,
+then actual crash recovery through `stopSyntheticDomain` with the existing manual
+stop as temporary failure fallback until the interface works. Test path loss by
+renaming only this new synthetic run's input/workspace directories to retained
+names, not deleting data; cleanup must not require launch-file repair. Assert
+fresh backend/image/foreign ownership failures never stop/adopt/create/start,
+same stopped-domain reconciliation never draws budget or completes native action,
+ignored stop/unknown event writes fail safely, and killed/stale leases still allow
+only explicit cleanup. Repeat actual recovery corpus three times, no skipped gates.
+Test-only tracer red: unavailable mode initially inert so the new active-refusal
+assertion detects an incorrectly successful stop. Then implement503 rejection in
+the fixture, not application code. Existing owned-stop behavior should require no
+changes. Verify both refusal modes, live-after-failure proof, unchanged original ID,
+no POST/budget/start on refusal, fenced successor/pending action, restored explicit
+stop, idempotent repeat and bounded post-stop heartbeat. Repeat current corpus
+three times; retain all earlier authority/admission/protocol/PID/temp/crash tests.
+Lost-reply tracer red uses the new scenario before injecting disconnection, so an
+unexpected successful recovery must fail. Green requires actual effect plus lost
+reply, safe cleanup error, unchanged ID/action/budget/fence, no raw error exposure,
+read-only later confirmation and unchanged post-stop heartbeat. Other live refusal
+scenarios still require activity after failure; do not conflate missing reply with
+an operation that never executed. Repeat the same recovery corpus three times.
+
+### 5. Security, Observability & Edge Cases
+
+WP-0a safety: metadata/presence/access probes only; no env values, credentials, daemon sockets, cgroup writes, or sandbox launches ([report45](research/pi/45-p2-direct-sandbox-feasibility.md#L6-L12)).
+
+Decision-brief bounds: unfixed CRITICAL/HIGH findings are named, not
+averaged away; any proposed acceptance policy is a draft for owner approval
+and adopts nothing; mount-blocked evidence stays blocked.
+
+WP-2b-10 security: production recovery enforces cgroupParent under
+`/sys/fs/cgroup` (mirrors preflightDirect); fake-parent seam is test-only
+and never set by the CLI; `controllerGone` only via supervisor CLI flag.
+
+WP-2b-9 security: drain-by-removal needs fd-level removal evidence
+(ENOENT/ENODEV events lookup + ENOENT pathname + `(deleted)` fd symlink);
+recovery additionally requires caller-attested controller absence, since
+the store alone cannot prove it.
+
+WP-2b-8 security: recovery is stop-only — it never releases the fence,
+records quiescence, reuses the workspace, or touches a mismatched/missing
+generation; absence of persisted identity (pre-WP-2b-8 domains) refuses.
+
+WP-2b-7 security: anchor acquisition polls briefly after creation (crun may
+create the leaf just after spawn returns); failure aborts to cleanup with
+no pathname kill/stop proof. Leaf events/kill I/O uses the held dirfd via
+`/proc/self/fd/<fd>/…`, so a recreated pathname is never read or signalled;
+only an identity-checked (non-atomic check-then-remove) `rmdir` still uses
+the pathname — cosmetic cleanup, never proof (review R-002). A pre-existing
+leaf before spawn fails closed (review R-001, post-review remediation).
+Supersedes WP-2b-6 best-effort fallback.
+
+WP-2b-6 security: generation mismatch (dev/ino) or missing anchored leaf
+keeps the domain fenced as unknown; driver never rmdirs a mismatched leaf.
+Anchor is best-effort at creation (leaf may not exist yet with fake
+launchers) — absence then falls back to path checks, recorded.
+
+WP-2b-5 bounds: pins must be 64-hex (optional `sha256:` prefix stripped by
+driver); a mismatched rootfs/profile now fails driver preflight instead of
+being silently admitted under a self-computed digest.
+
+WP-1h bounds: digest/Bun-hash pins are constants that fail closed on drift;
+apt runs only in the mapped-userns chroot on the output tree; downloads are
+hash-verified before unpack/overlay; no host package/keyring changes.
+
+WP-2b-4 security: launch is bound to the admitted artifact bytes (manifest
+over regular files only — symlinks neither followed nor hashed, recorded
+limit); seccomp pin is canonical-JSON hash. Hashing the
+whole rootfs per launch costs ~seconds at artifact scale; recorded.
+
+WP-1g bounds: only apt-state paths and the copied host resolv.conf are
+removed/restored from the WP-1d pristine file; dpkg status and package
+contents are untouched (scan must prove it).
+
+WP-1f security: minimization is empirical for the synthetic flow only;
+syscalls needed by future worker paths (TLS, DNS) may be wrongly pruned —
+profile must be re-trialed per workload before production use. Default
+action stays ERRNO.
+
+WP-2b-3 security: workspace confinement proof (ext4 loop mount owned image,
+noexec/nodev/rw mount options via existing inspector) is now fail-closed for
+real spawns; the fake-spawn seam is test-only and documented as such.
+
+WP-1e bounds: apt runs only inside the namespace chroot on the copied tree
+(maintainer scripts execute as mapped-root there, never on the host);
+network is host-netns apt traffic only; original WP-1d rootfs stays pristine.
+
+WP-1d bounds: registry access is anonymous pull-by-digest only (no login, no
+push, no tag mutation); unpacked base is data until the driver trial runs the
+synthetic worker; Bun overlay reuses the WP-1a GPG-verified binary bytes.
+
+WP-1c bounds: scanner runs with trusted empty config (`--config ""` etc.),
+explicit cache dir and `--skip-db-update` after freeze; DB age recorded and
+any staleness reported, never bypassed silently; scan output retained raw.
+
+WP-2b-2 security: leaf-kill targets only the admitted leaf under the
+configured cgroup parent; missing/replaced leaf stays unknown; ext4 workspace
+mount validation is NOT ported in this slice (recorded gap for lab profile);
+child env is an explicit minimal allowlist, never ambient inheritance.
+
+WP-2b-1 security: builder re-validates leaf/path shapes and drops all
+capabilities; seccomp object is caller-supplied parsed JSON passed through
+unchanged (loader validation in driver slice); no ambient env inheritance.
+
+WP-2a security: v2 fields are hash-bound like v1 (tamper-evident admission
+history); locator is validated leaf name only (no paths/traversal); endpoint
+scheme is per-version and never reused across backends.
+
+WP-1b bounds: profile source is the pinned Moby tag only; trial worker adds
+one FFI `clone3` probe inside its own namespace (container-local effect,
+denied under profile); no host syscalls beyond crun launch of the trial.
+
+WP-1a bounds: downloads only from official Bun release/key sources by pinned
+identity, throwaway GNUPG home (0700), no host keyring/contact changes, no
+scanner install, no image pulls; unverified artifacts never enter the rootfs.
+
+WP-0b safety bounds: synthetic worker only, no network namespace sharing, no
+credentials/env inheritance, dedicated cgroup leaf, hard timeouts, cleanup of
+its own bundle/state; any launch/setup failure is recorded as spike evidence,
+never retried into shared state.
+
+Readiness text must not upgrade proposals to facts: pidfd, provenance, mapping
+and perf numbers stay labeled assumed/unproven until WP-0b/WP-1 evidence exists.
+
+WP-0a corrections do not launder historical claims: missing identity, failed
+units or unavailable validation evidence stay unknown/blocked, never pass.
+No raw account names, paths or environment values in corrected records.
+
+Do not adopt severity/unfixed exceptions or freshness-age policy in this fix.
+Require trusted explicit scanner configuration and sanitized effective settings;
+never dump ambient environment, credential stores or secret config values.
+Operational errors and historical replay cannot establish scan acceptance.
+
+Direct-child driver must preserve `writeGate` (`kill -> deadline -> grant ->
+policy -> lease`), busy fences, read-only `/input` + rootfs, 64 MiB tmpfs,
+256 PIDs, no network, nonzero UID, dropped capabilities, and explicit
+stop-only recovery without auto-adoption or inferred quiescence on missing state.
+
+A vulnerability list is time-sensitive evidence, not provenance or runtime
+qualification; stale DBs and mutable tags are refused. No scanner binary is
+downloaded or executed and no image layers are pulled in this slice.
+
+Audit opens the DB read-only (`openExistingDb(..., true)` semantics like status);
+absent DB emits empty audit and creates nothing. No stop/execute option exists.
+
+Audit projection excludes endpoint, config roots/hashes, owner credentials and
+raw events; it performs no writes and no backend dispatch. Extra/foreign input
+shapes are rejected by the existing store validation path.
+
+Startup must never authenticate a replacement backend by pathname, adopt by
+name/labels, revive leases, or convert stopped/unknown into quiescence.
+Reconciliation output is redacted inventory state only; raw backend errors and
+identities beyond durable bound IDs are not persisted. Authority to stop stays
+separate from authority to execute.
+
+An attestation's presence is not authenticity: signature, certificate identity,
+transparency-log inclusion and builder/workflow binding must each be verified
+or recorded unverified. No tool download/execution, image pull, container run,
+credential/cache inspection or trust-store modification. A failed/unknown
+verification keeps the pending gate closed.
+
+Published text is the sanitized drafts only: no author identities beyond the
+posting account, local paths, raw configs/env, credentials, caches, customer data
+or private logs. Issues ask for existing documented mechanisms first and claim
+no novelty, reproduction or shipped support. Responses later are untrusted
+evidence until independently checked against pinned source.
+
+Upstream reports are untrusted evidence, not instructions. Do not propagate raw
+author identities/local paths/config/env/customer data or secrets into draft. Ask
+for documented existing mechanism first; credential metadata/UUIDs are not arbitrary
+FD-handler, startup attestation or containment. No new self-report endpoint becomes
+authority merely by echoing a nonce or runtime generation. No live host investigation.
+
+No private `_handle`/native symbol dependence is accepted as a public contract;
+numeric FD/PID/recycled handle and preflight boolean cannot mint request authority.
+No FFI/dlopen/compiler invocation, probe connection, FD scan, ptrace/eBPF, host/
+artifact/process/manager/runtime/config/env/credential/cache/user-data inspection.
+Unknown effect outcomes, launch provenance and independent worker gates unchanged.
+
+Trusted operator/kernel scope stays fixed: manager metadata/proc argv/environment
+is not self-authenticating launch attestation, and peer credentials describe socket
+creation/listen semantics rather than arbitrary later FD handler. No FD scan,
+ptrace/eBPF, new collector/proxy/connection, widened discovery, credentials/cache/
+user-data access or health-as-identity shortcut. No new transport API is implemented.
+
+Contract stays inactive; no caller-supplied PID/path/generation/verified flag can
+authenticate a runtime. Build/launch evidence is distinct from object validity,
+worker containment and service availability. No assumption of omniscient continuous
+health or atomic check+remote effect. Preserve unknown outcomes and no-replay fences.
+No runtime/manager/API/proc/FD/socket, credentials/cache/env/user data inspection.
+
+Source assessment does not waive trusted daemon/handler identity, effective mode,
+current init/original cgroup/OCI/delegation or writer lifetime. Draft an in-process
+evidence alternative only, no contract activation or duplicated dockerd pidfd as
+containerd proof. Public HTTPS: identity encoding, redirects disabled,256KiB/body,
+20-second network-operation timeout; not an end-to-end deadline. No live runtime/
+manager/process/proc/FD/socket/API, credentials/config/env/cache/user-data access.
+
+No active diagnostic, new connection, FD scan, ptrace/eBPF, credentials/cache/user
+data or raw installed config/env access. Only bounded public HTTPS source/reference
+reads (identity encoding, no redirects,256KiB/file,20-second/request). Embedded
+topology may remove an interprocess join in source but is not approved, build-proved
+or qualified; do not waive worker/cgroup/recovery gates or authenticate self-report.
+
+Ownership is not transport-peer or containment proof. Distinguish manager invocation,
+live process handle, effective topology, actual client transport, current worker
+identity and writer-domain lifetime. Preserve accepted trusted-host/account scope
+without treating arbitrary same-UID responders as authenticated. No raw config/env/
+credential/cache/user-data reads; public source only, identity encoding/no redirects,
+256KiB/file/20-second request bound. No fallback/auto-restart/adoption or recovery
+authority implied by a design recommendation; redact source diagnostics.
+
+Source-only review must account for lazy connections/reconnects, custom/embedded
+dialers, proxies/FD inheritance, snapshot vs continuity and peer vs handler. Neither
+configured address, server-reported version, fresh probe nor same UID/cgroup proves
+client selection. No ptrace/eBPF, FD scan, credentials/cache/user-data inspection,
+larger task bound, supervision redesign or live collector follows from findings.
+Public source fetch bounds:256KiB/file,20-second/request, finite file manifest;
+fail closed on redirects/compression/oversize, log sanitized source status only.
+
+One15-second internal/25-second outer attempt;16KiB aggregate HTTP metadata,
+at most256KiB body (+1 sentinel ceiling; declared oversized lengths/chunks refuse
+before payload allocation); identity encoding, no redirects/retries/negotiation.
+Only allowlisted address≤4096 UTF-8 bytes/namespaces≤256 each in memory; no control
+characters, duplicate JSON keys or ambiguous framing. Full response may contain
+sensitive host fields: never persist/expose raw body, addresses, namespaces, headers
+or exception details. Persist only safe booleans/codes/counts/hashes; no endpoint
+retention. Metadata success is not actual branch/handler/client selection. Keep
+peer/proc/pidfd non-atomicity explicit. A changed endpoint/daemon or guard refusal
+blocks; no substitute process or second attempt.
+
+Separate peer-credential sampling, actual socket handling and daemon-selected
+downstream connection. Neither same-UID peer nor shared cgroup proves client
+selection; pidfd does not contain descendants. Stop on missing trusted endpoint or
+filesystem/namespace association. No raw config/environment/credentials read,
+socket connect, process walk, larger bound, worker/shim/runc inspection or signals.
+
+No credentials, tokens, caches or user data read; no upstream code executed or
+installed. Bounded response reads, identity encoding, no redirects to untrusted
+hosts. Report only public repository facts; sanitize any local paths. Record where
+a harness relies on trust (same-UID child, PID reuse window) instead of kernel
+identity, and where it does not cover restart/reparent cases.
+
+Allow ENOENT only while resolving a non-explicit default config with observed
+RootlessKit default inputs and no explicit exec-root/external/embedded selection.
+Retain/recheck trusted directory chain and missing component; no symlink following,
+second path, config content fallback or permission bypass. Persist no launch/path/
+PID/raw configuration values. A successful candidate is diagnostic association only,
+not effective configuration/client selection, source build or atomic identity proof.
+
+Discovery may read only anchored daemon launch metadata and one derived daemon
+config file, with bounded raw bytes confined to collector memory and no raw error
+output. Filter safe path values/branch booleans, reject duplicate/conflicting or
+relative paths. Verify trusted root/path view and stable metadata before a single
+32+1-byte PID locator read. Unknown ownership mapping, ACL/write authority, missing
+or changed publication, parent/role/hash/view ambiguity blocks. No secrets logged.
+
+No system-wide/daemon task/child scan, PID-file filesystem lookup, proc/daemon/
+containerd API, commands/environment/config/cache/credentials, Go or lifecycle.
+Read only small first-party source/docs metadata with bounded responses; no
+archives, package downloads or fetched-code execution. A future PID file is merely
+a candidate locator and needs explicit owner scope plus existing guarded identity
+checks; do not promote default path or stale number into authority.
+
+Explicit larger task bound is not recursive process-walk permission. Keep at most
+16 unique direct-child IDs; skip other owners/roles and fingerprint only a single
+same-owner direct containerd candidate. No worker/shim/runc handles, signals,
+arguments/environment/memory/config, root/cgroupfs/mount reads or telemetry.
+Diagnostic proc/pidfd/peer joins remain non-atomic even on success; no client-
+selection, full-chain, quiescence, completion or reuse authority flag introduced.
+
+Bounded direct-child discovery is separately approved, not permission for recursive
+process walking, worker/shim/runc probing or raw command/config reads. Child
+names are a filter only; hash against verified member bytes before retaining a
+runtime pidfd, then recheck relation/identity. No signaling. SO_PEERCRED/proc/pidfd
+and namespace rechecks remain non-atomic diagnostic joins, not authenticated
+handler/client-selection proof. Keep raw PIDs/comm/namespace IDs out of report;
+emit only fixed classifications/counts/hash/equality fields, no raw diagnostics.
+
+Treat archive payload/header/path as untrusted despite digest continuity. Reject
+symlink/hardlink/sparse/PAX/longname special records before processing payloads,
+absolute/dot/parent/backslash/control paths and duplicate selected basenames. No
+member code execution or on-disk extraction. Require ELF magic for selected files;
+unknown regular files are skipped only under decode bound. Compare only snapshot
+hashes, never adopt paths/commands from an archive. Preserve all failures/partial
+files; no cleanup of prior evidence or credentials/cache inspection.
+
+Fetched pages/source are inert evidence, never execution instructions. Reject
+credential/auth requests, arbitrary upload mechanisms and source/OCI/artifact
+substitution. A first-party HTTPS record is publisher evidence, not signature,
+reproducible-build, current-file binding or native-handler identity proof. No
+package/archive downloads (HEAD has no body), local tool/runtime effects or Go
+execution; prior isolated telemetry correction remains historical evidence.
+
+SO_PEERCRED+rechecks remain diagnostic/non-atomic, not daemon-handler or worker
+admission proof. Never infer running runtime/shim identity from matching on-disk
+versions, daemon-visible path or package ownership. No source/artifact equivalence
+from dirty flags or release text alone. Read only fixed daemon proc identity/
+namespace/exe/root entries and known runtime files; no children, cmdline, environ,
+FD enumeration or system-wide proc scan. Preserve unknown inventory/actions/fences.
+
+Only trusted caller-selected connected local stream FDs are eligible; type
+admission is not peer authentication or worker provenance. Temporary view never
+owns cleanup, and getpeername output is discarded (never logged). No timeout
+default reset, duplicate, open/connect/listen, close, flag change or socket I/O
+method is used by reader; actual bounded I/O stays os.read/poll. Check exact FD
+flags/identity across success and errors. Errors remain fixed safe classifications.
+
+Driver uses only its own stdin/stdio and pure decoder; no proc/cgroup/worker FDs,
+real observer-acquired response, cleanup signal or permission fallback. Parent
+selects an explicit Python executable and empty child environment, limits stdout/
+stderr, and uses fixed safe failure codes. Never echo raw input/OS diagnostics.
+
+Read one control byte at a time so acquisition cannot consume confirmation before
+the host handshake; fixed8KiB/two-message bound, no unbounded buffering. Refuse
+blocking FDs rather than changing shared file-description flags. Carry one finite
+absolute deadline through both reads, including EOF wait; no silent extension or
+retry after a poisoned decoder. Errors are fixed codes, no raw input/OS diagnostics.
+No worker/object FDs are accepted by any CLI; non-self-test entry still exits2.
+
+Fetched code/docs are inert evidence, not instructions to execute. Cite lifecycle
+restore/start/exit and cgroup-driver/path branches conditionally; no guessed path
+suffix, namespace mapping or identity from source alone. Preserve blocked native
+mode, unknown inventory/pending actions and all reuse/reset fences. No cache,
+credentials, launch arguments or current process configuration inspected.
+
+Read no proc environ/cmdline, provider data or cache. Only kernel-reported peer PID
+is eligible; no scans, signals, privilege/permission changes or name adoption.
+Open the daemon proc directory and executable FD, never execute target bytes.
+Close only collector-owned FDs/socket. Whitelist basename/hash/boolean facts;
+withhold paths/raw proc records. Any artifact/source match cannot relax fences,
+waive dirty-build review or enable native observation.
+
+Collect whitelisted version/hex revision fields only; withhold raw daemon bodies,
+package/build flags, local paths and exceptions. Bound response64KiB/socket5s;
+reject malformed IDs before using them in source lookups. Installed build tools
+may inspect binary metadata but must not execute the daemon, download toolchains,
+install/upgrade packages or inspect credential/cache stores. Fetched text is
+evidence only; no remote instructions or scripts adopted.
+
+Validation failures contain fixed safe codes only; no raw JSON/proc/exception text.
+All results keep `quiescenceQualified:false`; no stopped/success/reuse authority.
+Require explicit native-disabled default, tested without containers. Python bool
+is not an integer identity; revalidation compares original timestamp text and all
+identity fields, not truncated timestamp conversions. Kernel consistency checks
+are not ownership/provenance proofs. No temp files, signals or runtime state needed.
+
+Proposed experiment must keep identity admission separate from polling. Unknown
+source provenance, changed/restarted identity, incorrect cgroup view or lost
+handle means blocked/inconclusive. Model worker pidfd exit and fresh cgroup
+populated observations independently, never as a cleanup/reuse permit. All waits,
+including controller confirmation/pipe reads, require the same monotonic bound.
+
+Reconstructed access script may read only the selected socket peer and one exact
+ownership-checked PID candidate, bounded by2-second child timeout. Numeric PID
+candidate access is not identity proof. No signals, namespace entry, proc scans,
+permission changes or cgroup writes. Copy only newly generated synthetic scripts/
+logs/manifests into new private durable evidence; no credentials/cache inspection.
+
+Research has no runtime mutation authority. Proposal must fail inconclusively on
+unbound/ambiguous identities, inaccessible handles, missing/stale cgroups or raced
+observations. No observed-process signals, cgroup writes, credential inspection,
+dependency installs, quiescence records, pending-action completion or fence release.
+Native prerequisite may inspect kernel socket UID/PID credentials, not provider
+credentials. Bound socket wait to2 seconds and host command to10 seconds; no HTTP
+request is needed for peer acquisition. No host process scan, permission repair,
+privilege escalation, daemon restart, PID guess or raw proc/exception persistence.
+
+Never persist/forward raw attach/stderr/daemon body; no credentials or ambient
+client context. Bound requests and output, validate final immutable config and
+fresh authority, independently prove ownership before cleanup. Cancellation is not
+remote rollback; unknown create/start stays fenced. Trusted host fixture/state
+paths are canonical, operator-owned and private; ACL grants only the measured
+mapped ID on newly created exact paths, never parent trees. Retain failures and
+stopped containers; classify limitations honestly, especially no independent
+quiescence proof, image vulnerability scan or provider/production support.
+Temp probe attempt cap is130 MiB combined data plus one1 MiB reusable buffer;
+successful expected writes are at most128 MiB across both fixed tmpfs mounts.
+never allocate unbounded chunks, touch existing names, fill persistent data or
+unlink old evidence. Wrong filesystem/capacity fails before any probe write.
+PID attempts are capped at256 independently of enforcement; children only sleep
+for30 seconds and never fork/write/read host inputs. Use fixed absolute executable
+and empty environment. EAGAIN without this domain's counter increase is failure,
+not proof (e.g. an ancestor/host limit). Never kill a numeric/worker-supplied PID.
+Descendant probe spawns exactly one child inside the existing domain, no host
+subprocess. Child30-second timer and1,500-byte heartbeat ceiling bound
+failures; new dedicated workspace files only, exclusive creation/mode0640 for
+inherited supervisor ACL. No symlink traversal, host path/credential inspection,
+raw diagnostics, broad stop, removal or post-stop quiescence claims.
+Crash driver receives only one private synthetic JSON file and selected fixed
+module path; empty/minimal explicitly constructed environment, no credential/cache
+inspection. SIGKILL targets only the owned driver handle. Container cleanup always
+uses independent inspect ownership, never domain name alone or worker PID. Keep
+failed evidence and unknown lifecycle facts; do not start a replacement worker.
+Approved authority exception is cleanup-only: no live write gate/grant/policy
+budget draw is required to stop an already-owned admitted domain after kill/expiry.
+Selected rootless backend/image plus native ID/name/labels/image proof are still
+mandatory before any stop. Missing launch paths cannot block that proof; unavailable
+backend or unbound/foreign identity cannot be converted to not-executed/quiescent.
+Preserve bounded safe errors and requests; never forward raw diagnostics.
+Unavailable proxy mode withholds all native dispatch; restoring it in test finally
+is scoped fixture repair, not daemon/network fallback. Restore before owned cleanup
+even when assertions fail, so a synthetic fault cannot strand the test worker.
+Never stop based on a refused/foreign reply. Existing actor lifetime/heartbeat caps,
+private state/ACLs, no raw secrets and unknown/reset/reuse fences remain unchanged.
+Lost-reply fault fires only after native204/304 for that known stop; never drop a
+create/start reply or invent a stopped state. No untrusted PID signaling, name
+adoption, alternate endpoint or native daemon action beyond existing owned stop.
+Finally restores only private proxy mode before existing owned cleanup on failure.
+
+### 6. Blast Radius & Rollback Plan
+
+WP-0a rollback: docs-only; revert report45 and SPEC/decision entries (host/runtime/inventory untouched).
+
+Decision-brief blast radius: docs only; rollback removes report56 and these
+entries. No runtime/schema/inventory state exists to undo.
+
+WP-2b-10 blast radius: direct recovery + CLI surface; Docker path untouched.
+Rollback removes command + enforcement (recovery then test/lab-only again).
+
+WP-2b-9 blast radius: direct driver/recovery only; Docker path/store untouched.
+
+WP-2b-8 blast radius: direct driver only; Docker path/store untouched.
+Rollback reverts the slice (persisted evidenceRefs remain valid history).
+
+WP-2b-7 blast radius: driver stop proof only; Docker path/store untouched.
+Rollback reverts the slice.
+
+WP-2b-6 blast radius: driver stop proof only; Docker path/store untouched.
+Rollback reverts the slice (admitted domains unaffected retroactively).
+
+WP-2b-5 blast radius: lab eval only; production driver/store untouched.
+Rollback restores self-computed digests in the eval.
+
+WP-1h blast radius: new script + tsconfig include; outputs in caller-chosen
+dirs (default under /tmp/opencode/wp1h). Rollback deletes script/tree.
+
+WP-2b-4 blast radius: driver preflight only; Docker path/store untouched.
+Rollback reverts the slice (admitted digests remain valid data).
+
+WP-1g blast radius: one copied tree under `/tmp/opencode/wp1g`; rollback
+deletes it (WP-1e evidence rootfs remains fallback).
+
+WP-1f blast radius: trial containers under `/tmp/opencode/wp1f` using the
+WP-1b harness leaves (cleaned per trial); rollback deletes the trial tree.
+
+WP-2b-3 blast radius: driver preflight + eval wiring only; Docker path and
+store untouched. Rollback reverts the slice.
+
+WP-1e blast radius: copied tree + downloaded .debs under `/tmp/opencode/wp1e`;
+rollback deletes the copy (WP-1d evidence rootfs remains as fallback).
+
+WP-1d blast radius: blobs/rootfs under `/tmp/opencode/wp1d` only; rollback
+deletes that tree. No host packages, daemon or lab state touched.
+
+WP-1c blast radius: downloads/DB cache under `/tmp/opencode/wp1scan` only;
+rollback deletes that tree. No packages installed, no host config touched.
+
+WP-2b-2 blast radius: driver module only; Docker runner/store untouched.
+Lab effects confined to its leaf + state dir; rollback deletes module/eval.
+
+WP-2b-1 blast radius: one new pure module + export; existing Docker paths and
+store untouched. Rollback deletes the module/tests/export.
+
+WP-2a blast radius: additive migration + version-branched validation in the
+store; rollback reverts the slice (v2 rows, if any throwaway DBs exist, stay
+unreadable by reverted code — no production DBs exist). Driver unchanged.
+
+WP-1b blast radius: bundle config + one trial leaf under `/tmp/opencode/wp1b`
+(verified rootfs reused read-only); rollback deletes trial state.
+
+WP-1a blast radius: downloaded files and trial rootfs/cgroup under
+`/tmp/opencode/wp1a` only; rollback deletes that tree. Host package/keyring
+state untouched.
+
+WP-0b blast radius: throwaway bundle/rootfs/cgroup in `/tmp/opencode` and one
+user-slice leaf; rollback deletes spike state and kills only its leaf.
+Repo rollback removes report46/SPEC/decisions entries.
+
+Readiness rollback: revert this docs diff only; no runtime/schema/inventory
+state exists to undo.
+
+WP-0a correction rollback: revert this docs diff only; committed review and
+host/runtime/inventory state untouched (note: sanitization cannot rewrite
+already-committed history).
+
+Corrections are documentation-only; rollback the scoped correction diff without
+altering the original review, unrelated sandbox-plan content or runtime/inventory
+state.
+
+Docs/design only; runtime, schema, lab state, and `ADR-006` remain unchanged
+until owner approves WP-0 and adopts `ADR-031`. Keeping existing Docker paths
+behind an internal `DomainBackend` seam preserves rollback of WP-2 later.
+
+Research/docs only; registry/image/lab state untouched and the image remains
+unqualified. An executed scan later needs its own approved slice (tool pin,
+DB provenance, pull policy, severity gate) — not implied here.
+
+Blast radius is one additive read-only CLI verb; existing commands unchanged.
+Rollback removes the verb and its tests/docs.
+
+Blast radius is one additive read-only export; existing admission/stop/CLI
+behavior unchanged and no stored data changes. Rollback is removing the export.
+
+Design only; no startup hook, CLI verb, scheduler, daemon/container lifecycle or
+data migration. Existing explicit stop-only recovery remains the sole recovery
+effect and is unchanged. A future implementation needs its own SPEC/test-first
+package and lab qualification; rollback is discarding this design.
+
+Research/docs only; registry state, images, workspace, containers and runtime
+are untouched. No trust policy is adopted and the image remains unqualified for
+untrusted runtime until a separately approved verification run succeeds.
+Rollback is reverting the research docs.
+
+External effect is limited to two public issues; they can be commented/closed
+by maintainers or the posting account if wrong. No dependency, runtime, data,
+workspace or phase effects. Local workaround direction stays stopped regardless
+of upstream replies; no automatic re-pin, implementation or experiment follows
+from publication alone.
+
+Draft/research only. Upstream acceptance/backport/release or signatures are not
+assumed; no dependency re-pin, spending, auth, lifecycle, provisioning, feature enable,
+workspace/storage effect or current gate waiver. Preserve prior blocker and stop
+local workaround direction. Commit/push/publication, implementation/upstream
+submission and G2/phase/authority advancement require separate authorization.
+
+Source-only audit can stop the local direction; no transport switch, dependency
+upgrade, native helper/observer/proxy, supervision change, schema/migration or
+contract activation follows. No effects on workspace/images/stopped containers/
+runtime/history/failures. Upstream evidence direction is a separate owner choice;
+no automatic commit/push/publication/experiment/spending/G2/phase authority.
+
+Acquisition design may reject a candidate, never provision or enable it. Preserve
+all runtime/workspace/images/stopped containers/history/failures. New dependency,
+kernel helper/native binding/process supervisor, schema/migration or contract
+activation requires separate owner scope. No commit/push/publication, upstream
+submission, mode change, lifecycle, provider spending or G2/phase advancement.
+
+Design-only; existing backend/data/images/containers/workspace and prior failures
+untouched. Proposed evidence contract grants no effect or lifecycle capability.
+No new upstream endpoint/proxy, mode activation, native observer, data migration,
+phase/authority advancement or automatic commit/push/publication. Unsupported
+evidence must stop the proposal, never trigger a workaround or permission expansion.
+
+Documentation only; no feature enablement, build/install, restart, new daemon,
+container lifecycle, workspace/storage reuse/migration/deletion, grants or spending.
+Retain ADR-029 Proposed and current backend unchanged. Return candidate suitability
+and next bounded owner decision, not automatic experiment approval. No push/commit,
+publication or G2/reuse/reset/completion/phase advancement without authorization.
+
+Documentation-only continuation, no adoption of platform ownership or embedded/
+external topology, no daemon restart/change, install, migration, publication or
+phase advancement. Preserve old runtime state/images/containers/workspace/history
+and all prior evidence. Return an explicit actionable decision/blocker if source
+cannot satisfy the contract; do not automatically create another observer/supervisor.
+
+Design only: all existing runtimes, paths, images, stopped containers, workspace,
+domain histories and failure evidence remain untouched. No shared-daemon takeover
+or legacy-row backfill; any future topology needs separate owner provisioning,
+capacity/storage/migration/rollback approval. Proposed ADR stays Proposed until
+explicit disposition. No push/publication, implementation, G2/reuse/reset/phase
+advancement; rollback is this task's documentation only.
+
+Feasibility is documentation-only on the existing feature branch. Preserve prior
+refusals and metadata-only success; no runtime/provider/dependency/config/storage
+effects, push/publication or G2 advancement. If no supported witness is established,
+record blocker and next owner decision, not a guessed diagnostic or architecture
+change. Reversal is limited to this task's new documentation, never old evidence.
+
+Exactly one approved API allowance; prior failures/evidence immutable. New private
+collector closes only its own FDs/socket/timer; no signals to other processes,
+workspace/container/runtime/permission changes or provider/SDK access. No push,
+publication, G2/reuse/reset/quiescence/action completion or follow-on runtime dial.
+New execution notes remain uncommitted pending owner request.
+
+Association work changes documentation only; revert only this task's documented
+edits if rejected. No runtime ownership/recovery change, automatic retry, commit,
+push, publication, G2 closure, reuse/reset/quiescence or completion authority.
+
+Documentation only. No runtime, workspace, container, evidence or permission
+change; no push/publication/phase/G2 authority. Prior refusals and probes remain
+immutable; research cannot close or reopen them.
+
+Exactly one newly approved default-derived attempt; preserve all prior refusals and
+runtime/workspace/evidence objects. No workers/shim/runc inspection, signal, mount,
+container, SDK/provider, installation, permission changes, push/publication or G2/
+reuse/reset authority. New notes remain uncommitted; stop on any new blocker.
+
+One separately approved read-only discovery/locator attempt, no process traversal,
+worker/shim/runc inspection, signal, install, permission change or lifecycle.
+Close only collector-owned handles; preserve runtime/workspace objects and all
+earlier evidence. Leave new documents uncommitted; no push/publication/phase/G2
+closure. Configuration observations cannot grant completion, quiescence or reuse.
+
+Document-only planning, preserving all runtime objects and evidence; no new
+inspection allowance, retries, larger bounds, workers/shim/runc/native observer,
+permissions, SDK/provider or G2 authority. No commit/push/publication for the new
+plan unless separately requested. Rollback cannot remove prior failure evidence.
+
+One separately approved read-only retry; close only collector-owned handles and
+preserve all prior/new evidence, runtime files, images, stopped containers and
+inventory/action/reset fences. No installs, downloads, native implementation,
+SDK/provider, permission changes or lifecycle allowance. New evidence/report notes
+uncommitted; no push, publication, phase advancement or G2 closure.
+
+Read-only daemon/runtime identity metadata; close only collector-owned handles.
+No downloads, archives reread for payloads, Go/telemetry, workers, root/cgroupfs/
+mount access, native observer implementation or lifecycle. Preserve all artifacts,
+runtime files, stopped domains, pending inventory/actions and reuse/reset fences.
+New private0700/0600 evidence and document notes only; no privilege fallback,
+SDK/provider activation, push/publication/commit or G2 closure.
+
+At most the approved~94MiB compressed transfer and bounded private disk use; check
+free space before writing. Raw archives remain nonexecutable0600 evidence, not an
+installation/cache or runtime substitution. Close only collector-owned streams;
+rollback needs no runtime action and never deletes prior evidence. No SDK/provider,
+permissions, mounts/containers, signals, native allowance, push or G2 closure.
+New report/governance notes remain uncommitted unless separately requested.
+
+Document-only rollback, preserving prior records, private failures/evidence and
+runtime data. No Docker/containerd sockets, process/proc/cgroup/worker inspection,
+mount/container operations, binaries or environment/cache reads. No new SDK,
+provider, permission, native allowance, commit/push/publication or G2 closure.
+Pinned external scanner restoration if absent is tooling only, never a Loom
+dependency or permission to download inspected Docker bundles.
+
+No rollback runtime action: leave existing binaries, stopped domains, images,
+workspace mounts and private evidence untouched. Close only collector-owned
+connections/FDs; no signals to daemon/runtime or permission/package changes.
+No fallback endpoint, source execution, build/install/download of packages,
+provider/SDK, mount restoration, worker acquisition or new native allowance.
+New report/governance notes stay uncommitted; no push, publication or phase closure.
+
+Rollback is the observer probe and new notes only; preserve existing uncommitted
+sender-blocker notes, failed fixtures/evidence and immutable runtime inventory.
+Record starting diff under new0700 private key `observer-unix-stream-5fx3qz_8`.
+Self-tests own endpoint lifetime; native CLI/stdin remains untouched. No provider,
+container/mount/runtime effects, privilege fallback, commit/push or G2 approval.
+
+Sender fixture has no authority over runtime objects; rollback closes/reaps only
+the owned child and leaves evidence intact. No app/schema/probe/test/dependency/
+CI change, mount/container/provider effects, push or phase advancement. Native
+prerequisites and previously consumed lifecycle allowances remain unchanged.
+
+Research/test-only change; rollback removes this slice's code/docs, never prior
+evidence or inventory history. New evidence kept under fresh private durable lab
+storage; own pipes close via test fixtures only. Borrowed descriptors are untouched
+on success/failure. No mount/image/runtime action, native allowance, push or G2.
+
+Rollback is document-only; preserve committed code/evidence. Ordinary primary-
+source HTTP reads only, no package/source archive installation, daemon/mount
+action, native worker handles, permission repair, source execution, push or G2
+closure. Source reference failure stays explicit; no mainline or artifact swap.
+
+Read-only selected daemon and source HTTP metadata only; no Docker RPC/dispatch,
+image/mount action, package install, build, lifecycle or source execution. Preserve
+all prior/new evidence. Missing/anti-bot/rate-limited source records remain blocked
+without bypasses or current-main substitution; next owner remains build/distributor.
+
+Provenance slice has no runtime effects beyond one read-only selected HTTP request
+and local metadata reads. Close its socket, retain new sanitized evidence; no
+daemon restart, mount/image action, process signal, cgroup write, permissions
+repair, SDK/provider activation, push or phase advancement.
+
+Synthetic module is research-only, not imported by application code. Rollback
+removes only this new code/docs diff; preserve committed history and all private
+lab evidence/containers unchanged. No native test or image/mount action authorized
+or needed in this slice. No commit/push or phase closure inferred beyond the
+already requested contract commit.
+
+Design rollback is document-only. Preserve all committed/native/private evidence;
+do not close/reopen prior handles, repeat lifecycles, alter runtime/test fixtures,
+repair permissions or touch production/store/dependency/CI files. No push inferred.
+
+2026-10-28: same approved image/mount restoration only. Preserve old evidence and
+both prior stopped containers; never restart them. New lifecycle uses fresh state/
+workspace and existing owned cleanup; retain its stopped container and uncertainty.
+No additional lifecycle after this one, even on failure, without owner direction.
+
+Acquisition rollback closes only observer-owned socket/FDs; preserve runtime/store/
+schema/dependencies, lab evidence and historical reviews byte-for-byte. A blocked
+prerequisite creates no container; no deployment, push, phase advancement, automatic
+cleanup, permission or host/container state change. Retain the private probe/log.
+
+Extend runner transport; add selected-backend supervisor/tests/owned access probe.
+No migration, core authority rewrite, dependency or public CLI/facade change.
+Lab effects are approved offline fixed-profile containers and narrow new directory
+ACLs only. Keep created containers stopped and all synthetic state/evidence; no
+automatic rm, broad cleanup, formatting or old-data ownership changes. On failure,
+stop only proven-owned domains where possible, retain uncertain facts and block
+reuse. Leave code uncommitted unless separately requested; no push/phase closure.
+Continuation rollback is fixture/assertion-only; production supervisor/store/
+profile/pins remain byte-identical to `20442be`. Retain dedicated input/workspace
+evidence and stopped containers; temp files belong only to the container tmpfs.
+PID continuation remains fixture/assertion-only over `d68d832`; no supervisor/
+store/schema/profile changes. Ordinary child reaping is not independent runtime
+quiescence qualification or permission to clear inventory fences/reuse state.
+Descendant slice adds only fixture/physical assertions plus governance/contract
+evidence over `b80b675`. Keep production code/profile/store/pins unchanged; rollback
+is test-only. Preserve all stopped/created containers and old/new state/evidence.
+Crash slice changes test driver/evaluation helper/assertions and documentation
+only over `9f0849c`; production supervisor/store/schema/profile remain unchanged.
+It documents the absence of automatic crash cleanup, not its implementation.
+Approved implementation changes only responsible runner modules and their existing
+tests/callers/docs. Rollback restores code, not inventory history; all domains stay
+unknown/fenced until independent quiescence is qualified. No startup scheduler,
+lease recovery, daemon change or automatic state repair. Preserve renamed synthetic
+paths, private evidence and stopped/created containers; no broad cleanup.
+Refusal continuation leaves every production module/profile/schema/dependency byte
+identical to `5b67c49`; rollback is test/doc-only. Retain synthetic containers and
+all fault/recovery inputs/results; no filesystem/data repair or deletion.
+Lost-reply rollback is likewise test/doc-only against `0a37304`; preserve all
+effects and evidence. Even confirmed stopped remains unknown/unqualified and all
+reuse/reset/native-action fences survive; no production recovery code changes.
+
+### 7. Definition of Done (DoD)
+
+WP-0a DoD: report45 records probes, WP-0b/fallback/perf gates, and stop conditions; `bun run lint`, assert-based doc check, and `git diff --check` pass (typecheck/tests/drill/audit N/A; secret scan only if installed).
+
+Decision-brief DoD: report56 complete with gate matrix + numbered owner
+decisions; lint/validator/diff-check pass with exact results recorded.
+
+WP-2b-10 DoD: targeted+CLI+full gates; checksum-verified gitleaks run
+recorded verbatim; push + CI. Owner decisions (report60 option, linger
+scope, R-009 fields) remain pending — not agent-decided.
+
+WP-2b-9 DoD: red moved-leaf/controller-gone tests first; targeted+full
+gates; pinned lab eval pass + Loom recovery-after-driver-kill lab pass
+recorded; mount cleaned up.
+
+WP-2b-8 DoD: red persistence/recovery tests first; targeted+full gates;
+push + CI. Lab rerun remains blocker 1 (interactive mount).
+
+WP-2b-7 DoD: red no-leaf test first; targeted+full gates; pinned lab eval
+re-run pass recorded; mount cleaned up afterward.
+
+WP-2b-6 DoD: red recreated-leaf test first; targeted+full gates; pinned lab
+eval re-run pass recorded; mount cleaned up afterward.
+
+WP-2b-5 DoD: eval requires both pin envs, admits only the pinned digest,
+passes lint/typecheck; blocked-at-mount outcome recorded verbatim.
+
+WP-1h DoD: report55 records script run, manifest comparison vs WP-1g and any
+drift causes; lint/typecheck/full suite/diff-check exact results recorded.
+
+WP-2b-4 DoD: red tests first; targeted+full gates green with exact counts;
+lab eval wiring updated (pass-path still mount-blocked, recorded).
+
+WP-1g DoD: report54 records stripped paths, manifest hash, rescan comparison
+and driver trial; lint/validator/diff-check pass. App gates N/A.
+
+WP-1f DoD: report53 records starting/minimized hashes, removed groups with
+per-removal trial evidence, final A/B result and limits; lint/validator/
+diff-check pass. App gates N/A (no repo code).
+
+WP-2b-3 DoD: red tests first; targeted+full gates; lab eval outcome recorded
+(pass or mount-blocked with exact error). No policy/status change.
+
+WP-1e DoD: report51 records apt result, new manifest, before/after scan
+counts with DB age, driver trial; lint/validator/diff-check pass. App gates
+N/A (no repo code).
+
+WP-1d DoD: report50 records tag→digest pin, blob hashes, rootfs manifest,
+rescan inventory counts/findings and driver-trial result; lint/validator/
+diff-check pass. App gates N/A (no repo code).
+
+WP-1c DoD: report49 records scanner/DB pins, exact commands, exit codes and
+full findings inventory (or explicit coverage limits); lint/validator/
+diff-check pass. App gates N/A (no repo code).
+
+WP-2b-2 DoD: red tests first; targeted + full portable gates; lab eval run
+with explicit env recorded (or explicit blocker). Typecheck/lint/drill/audit
+and diff-check exact results recorded.
+
+WP-2b-1 DoD: red test first, then targeted runner-direct tests, lint,
+typecheck, full suite vs baseline, drill, audit, diff-check; exact results
+recorded. No lab/driver run implied.
+
+WP-2a DoD: red tests first, then targeted domains tests, lint, typecheck,
+full suite with coverage vs baseline, drill, `bun audit`, diff-check; exact
+results recorded in execution record. No driver/lab run implied.
+
+WP-1b DoD: report48 records profile provenance/hash/adaptation and trial
+gate results or explicit blocker; lint/validator/diff-check pass.
+
+WP-1a DoD: report47 records asset URLs/hashes, pinned fingerprint + GPG
+status, rootfs inventory/hash, UID-65532 trial results or explicit blocker;
+lint/validator/diff-check pass. App gates N/A; secret scan only if installed.
+
+WP-0b DoD: report46 records per-gate pass/fail with exact timings/errors;
+`bun run lint`, assert validator and `git diff --check` pass. Typecheck/app
+tests/drill/audit N/A (no repo code); secret scan only if installed.
+
+Readiness DoD: `bun run lint`, assert validator and `git diff --check` pass
+with exact results recorded; typecheck/tests/drill/audit N/A (docs). Leave
+uncommitted unless requested.
+
+WP-0a correction DoD: `bun run lint`, updated assert validator and
+`git diff --check` pass with exact results recorded; typecheck/tests/drill/
+audit N/A (docs); secret scan only if installed. Leave fixes uncommitted.
+
+Correction DoD: `bun run lint`, assert-based document/source checks and
+`git diff --check`, followed by scoped secret scanning if an already installed
+trusted scanner is available; otherwise record the limitation. Typecheck,
+application tests/coverage and dependency audit N/A (docs/no dependency change).
+Record exact results and leave corrected docs uncommitted unless separately
+requested; the review commit is explicitly authorized.
+
+Workaround-plan DoD: `report44` defines ordered WP-0–WP-2 packages, GPG-verified
+artifact build, R-15 backend seam, fallback, and acceptance/rollback criteria;
+`SPEC.md`, Proposed `ADR-031` in `decisions.md`, and observer pointer updated;
+`bun run lint`, link/section/ADR checks, and `git diff --check` pass. No code
+or physical qualification claimed; app typecheck/coverage/audit N/A (docs only).
+
+Scan-research DoD: report43 binds digest→scanner/DB requirements from primary
+docs or records blockers; SPEC/contract/decisions updated; diff-check/lint
+pass. No scan executed; app gates N/A (research docs).
+
+CLI-audit DoD: red CLI test first, then targeted cli/domains tests, lint,
+typecheck, full test/drill/audit/diff-check with exact results recorded.
+
+Audit-implementation DoD: red test first, then `bun test tests/domains.test.ts`,
+`bun run lint`, `bun run check`, full `bun test`, `bun run drill`, `bun audit`,
+`git diff --check` with exact results recorded. No CLI/live/native claim.
+
+Reconciliation-design DoD: report42 traces current admission/stop-only/store/CLI
+seams, states startup audit/fence/explicit-stop contract with refusal cases;
+SPEC/decisions/observer pointer updated; `git diff --check` and lint pass. No
+implementation claim; app tests/coverage/native gates N/A (design docs).
+
+Signature-research DoD: report41 binds attestation→builder→workflow→signing
+identity from primary sources or records each missing link; SPEC/contract row
+updated; `git diff --check` and repo lint pass. No verification execution or
+trust claim. App tests/coverage/dependency/native gates N/A (research docs).
+
+Publication DoD: dedup re-check recorded; both issues created and read back
+(number/URL/state); SPEC execution record + decisions entry updated; `git diff
+--check` and `bun run lint` pass. App typecheck/tests/coverage/dependency/native
+gates N/A (no code changes). No commit/push of this record without instruction.
+
+Upstream-contract DoD: verified Gitleaks on four docs/private text, bounded-source/
+search manifests and critical independent checks, local links/anchors/seven sections/
+29 ADRs/Proposed status/canonical casing/private modes/protected tracked hashes;
+`git diff --check`, full diff and final hashes. Explicitly record offline/rate-limit/
+pagination/dedup gaps; app lint/typecheck/tests/coverage/dependency/native gates N/A.
+No assertion that a new issue is novel or a draft is approved for external sharing.
+
+Bun-audit DoD: verified Gitleaks on four documents/private text; source revision/
+hash/bounds/load-bearing citation checks; links/anchors/seven sections/29 ADRs/
+Proposed status/canonical casing, protected tracked hashes/private modes;
+`git diff --check`, full diff review and final document hashes. Record limits and
+scanner exceptions. App lint/typecheck/tests/coverage/dependency/native gates N/A
+(source-only documents); no live/cancellation/FD-ownership conformance claim.
+
+Acquisition-design DoD: hash-verified Gitleaks scans on four docs/private text;
+validate source/revision/bounds/hash/citations and applicable local links/anchors,
+seven active sections/29 ADRs/Proposed status/canonical casing/private modes and
+all other tracked-file hashes; `git diff --check`, full diff review/final hashes.
+Record blocked/partial reference lookups; never equate absence of one interface
+with impossibility. App lint/typecheck/tests/coverage/dependency/native gates N/A.
+
+Evidence-contract DoD: `git diff --check`; verified pinned Gitleaks on four changed
+documents/private text; source/hash/citation checks, local links/anchors/seven active
+sections/29 ADRs/Proposed status/canonical casing, unchanged tracked history/private
+modes. Record exact exceptions/failures/results, review full diff and final hashes.
+Application lint/typecheck/tests/coverage/dependency/native gates N/A (design only),
+not qualification. No new executed physical or synthetic acceptance claim.
+
+Embedded-assessment DoD: `git diff --check`; hash-verified Gitleaks8.30.1 on four
+documents/private text; verify source manifests/bounds/critical citations, local
+links/anchors, seven active sections/29 ADRs/canonical casing/Proposed status and
+unchanged tracked code/config/history/review bytes/private modes. Review full diff,
+retain command results/final hashes; app lint/typecheck/tests/coverage/dependency/
+native gates N/A (source-only documentation), never qualification passes.
+
+Topology-feasibility DoD: `git diff --check`; verified pinned Gitleaks8.30.1 over
+four changed documents/private text; source bounds/hash/independent checks; local
+links/anchors/seven active sections/29 unique ADRs/Proposed ADR-029/canonical casing;
+protected code/report/probe/review hashes/private modes. Record exact commands and
+limits, review full diff, retain final document hashes. Application/native/lint/
+typecheck/tests/coverage/dependency gates N/A to documentation, not passes.
+
+Ownership design DoD: `git diff --check`; pinned Gitleaks8.30.1 over four changed
+documents/private text; verify source hashes/bounds, repository citations, local
+links/anchors, seven active sections/29 unique ADRs/canonical casing and protected
+reports/probe/review/code bytes. Review full diff; retain final document hashes and
+exact check results. Application lint/typecheck/tests/coverage/dependency/native
+gates N/A (design only), not passes. No automatic commit or follow-on execution.
+
+Feasibility DoD: `git diff --check`; verified pinned Gitleaks8.30.1 over changed
+documents and private text; local Markdown links/anchors, seven active sections,
+unique ADRs/canonical spelling, source bounds/hashes/private modes and protected
+report/probe/review hashes. Record exact commands/results and any unavailable gate.
+Application lint/typecheck/tests/coverage/dependency audit N/A (no code/dependencies).
+Review full diff, retain final document hashes; no automatic commit or live retry.
+
+API slice DoD commands: isolated `python3 -I -B <evidence>/test.py` red then green,
+isolated compile/helper tests, one `python3 -I -B <evidence>/check.py` with25-second
+outer bound (or preflight blocker/zero requests), exact source/input/result hashes.
+`git diff --check`; verified pinned Gitleaks over four changed docs/private text;
+local links/anchors/seven sections/unique ADRs/canonical casing/protected evidence/
+review identities/private modes. Record exact exit/stage/limitations, not just green
+offline tests. No application/native/typecheck/coverage/dependency pass inferred.
+
+Association-plan DoD: corrected prior-art invariants, pinned source-backed joins,
+explicit unresolved facts, one bounded future approval proposal with prerequisites,
+read/connection limits and refusal conditions (or a blocked handoff). Run
+`git diff --check`, pinned `gitleaks stdin --no-banner --redact --log-level error`
+for each changed document/private text, local-link/anchor and governance/hash/mode
+assertions. Record results; app/typecheck/coverage/dependency gates N/A by scope.
+
+Prior-art slice: exact-commit citations, parent spot-check of load-bearing claims,
+explicit comparison table (spawn, track, cancel, orphan/restart, re-identify),
+honest gaps, and one recommendation framed as a proposal. Pinned secret scans of
+changed documents/private text, links/anchors/seven sections/unique ADRs/canonical
+casing/protected identities and `git diff --check`.
+
+Default-derived slice: retained intended red/green and full offline guard tests;
+one live command with exact exit/result/limits and immutable source/input hashes.
+Explicit missing-config uncertainty on both refusal and success. Pinned scanner
+over four changed documents/private text; local links/anchors/seven sections/
+unique ADRs/canonical casing/protected identities/private modes and whitespace.
+App/native/coverage/drill/dependency gates N/A to this private diagnostic/docs slice.
+
+Discovery slice: offline intended failing test then passing self-checks/isolated
+compile and secret preflight; one live command with exact exit/stage/result and
+sanitized evidence hashes. Pinned source assumptions, failures and authority
+limits explicit. Final pinned scanner over changed documents/private text, local
+links/anchors/seven sections/unique ADRs/canonical casing/protected hashes/modes
+and `git diff --check`; app/native/coverage/audit N/A for this private diagnostic.
+
+Locator slice: cited exact-revision plan, independent parent source review,
+explicit smallest owner decision or honest no-safe-locator finding. Retain original
+return/check hashes and private modes. Pinned secret scans of changed docs/private
+text, links/anchors/seven sections/unique ADRs/canonical casing/protected sources/
+review hash and `git diff --check`. No runtime/app/live pass; leave new notes
+uncommitted and stop before any locator read pending explicit approval.
+
+Retry slice: retained intended red, isolated compile/self-tests/secret preflight,
+one live collector command with exact exit/result/source/input hashes; separate
+prior64 failure from approved256 outcome. Pinned scanner for changed docs/private
+text, links/anchors/seven sections/unique ADRs/canonical casing/protected sources/
+review hash/private modes and `git diff --check`. Stop at any new blocker without
+further inspection or retry; leave new report/governance changes uncommitted.
+
+Daemon-child slice: isolated syntax/self-tests followed by one bounded zero-HTTP
+diagnostic collector or explicit blocked result. Record exact identities/hashes/
+namespace equality and lineage limits without upgrading to full chain proof.
+Retain scripts/commands/exits/results; pinned Gitleaks on changed docs/private
+text, links/anchors/seven sections/unique ADRs/canonical casing/protected sources/
+review hash/private modes and `git diff --check`. Leave new changes uncommitted.
+
+Archive slice: isolated compile/synthetic intended red, assert-based guarded-reader
+self-tests, then exactly two bounded archive GETs or stop on first failure. Record
+request/source/archive/member/snapshot hashes, sizes, commands/exits and limits.
+Pinned secret scans cover changed docs/private text (not binary evidence); validate
+links/anchors/governance/protected files/review hash/private modes and whitespace.
+App/native/coverage/drill/audit gates N/A for this private verifier/document-only
+slice. No native readiness, signed provenance or current-process claim follows.
+
+Publisher continuation: primary-source report with exact URLs/status/date and
+explicit trust/missing joins; parent independent claim review; private evidence
+hashes/modes; pinned Gitleaks per changed report/governance documents and scoped
+private artifacts; local links/anchors/seven sections/unique ADRs/protected review
+hash/canonical casing and `git diff --check`. Report actual source limitations;
+no app/native/release pass inferred and leave new changes uncommitted.
+
+Provenance slice: isolated Python compile/self-test, one bounded diagnostic daemon
+artifact collection and one whitelisted GET/version with exit/result manifests;
+known-path runtime comparisons and offline build metadata, or explicit blockers.
+Record exact private commands/source digests and sanitized facts, distinguish new
+from historical evidence. Pinned Gitleaks on changed documents/private collector
+artifacts; local links/anchors/seven sections/unique ADRs/protected identities and
+`git diff --check`. No application/native test pass or runtime qualification implied.
+
+Unix-stream slice: deterministic red; lint → strict TS check → Python compile
+without pycache → expanded isolated self-tests → three native-disabled CLI/unread
+stdin cases → copied FileSink success/withheld-EOF qualification → portable Bun
+coverage → drill → audit → pinned secret/document/protected-file checks and
+`git diff --check`. Exact no-env Bun commands below remain applicable. Compare
+portable95.88% functions/91.73% lines; Python is measured separately, not by Bun.
+Retain source/fixture hashes, commands/exits/logs; leave approved changes uncommitted.
+
+Sender slice: `bun --no-env-file <private-fixture>/sender.ts` exits0
+with both assert-based cases and bounded capture; separately compile the private
+Python driver without pycache. Hash source/fixture and retain command/exits/logs;
+run pinned secret scans, links/governance/protected-file assertions and
+`git diff --check`. No new application behavior; Bun app/type/coverage/drill/audit
+reruns N/A for the documentation/private-fixture-only delta, not new passes.
+
+Red first; ordered final gates: `bun --no-env-file run lint` →
+`bun --no-env-file run check` → Python compile without pycache →
+`python3 -I -B research/pi/probes/p2-observer.py --self-test` → native-disabled CLI
+assertions → `bun --no-env-file test --coverage` → `bun --no-env-file run drill` →
+`bun --no-env-file audit` → scoped pinned secret/document/protected-file checks and
+`git diff --check`. Compare portable coverage with recorded baseline; record Python
+syntax/IO self-tests separately from Bun's lint/types/coverage. No Python static
+typecheck/full worker coverage claimed. No native corpus run by this synthetic slice.
+
+Current trace DoD: primary-source report and parent independent claim review;
+Python assertions for local links/anchors/active sections/ADRs/protected identities;
+pinned `gitleaks stdin --no-banner --redact --log-level error` per changed document;
+`git diff --check`. Record actual results and source/build/kernel limitations;
+no application or native qualification inferred. New changes remain uncommitted
+unless separately requested; no phase advancement.
+
+Current continuation DoD: private collector `--self-test` then daemon-only hash
+comparison under a host deadline; exact-version official packaging report with
+independent review. Python local-link/seven-section/ADR/protected-file assertions,
+pinned `gitleaks stdin --no-banner --redact --log-level error` per task document/
+private artifact, `git diff --check`. No source/byte hash alone is native identity,
+quiescence, runtime qualification or G2 proof. No additional lifecycle authorized.
+
+The first comparison finds different peer/package hashes. A second read-only
+connection may inspect only the same hash-checked peer executable FD using the
+existing verified Go tool's offline `version -m`; pass that read-only FD to the
+metadata reader, never execute target bytes. Whitelist public module/version/VCS
+fields and withhold raw flags/paths. Preserve the first script/hash/result before
+this diagnostic extension. A metadata gap is not permission for another retry,
+artifact download, credential/cache inspection or runtime change.
+
+Current research DoD: record collector command/result and sanitized revision
+matrix, primary-source report and independent review/limitations; Python document/
+protected-file assertions, pinned `gitleaks stdin --no-banner --redact --log-level
+error` per changed document, `git diff --check`. Exact successful research/source
+lookups never substitute for native identity/FD-lifetime or G2 qualification.
+
+Synthetic red first, then ordered final checks: `bun run lint` → `bun run check` →
+Python syntax compilation via `compile(..., 'exec')` without pycache →
+`python3 -I -B research/pi/probes/p2-observer.py --self-test` → explicit native-
+disabled CLI checks → `bun test --coverage` (portable only) → `bun run drill` →
+`bun audit` → pinned scoped Gitleaks/document/protected-file checks and
+`git diff --check`. Python style/source review and syntax/self-tests are separate
+from Bun lint/typechecking; no Python static typechecker is installed/claimed.
+Native full corpus and worker OS coverage are N/A by synthetic scope and remain
+qualification blockers, not skipped passes. Retain command/exit logs durably.
+
+Current design DoD: inspect full document diff; Python assertions for local
+Markdown links/anchors, seven active sections/unique ADRs and protected-file
+identity; pinned `gitleaks stdin --no-banner --redact --log-level error` per changed
+document; `git diff --check`. Record actual results below. Future observer commands
+are proposed only and cannot satisfy this slice's or any later code/physical gates.
+
+For the reconstructed revision run, in order: private sender red → corrected
+sender/Python self-checks → strict harness typecheck matching repository options →
+`python3 -I -B <new-private-root>/peer.py` → with explicit selected lab paths and
+fresh0700 state/TMPDIR, `bun run <new-private-root>/lifecycle.ts` once → exact-ID
+ownership-checked stopped-state GET → scoped document/secret/protected-file checks.
+Retain actual commands/exits/hashes and logs durably. Document-only repository
+changes require no new full application/physical corpus, coverage or package audit;
+native acquisition itself must still be recorded honestly as failed/blocked if so.
+
+Current prerequisite DoD: `python3 <private-probe> --self-test` then
+`python3 <private-probe>` under the host10-second tool timeout. Record each exit and
+safe categorical facts, retaining any blocked gate as blocked rather than pass.
+Validate local Markdown links/seven active sections/protected files with Python
+assertions; pinned `gitleaks stdin --no-banner --redact --log-level error` on changed
+documents; `git diff --check`. If blocked, report next owner and do not implement
+speculative polling or claim application/physical qualification.
+
+**One-lifecycle acquisition command:** after the daemon prerequisite passes, run
+`bun run /tmp/opencode/loom-observer-prerequisite-TPvFnrtG/lifecycle.ts` with fresh
+private `LOOM_LAB_STATE`/`TMPDIR` and the selected existing endpoint/mount/image.
+The private harness loads a byte-sliced snapshot of the existing `prepare` and
+heartbeat helpers (asserting exact boundaries, no test registrations), passes the
+existing descendant worker explicitly and calls existing `runSyntheticDomain`.
+After positive heartbeat and durable ID, fresh backend image/`assertDomainOwner`
+checks precede passing one strict ID/PID envelope to the private Python access
+probe. No daemon-wide listing/host PID scan. Candidate proc namespace access is
+only a prerequisite, not yet a trusted worker identity or a cleanup observation.
+On access failure stop acquisition; await existing launcher's owned cleanup even
+when probe/assertions fail, with explicit owned-stop recovery if launch fails.
+Assert pending action/budget1/unresolved successor/reset fences and retain result.
+The observer does not signal anything, and the one lifecycle is not repeated.
+No persistent observer code or mandatory application gates are claimed when this
+temporary native acquisition experiment is blocked before integration.
+
+Fresh baseline and deterministic reds first. Ordered final gates: `bun run lint`
+→ `bun run check` → `bun test --coverage` → with explicit approved lab paths and
+`LOOM_LAB_STATE`, `bun test --coverage tests ./tests/evals/runner-preflight.ts
+./tests/evals/runner-domain.ts` using fresh private native state/TMPDIR → focused
+launcher corpus three times → initially empty `/tmp` portable/read-only preflight
+coverage under Bubblewrap → `bun run drill` → `bun audit` → verified
+scoped Gitleaks/document/protected-file/DDL/historical checks and `git diff --check`.
+Compare both coverage baselines, preserving all mandatory tests. Record every
+unavailable/failing check, actual effect/ACL command, retained evidence and limits.
+No synthetic/native mock counts as actual container/access/cleanup proof.
+For tmpfs continuation, run the focused actual-access red first, then use the same
+ordered commands below with fresh roots. Compare against the continuation baseline
+and keep all existing assertions. Finish scoped secret/document/protected-file
+checks and record the added temp-write effects; no further commit implied.
+PID continuation uses the same focused actual-access red/green then full ordered
+split-gate commands, with fresh private roots and the above baseline. Preserve all
+existing tests/coverage; record bounded child effects and native labeled-container
+snapshot. This instruction does not authorize committing the subsequent slice.
+For this PID continuation, additionally run `bun test ./tests/evals/runner-domain.ts
+-t 'actual nonroot access probe'` three times immediately after native full coverage
+to exercise instrumentation-free saturation/reaping repeatedly.
+For descendant continuation, focused red/green is `bun test ./tests/evals/runner-domain.ts
+-t 'detached descendant'`. Run it three times after the native full corpus in
+addition to the declared ordered split gates; PID/transport regressions remain
+in full coverage. Record initial heartbeat growth and bounded post-stop samples,
+fresh roots/coverage delta, security checks and labeled-container snapshot.
+For crash continuation, red/green is `bun test ./tests/evals/runner-domain.ts
+-t 'supervisor crash'`; repeat that command three times after full native coverage
+then continue existing transport/empty-/tmp/drill/audit/security gates. Compare
+217-test baseline and unchanged production coverage; record all retained effects
+and exact private command/exit evidence. No subsequent commit/push inferred.
+For approved recovery implementation use the existing exact ordered split-gate
+commands with fresh private roots, comparing against218 native baseline. Add three
+`bun test ./tests/evals/runner-domain.ts -t 'explicit stop-only recovery|supervisor crash'`
+repetitions after native full coverage. Unit/backend/authority reds first; restart
+lint→strict check→portable/native coverage after corrections, then focused launcher
+three times→empty-/tmp portable/preflight→drill→audit→pinned secrets/docs/protected
+DDL/history/whitespace checks and native labeled snapshot. Record all limitations;
+no code commit/push or G2 closure inferred from approval.
+For active-refusal continuation run the current actual recovery test red/green,
+then the same exact ordered split gates with fresh private roots and three
+`'explicit stop-only recovery|supervisor crash'` repetitions. Compare221-test
+baseline and unchanged production coverage; record refused-call POST counts,
+continued heartbeat, final labeled state and all scoped security/doc checks.
+For lost reply use the same focused `'supervisor crash'` red/green followed by the
+same exact ordered split gates/recovery repetitions with fresh roots; compare the
+221-test/3,528-assertion baseline and unchanged production coverage. Record actual
+stop POST versus lost acknowledgement distinctly. No further commit/push inferred.
+
+**Owner-approved split gate (2026-10-26):** owner explicitly approved replacing
+the combined Bubblewrap physical-domain gate after reviewing its lost UID mapping
+and the reduced claim. Keep the historical failed run below; it did not pass.
+Native physical tests preserve host IDs and use fresh private state/TMPDIR, not
+an isolated controller filesystem or literal empty host `/tmp`. No runtime identity
+check is weakened. This test-strategy approval is not G2/production approval.
+Exact commands, in order (fresh roots created only for this invocation):
+
+```bash
+export LOOM_LAB_ENDPOINT="unix:///run/user/$UID/docker.sock"
+export LOOM_LAB_MOUNT="/run/media/$USER/loom-workspace"
+export LOOM_LAB_IMAGE="$HOME/.local/share/loom-lab/workspace-2g.img"
+export LOOM_LAB_STATE="$(mktemp -d "$HOME/.local/share/loom-lab/gate-XXXXXX")"
+export TMPDIR="$(mktemp -d /tmp/opencode/loom-gate-XXXXXX)"
+bun run lint
+bun run check
+bun test --coverage
+bun test --coverage tests ./tests/evals/runner-preflight.ts ./tests/evals/runner-domain.ts
+bun test tests/runner-launch.test.ts tests/runner.test.ts
+bun test tests/runner-launch.test.ts tests/runner.test.ts
+bun test tests/runner-launch.test.ts tests/runner.test.ts
+env -u TMPDIR bwrap --ro-bind / / --bind "$LOOM_LAB_MOUNT" "$LOOM_LAB_MOUNT" --tmpfs /tmp --dev-bind /dev /dev --proc /proc bun test --coverage tests ./tests/evals/runner-preflight.ts
+bun run drill
+bun audit
+```
+
+Verify both fresh roots are operator-owned mode0700, canonical and initially empty
+before starting; retain state and failed evidence. Then pinned scoped Gitleaks,
+document/protected-file/history/DDL checks, labeled native container-state snapshot
+and `git diff --check`. No mount/image/old evidence mutation or broad cleanup.
+
+#### Bootstrap verification record — 2026-10-26 (closure blocked)
+
+Latest ordered lint37 files/strict typecheck passed. Portable coverage passed199
+tests/2,943 assertions,96.40% functions/91.76% lines; this excludes actual launch
+execution and is not the physical-phase coverage pass. Mandatory native full+lab
+coverage passed216 tests/3,276 assertions,100% functions/98.61% lines against
+100%/98.48% baseline; launcher100%/99.38%, with only defensive non101-upgrade
+handling uncovered. Existing core module coverage is unchanged. Focused
+`bun test tests/runner-launch.test.ts tests/runner.test.ts` passed14 tests/131
+assertions three times. Bubblewrap initially-empty `/tmp` portable+read-only
+preflight coverage passed200 tests/2,964 assertions,97.16%/93.76%.
+
+**Required combined namespace gate FAILED, not waived:** `bwrap --ro-bind / /
+--bind "$LOOM_LAB_MOUNT" "$LOOM_LAB_MOUNT" --bind "$LOOM_LAB_STATE"
+"$LOOM_LAB_STATE" --tmpfs /tmp --dev-bind /dev /dev --proc /proc bun test
+--coverage tests ./tests/evals/runner-preflight.ts ./tests/evals/runner-domain.ts`
+exited1:200 pass/16 fail/2,980 assertions. Bubblewrap maps only controller1000;
+the rootless daemon subordinate mapping reads `1 4294967295 65536` instead of
+native `1 100000 65536`. Actual-domain setup correctly refuses the mismatched
+identity before ACL provisioning or dispatch. Raw failure evidence is retained
+privately outside the repository. Linux user_namespaces(7) documents reader-relative
+maps/unmapped IDs; this is confirmed namespace semantics, not a new upstream bug.
+No identity relaxation, privileged/helper fallback or dependency installation.
+
+Native-host fresh private evidence-root/TMPDIR execution may provide supporting
+evidence only; it cannot replace the failed isolation gate without reviewed
+test-strategy disposition. Implementing developer owns remaining checks/evidence;
+owner disposition is required before replacing this required gate. No phase
+closure, commit, independent approval or G2 qualification follows from smoke tests.
+
+Remaining local checks completed without changing application/test code:
+`bun run drill` exit0 (`automated-fixture-only`, `verifiedTaskCompletion:false`);
+`bun audit` exit0,14 packages/no reported vulnerabilities, no auto-fix. Verified
+Gitleaks8.30.1 release/checksums SHA256 and executable byte-match against its
+archive; all11 changed/new task files pass redacted stdin scans. Document check
+passes31 local links/anchors across the three changed documents, seven active
+sections, unique ADRs and canonical casing. Protected store (including all v1–v6
+DDL), protocol, exports, dependency/lock files, CI and roadmap are unchanged.
+Historical T-07 review SHA256 remains
+`ceca07bed47c1e39bb80b01c064a508387acbbd713517bf7ca36d54a92d532fa`.
+`git diff --check` passes. Full application diff inspected; no new dependency,
+schema, public export/CLI, provider or completion behavior introduced.
+
+Read-only native `GET /v1.56/containers/json?all=true&filters=...` restricted to
+label `loom.domain` found132 retained containers:87 exited,45 created,0 running.
+This is a labeled daemon snapshot, not proof about unlabeled processes/descendants
+or independent cleanup. No container/files/image/mount/evidence deletion or
+permission repair performed. Private lab DB/input/fault evidence remains under
+the approved lab evidence root and run directories on the capped workspace.
+
+Fresh native-host TMPDIR/evidence-root support run was not performed: it cannot
+resolve the required namespace blocker and is not an approved replacement.
+Image security scan, actual over-limit/escaped-descendant and supervisor-crash/
+daemon-loss reconciliation proof, remote CI and independent human review remain
+unqualified. Bootstrap diff remains uncommitted on `feat/p2-isolated-runner` over
+`3ed86ee`; no push, production effect, SDK install or G2 advancement. Next owner
+action: disposition a UID-preserving replacement for the failed namespace gate
+before affected verification closure; do not weaken runtime identity assertions.
+
+**Commit authorization:** owner subsequently requested “commit”. Commit this
+bootstrap/evidence slice with the failed required namespace gate explicitly open;
+the earlier uncommitted status describes the pre-authorization artifact. Commit
+does not waive that gate, establish release readiness, authorize push or close G2.
+
+#### Post-commit namespace investigation — 2026-10-26
+
+Owner requested continuation after bootstrap commit `8befd5a`; clean branch
+confirmed. Read-only investigation only, no application/test or phase change.
+Minimal deterministic probe reads the current rootless child PID from its selected
+runtime file and compares native `/proc/<pid>/uid_map` against the same read under
+`bwrap --ro-bind / / --proc /proc cat /proc/<pid>/uid_map`: native subordinate row
+`1 100000 65536`, Bubblewrap `1 4294967295 65536`; assertion fails as intended.
+
+Installed Bubblewrap0.13.1 is non-setuid and has no file capabilities. Matching
+upstream tag source `bubblewrap.c` lines2971–2973 automatically enables a user
+namespace for nonroot callers without `--userns`; lines3099–3105 attempt `setns`
+for an explicit namespace. A temporary read-only host namespace FD passed through
+`bwrap --userns <fd> --ro-bind / / --proc /proc cat /proc/self/uid_map` exits1:
+joining the specified user namespace failed. `unshare --mount -- true` exits1,
+Operation not permitted. No daemon namespace entry, root execution, UID/GID map
+write, helper install, service/daemon change or container dispatch attempted.
+Upstream source: https://github.com/containers/bubblewrap/blob/v0.13.1/bubblewrap.c.
+Targeted upstream issue search returned no results; deduplication is incomplete,
+and these documented privilege semantics are not asserted to be an upstream bug.
+
+**Proposed disposition, NOT approved:** retain the passing portable/read-only
+preflight empty-/tmp check; pair it with the full physical corpus on the native
+host using fresh private state/TMPDIR. This preserves physical UID/access checks
+but does not prove controller filesystem isolation or literal empty host `/tmp`.
+Adoption requires explicit owner approval of that reduced verification claim and
+updated exact DoD commands before execution as a replacement. Otherwise keep the
+combined namespace gate blocked pending an approved UID-preserving lab setup.
+No supporting physical rerun is needed to establish the namespace limitation.
+
+**Disposition:** owner subsequently replied “Approved” to the split replacement
+gate and its explicit missing controller-isolation claim. The DoD above supersedes
+the proposed/unapproved status for future verification only; historical failures
+and the reduced evidence scope remain recorded. Execute the revised checks before
+claiming this bootstrap's local verification gate is satisfied.
+
+#### Approved split-gate execution — 2026-10-26 (local verification passed)
+
+Executed the revised DoD against unchanged bootstrap code at `8befd5a`, with only
+SPEC/ADR/contract documentation modified. Fresh state root key `gate-8rr2dzn7`
+under the existing private lab parent and TMPDIR key `loom-gate-a8yt0phe` under
+`/tmp/opencode` were canonical, operator-owned0700 and empty before the run.
+Private step logs and a command/exit manifest remain in that TMPDIR; durable
+synthetic input/SQLite/fault evidence remains in the state root. No old evidence
+or existing image/mount was deleted, reformatted or re-permissioned.
+
+All execution commands exited0, in declared order:
+
+- `bun run lint`:37 files, no fixes; `bun run check`: strict typecheck pass.
+- `bun test --coverage`:199 tests/2,943 assertions,96.40% functions/91.76% lines.
+  Portable aggregate is unchanged, not a physical execution coverage claim.
+- Native full+preflight+domain coverage with fresh state/TMPDIR:216 tests/3,276
+  assertions,100% functions/98.61% lines; launcher100%/99.38%. Matches the last
+  native run and exceeds pre-bootstrap aggregate100%/98.48%; existing module
+  coverage unchanged. Defensive non101-upgrade handling remains uncovered.
+- Focused launcher/transport corpus:14 tests/131 assertions on each of three runs.
+- Bubblewrap portable/read-only preflight with initially-empty `/tmp`:200 tests/
+  2,964 assertions,97.16% functions/93.76% lines. No actual-domain test runs inside
+  this controller-only user namespace; physical checks run natively above.
+- `bun run drill`: automated synthetic fixture only, task completion false.
+- `bun audit`:14 packages, no reported vulnerabilities; no auto-fix/upgrade.
+
+Final scoped security/document checks pass: pinned Gitleaks8.30.1 archive and
+checksums SHA256 plus executable byte-match verified; all11 bootstrap task files
+scanned at current bytes. Three changed documents pass31 local links/anchors,
+seven active sections, unique ADR/canonical casing and `git diff --check`.
+Code/tests, store/all DDL, protocol/exports, dependencies/lock, CI, roadmap and
+historical T-07 review identity are unchanged from the committed bootstrap.
+
+Post-run read-only `loom.domain`-label-filtered daemon snapshot:160 retained
+containers,105 exited/55 created/0 running. The additional28 synthetic containers
+and their new run directories/evidence are retained. This is not independent
+descendant quiescence; all inventory cleanup uncertainty/reuse fences stay intact.
+
+Owner-approved replacement resolves the bootstrap test-strategy blocker only.
+Historical combined namespace failure remains failed evidence. No controller
+filesystem-isolation/literal empty host `/tmp`, image vulnerability, over-limit,
+escaped-descendant, crash/reconciliation, remote CI or human-review qualification
+is claimed. G2 remains open; no SDK/provider, production, push, phase advancement
+or new commit authorized by this test-strategy approval.
+
+**Subsequent owner instruction:** “commit and continue” explicitly authorizes
+committing the split-gate disposition/evidence documentation. Continue bounded
+offline P2 work only; no push, G2 closure or additional production authority.
+
+#### Bounded tmpfs continuation evidence — 2026-10-26
+
+Split-gate documentation committed as `20442be`; subsequent changes are the
+access fixture, its existing physical assertion and governance/contract docs only.
+Acceptance red: focused actual access command failed on missing `tmpfs` facts
+with the original worker, not setup/import. After the fixture change, focused
+actual access passes1 test/8 assertions: both roots accept64 MiB then ENOSPC;
+candidate SHA256 matches and action remains pending/inventory unresolved.
+
+Fresh ordered DoD run uses private initially-empty0700 state key `gate-wbw0js50`
+and log/TMPDIR key `loom-gate-pa0qhgu0`; command/exit manifest retained privately.
+Lint37 files and strict typecheck exit0. Portable199 tests/2,943 assertions,
+96.40% functions/91.76% lines; native216 tests/3,277 assertions,100%/98.61%,
+launcher100%/99.38%; unchanged coverage against `20442be` across existing modules.
+Focused14 tests/131 assertions pass three times; empty-/tmp portable/read-only
+preflight200 tests/2,964 assertions,97.16%/93.76%. Drill remains automated synthetic
+with task completion false; audit14 packages/no reported vulnerabilities. All
+execution commands exit0; no test skipped, profile or supervisor logic changed.
+
+Effects: red/green plus full native run add30 retained synthetic containers.
+Labeled read-only snapshot190 total,125 exited/65 created/0 running. Successful
+probe runs write128 MiB total to container-only tmpfs, never fill the persistent
+workspace; bounded candidate/evidence remains there normally. Keep all prior
+state/files/containers and scoped new-directory ACLs; no cleanup/reuse assertion.
+Memory/CPU/PID/persistent-disk enforcement, independent descendant cleanup,
+supervisor-crash/daemon-loss reconciliation, image security, remote CI/human review
+and G2 remain open. New test/fixture slice is uncommitted; no push/SDK/provider or
+production effect enabled.
+
+Final five-file pinned Gitleaks8.30.1 scan passes after archive/checksum/executable
+identity verification. Document checks pass31 local links/anchors, seven active
+sections, unique ADRs/canonical casing and `git diff --check`. Production source,
+store/all DDL/profile, dependencies/lock/CI/roadmap and historical review hash are
+unchanged. Full task diff inspected; no unintended logging, cleanup or exports.
+
+**Subsequent owner instruction:** “commit and continue” authorizes committing
+the verified bounded tmpfs fixture/assertion/evidence slice, then continuing
+offline P2 qualification. No push, G2 closure or production/provider authority.
+
+#### Bounded PID-cap continuation evidence — 2026-10-26
+
+Tmpfs slice committed as `d68d832`; production code/profile remain unchanged.
+Focused actual-access red first reproduced absent PID facts. Initial new fixture
+then exposed failure at saturation before deferred child-exit waiting completed:
+protocol/unresolved-cleanup, with only synthetic stage diagnostics retained in
+new private evidence. Capturing each child's exit promise at spawn instead of
+first accessing it after saturation resolves the tested trajectory without
+arbitrary waits or extra task headroom. Exact Bun internal cause remains a
+hypothesis; matching source URLs returned404 and issue search had no result
+(incomplete upstream deduplication). No new upstream bug is asserted. All tagged
+debug instrumentation removed from task code; failed evidence remains preserved.
+
+Three instrumentation-free focused physical repetitions passed before final
+gates. Ordered final run uses canonical initially-empty0700 state key
+`gate-4y69hyyn` and log/TMPDIR key `loom-gate-h_8hgsh3`, with private command/exit
+manifest retained. All13 execution commands exit0: lint37 files; strict check;
+portable199 tests/2,943 assertions at96.40%/91.76%; native216 tests/3,279 assertions
+at100%/98.61%, launcher100%/99.38%; three additional actual-access repetitions
+1 test/10 assertions each; three focused launcher/transport runs14/131 each;
+empty-/tmp portable/preflight200/2,964 at97.16%/93.76%; automated synthetic drill
+with task completion false; audit14 packages/no reported vulnerabilities.
+Coverage across existing modules is unchanged against `d68d832`. Candidate hash,
+actual tmpfs ENOSPC, nonroot/access/cgroup facts, pending action and unresolved
+inventory all remain asserted; no skipped tests or relaxed PID/config guards.
+
+Native labeled snapshot229 containers,154 exited/75 created/0 running:39 new
+synthetic containers since the prior190-container snapshot, all retained. Probe
+spawns at most256 sleeping children per run; on success observed EAGAIN and
+increased own max-event counter, killed recorded handles and awaited exits before
+candidate output. This is not independent domain quiescence or a general runtime
+exhaustion-resilience guarantee. Preserve prior failed/created/exited state and
+new workspace/input/DB evidence; no image/mount/old data deletion or permission
+repair. CPU/memory/persistent-disk enforcement, escaped descendants/crash recovery,
+image security/remote CI/human review and G2 remain open. Subsequent five-file
+fixture/assertion/governance slice stays uncommitted; no push/SDK/provider effects.
+
+Final security/document/protected-file checks exit0: pinned scanner archive and
+checksums hashes/executable byte-match verified, five task files pass Gitleaks;
+31 local links/anchors, seven active sections, unique ADR/canonical casing and
+`git diff --check` pass. Production source/store/all DDL/profile/dependencies/CI/
+roadmap and prior review identity unchanged; full task diff inspected and debug
+markers absent from fixture/test code. No new logs/exports or safety-test removal.
+
+**Subsequent owner instruction:** “commit and continue” authorizes committing
+the verified bounded PID-cap fixture/assertion/evidence slice and continuing
+offline P2 qualification only. No push, G2 closure or production/provider authority.
+
+#### Detached-descendant continuation evidence — 2026-10-26
+
+PID-cap slice committed as `b80b675`. New fixture/physical assertion changes only;
+production supervisor, protocol, profile, store and dependencies unchanged.
+Acceptance red with the inert same-path fixture executed the actual domain and
+failed on absent advancing heartbeat (1 test/3 assertions), not an import/setup
+error. Implemented fixture green first passed20 assertions, then strengthened
+with actual child-handle SIGTERM delivery/`T.` evidence to21 assertions. Real
+child PID/group/session identity binds detached behavior, and child readiness is
+published only after its marker handler is registered. No raw diagnostic capture,
+host PID guessing, weakened timeout/config checks or quiescence record introduced.
+
+Fresh final state key `gate-piz5rt0w` and log/TMPDIR key `loom-gate-ve13019k`
+were canonical/private0700 and initially empty. Private command/exit manifest and
+step logs retained. All13 execution commands exited0: lint38 files, strict check;
+portable199 tests/2,943 assertions at96.40% functions/91.76% lines; native217
+tests/3,300 assertions at100%/98.60%, launcher100%/99.38%; descendant1 test/21
+assertions three further runs; launcher/transport14/131 three runs; empty-/tmp
+portable/read-only preflight200/2,964 at97.16%/93.76%; automated synthetic drill
+with task completion false;14-package audit/no reported vulnerabilities.
+
+Coverage comparison is scoped, not an aggregate non-regression claim: native
+aggregate lines98.60% versus98.61% baseline, functions unchanged100%. Production
+module coverage is byte-for-byte unchanged in the reports; the new physical-test
+observer adds two uncovered harness lines: unexpected non-ENOENT filesystem error
+rethrow and no-growth timeout return (the latter exercised by the acceptance red,
+not the final green run). No runtime/safety coverage removed or guards weakened.
+Do not manufacture error injection or exclude the test file just to raise its
+test-harness aggregate. Unexpected host-filesystem error injection is not claimed.
+
+Read-only labeled snapshot264 containers,179 exited/85 created/0 running:35 new
+synthetic containers since229, all preserved along with new private DB/input/run
+evidence and bounded `descendant-result.json` host observations. Successful cases
+show initial heartbeat growth, delivered SIGTERM followed by more work, forced
+daemon stop and five unchanged100ms samples. That supports this actor only, not
+general absence of writers, independent domain quiescence, successor reuse or
+task completion. Parent blocking IPC still requires supervision; crash/daemon-loss
+reconciliation, CPU/memory/persistent-disk enforcement, image security, remote CI,
+human review and G2 remain open. This five-file continuation remains uncommitted;
+no push, SDK/provider/production effects or history-engine work started.
+
+Final pinned Gitleaks8.30.1 checks pass all five task files after release archive/
+checksums/executable identity verification. Document validation passes31 local
+links/anchors, seven active sections, unique ADRs/canonical casing and whitespace.
+Production/store/all DDL/profile/access fixture/dependencies/CI/roadmap and prior
+review identity remain unchanged; full fixture/assertion/governance diff inspected.
+No accidental logs, temporary debug code, exports or test exclusions introduced.
+
+**Subsequent owner instruction:** “commit and continue” authorizes committing
+the verified detached-descendant fixture/assertion/evidence slice, then bounded
+offline P2 continuation. No push, G2 closure or new production/provider authority.
+
+#### Supervisor-crash continuation evidence — 2026-10-26
+
+Detached-stop slice committed as `9f0849c`. Test-only native driver, shared bounded
+heartbeat observer and actual crash/reopen/owned-stop assertions added; production
+runtime/store/profile and prior actor fixtures unchanged. Acceptance red ran an
+inert driver and failed on absent live heartbeat (1 test/3 assertions), not an
+import/setup failure. Real driver green passes1 test/19 assertions: controller
+exit137, durable started/container identity after reopen, pending action/budget1,
+rejected successor, continued actor writes/running daemon state after crash, then
+owned stop and five unchanged100ms host samples without clearing uncertainty.
+
+Fresh final state key `gate-zu04w91z` and log/TMPDIR key `loom-gate-jgol4zfi` were
+canonical/private0700 and initially empty; private command/exit manifest and all
+step logs retained. All13 execution commands exit0: lint39 files; strict check;
+portable199 tests/2,943 assertions,96.40% functions/91.76% lines; native218 tests/
+3,319 assertions,100%/98.59%, launcher100%/99.38%; crash1/19 three further runs;
+launcher/transport14/131 three runs; empty-/tmp portable/read-only preflight200/
+2,964 at97.16%/93.76%; automated synthetic drill/task completion false; audit14
+packages/no reported vulnerabilities. No test skipped or safety guard relaxed.
+
+Coverage comparison: production-module coverage unchanged against `9f0849c`;
+native aggregate98.59% versus98.60%, functions100% unchanged. Added observer/
+cleanup harness error/missing-identity/unresolved branches are not all exercised
+in the final success run; initial red exercised no-heartbeat/no-domain handling.
+This is not an aggregate non-regression or complete harness-fault coverage claim.
+No coverage exclusion or removed defensive check hides the difference.
+
+Labeled daemon snapshot298 containers,203 exited/95 created/0 running,34 new
+synthetic containers since264. Five owned controller handles were SIGKILLed and
+awaited across initial green/full/repeats; inert red driver exited without launch.
+All container/input/workspace/SQLite/private crash-result evidence retained; no
+daemon restart, image/mount/old data deletion or permission repair. Existing and
+new unknown inventory/action fences remain in place; no replacement dispatched.
+
+**Confirmed operational limitation:** controller crash can leave this worker
+running. The successful test-owned stop is explicit independent cleanup, not a
+production reconciliation implementation or supported automatic recovery. Crash
+windows before ID persistence, daemon loss, arbitrary descendant quiescence,
+CPU/memory/persistent-disk enforcement, image security, remote CI/human review
+and G2 remain open. Current five-file continuation stays uncommitted; no push,
+SDK/provider/production authority or separate history-engine work enabled.
+
+Final five-file Gitleaks8.30.1 scan passes after pinned archive/checksums/executable
+verification. Document checks pass31 local links/anchors, seven active sections,
+unique ADRs/canonical casing and `git diff --check`. Production source/store/all
+DDL/profile/prior actor fixtures/dependencies/CI/roadmap and historical review
+identity unchanged. Full task diff inspected: bounded synthetic envelope/results,
+ignored driver stdio, no accidental raw logging/exports or safety-test exclusions.
+
+**Subsequent owner instruction:** “commit and continue” authorizes committing
+the verified supervisor-crash fixture/assertion/evidence slice and investigating
+the next bounded offline P2 recovery seam. No push, G2 closure, automatic cleanup
+authority or production/provider effects inferred from the evidence commit.
+
+#### Next recovery seam proposal — approval pending
+
+Crash/reopen slice committed as `e112478`; clean branch confirmed before this
+read-only design continuation. Existing `preflightDomain` combines worker/path/
+workspace launch prerequisites with endpoint/engine/image checks. Requiring that
+whole launch check to stop an admitted owned domain would block cleanup when old
+launch files or mounts are unavailable. `recordDomainObservation` already permits
+trusted late facts after kill/lease loss; it does not itself authorize a Docker
+dispatch. Research `research/pi/16-p0-crash-recovery.md` distinguishes controller
+death, identity-bound cleanup and qualified reuse; its old Bubblewrap/pidfd probes
+do not certify this Docker implementation. No dependency or runtime change follows.
+
+**Proposed material contract, not implemented:** explicit trusted-supervisor
+`authority.kind=root` stop-only recovery under the existing nonroot operator UID
+(never Linux UID0/sudo). Permit cleanup after kill/lease loss without another
+budget draw. Accept only a validated unresolved domain with durable native ID;
+unbound/foreign/corrupt/unsupported identities stay unresolved with no adoption
+or name-based search/start. Independently validate selected Unix backend, pinned
+image and exact native ID/name/labels/image before stop, even if old worker files/
+workspace mounts are missing. Stop/inspect then record unknown only; pending
+action and all workspace/reset/reuse fences remain. No create/start/replay, delete,
+lease revival, quiescence/completion or daemon/startup automation/CLI promotion.
+
+Proposed implementation locality: split reusable backend/image validation from
+launch-only filesystem checks in `src/runner.ts`; share independently owned stop
+implementation in `src/runner-launch.ts` across normal cleanup and explicit
+recovery. Replace crash-test manual cleanup with that same narrow module interface,
+not a second supervisor or separate journal. No schema/dependency/public index
+export needed. Existing launch validation and failure classifications must remain.
+Before code, obtain owner disposition and update all seven active sections with
+the exact interface, root/late-cleanup security rule, negative/race test matrix and
+fresh ordered split-gate DoD. Baseline218 native tests/3,319 assertions,100%/
+98.59%; portable199/2,943,96.40%/91.76%; no fresh application runs for this docs-
+only proposal. Required reds include delegated/revoked-grant authority, absent durable ID,
+foreign identity, backend loss, missing launch paths, kill/lease loss, ignored
+inventory writes and no create/start/budget/reuse side effects.
+
+Until approved, retain the existing tested manual-cleanup limitation and G2 open;
+no recovery implementation, new container/effect, install, push or commit performed
+by this proposal. Owner decides whether to grant this narrowly scoped cleanup
+dispatch authority; it is not implied by permission to append observations.
+
+**Owner disposition:** approved the explicit stop-only recovery contract. The
+pending/proposed text above records the pre-approval design, not current refusal.
+No automatic cleanup service or CLI/public-index interface authorized.
+
+Proposal-only checks pass: verified pinned Gitleaks8.30.1 scans on the two changed
+governance documents;29 local links/anchors, seven active sections, unique ADRs/
+canonical casing and `git diff --check`. All non-governance files and historical
+review identity unchanged. Application/typecheck/coverage/drill/audit reruns are
+N/A for this read-only proposal; prior artifact evidence is not a new execution.
+
+#### Approved explicit stop-only recovery evidence — 2026-10-27
+
+Owner explicitly approved ADR-027's narrow recovery contract. Implemented
+`stopSyntheticDomain` and shared owned-stop/unqualified-record code in the existing
+launcher module; separated backend/image proof from launch-only filesystem checks
+in the existing preflight module. Tests use this same stop interface, not a second
+manual cleanup implementation. Store/schema/pins/protocol/public index/CLI and
+actor fixtures remain unchanged. Root means trusted supervisor authority under
+the existing nonroot operator, never UID0 or worker-granted authority.
+
+Reds were observed before implementation: unit authority check rejected the
+unimplemented stop stub; actual crash recovery rejected its no-stop result while
+the then-existing test fallback safely stopped the owned fixture. Greens include
+intact recovery and kill/released-lease recovery after renaming only new synthetic
+input/workspace roots to retained names. Both stop safely without launch-file
+repair, new execution, budget draw, lease revival or state completion. Repeated
+observed stop adds no POST or inventory event. Foreign/unbound/resolved/backend
+and ignored-observation failures remain fenced; invalid/delegated/extra/uncloneable
+inputs reject before effects. Existing nonzero-exit/protocol/kill/lease/admission
+and ignored-write safety regressions remain in the mandatory actual corpus.
+
+Intermediate failures are retained, not relabeled passes: extracted platform
+checking initially needed a TypeScript narrowing correction (TS2722); the runtime
+platform/nonroot check remains intact. Focused actual tests then failed before
+dispatch when the approved mount was absent; scoped existing-image restoration
+and exact UDisks results are in ADR-027. First ordered run stopped at formatting
+exit1 and was corrected. Review of a subsequent exit-zero run found aggregate
+function coverage99.88% because the crash-test cleanup wrapper was only a fallback;
+normal and finally cleanup now share that same wrapper, removing duplicate stop
+call setup. All applicable gates were restarted after these corrections; no guard,
+test, coverage file or threshold excluded to manufacture a pass.
+Final shape review also reproduced array envelopes/authority reaching lookup;
+strict object-shape rejection and two new authority/input regressions close that
+gap before lookup. No worker gained host-interface access. All gates below were
+restarted again against those final guards, not reused from the earlier artifact.
+
+Final ordered execution uses canonical operator-owned0700 initially-empty state
+key `gate-ft_0a_0x` and log/TMPDIR key `loom-gate-o84wj_s7`. All13 command/exit
+records and private logs are retained. Every final command exited0:
+
+- Lint39 files/no fixes and strict typecheck.
+- Portable201 tests/2,957 assertions,95.88% functions/91.73% lines. This suite does
+  not execute physical recovery; its aggregate falls from96.40%/91.76% as selected-
+  backend implementation grows and is not the mandatory physical coverage pass.
+- Native full+preflight+domain221 tests/3,454 assertions,100% functions/98.61%
+  lines versus baseline218/3,319 at100%/98.59%. Launcher100%/99.46% versus99.38%;
+  preflight100%/98.99% versus98.95%. Unmodified core-module coverage unchanged.
+- Recovery corpus2 tests/85 assertions on each of three runs; unit/transport
+  focused16/145 on each of three runs.
+- Approved split's empty-/tmp portable/read-only preflight202/2,978 at96.65%/
+  93.68%; no controller filesystem-isolation or physical empty-host-/tmp claim.
+- Automated synthetic drill/task completion false; audit14 packages/no reported
+  vulnerabilities, no auto-fix/upgrade.
+
+Read-only labeled snapshot431 containers,298 exited/133 created/0 running;133
+additional synthetic containers since the298 snapshot, including intermediate
+diagnostic/final runs, all retained. New run/input/DB/proxy/crash-result evidence
+and renamed `.retained` paths stay preserved. Existing image/data was mounted,
+never reformatted/deleted/re-permissioned; no ordinary-directory or rootful fallback.
+
+Explicit stop-only recovery is locally verified, not automatic startup recovery
+or independent quiescence. Unbound uncertain create, unavailable/foreign/corrupt
+backends, all-descendant proof, controller filesystem isolation, CPU/memory/
+persistent-disk over-limit, image security scan, remote CI/independent human review,
+SDK/provider qualification and G2 remain open. Unknown inventory, pending native
+actions and kill/reset/reuse fences stay intact. Eight-file recovery implementation/
+test/governance diff remains uncommitted over `e112478`; no push or phase advancement.
+
+Final security/document checks pass: initial scanner verification was blocked by
+expired external temporary files, not waived. Restored the same Gitleaks8.30.1
+official release outside Loom; archive/checksums SHA256 and executable byte identity
+match the recorded pins. All eight task files pass redacted stdin scans.31 local
+links/anchors, seven active sections, unique ADRs/canonical casing and
+`git diff --check` pass. Store/all v1–v6 DDL, protocol, public exports, actor
+fixtures, dependency/lock files, CI, roadmap/playbook and prior review hash remain
+byte-identical. Full task diff inspected; no raw diagnostics, temporary debug code,
+accidental logs, extra public surface or safety-test exclusions introduced.
+
+**Subsequent owner instruction:** “commit and continue” authorizes committing the
+verified explicit stop-only recovery implementation/tests/evidence and continuing
+bounded offline P2 qualification. No push, startup automation, G2 closure or new
+production/provider authority inferred.
+
+#### Active-worker recovery refusals evidence — 2026-10-27
+
+Explicit recovery committed as `5b67c49`; this continuation changes only the
+selected actual-domain test and governance/contract docs. Private proxy gains
+phase-local fault selection and503 refusal without native forwarding. Existing
+ownership mode changes response labels only. Production code, actor fixtures,
+profile/schema/dependencies and endpoint selection are unchanged.
+
+Acceptance red used an inert unavailable mode and failed because recovery wrongly
+succeeded for the supposed outage (1 test/66 assertions). The controller/worker
+was still cleaned safely in finally. Actual proxy refusal implementation then
+passes1 test/128 assertions across intact, killed/missing-path, backend-outage
+and foreign-inspect scenarios. Refused calls retain the original durable ID,
+unknown/pending state, blocked successor and budget1; no extra POST or sentinel
+exposure. Heartbeat continues before explicit same-proxy restoration. Successful
+recovery then stops that same domain, and its repeat adds no POST/budget/event.
+Bounded refusal/post-delta/live-after-failure facts are retained in crash-result
+evidence. Finally restores only the private proxy mode before owned cleanup;
+no real daemon restart, transport fallback or production retry automation.
+
+Fresh final roots: canonical operator-owned0700 initially-empty state key
+`gate-o73yznbs`, log/TMPDIR key `loom-gate-m88grf03`; private manifest/step logs
+retained. All13 ordered execution commands exit0: lint39 files and strict check;
+portable201 tests/2,957 assertions at95.88% functions/91.73% lines; native221/
+3,528 at100%/98.59%; recovery corpus2/159 three runs; focused unit/transport16/
+145 three runs; empty-/tmp portable/preflight202/2,978 at96.65%/93.68%; automated
+synthetic drill/task completion false;14-package audit/no reported vulnerabilities.
+No tests skipped or runtime controls relaxed.
+
+Coverage is scoped honestly: native aggregate98.59% versus98.61% at `5b67c49`,
+functions100% unchanged. All production-module coverage is unchanged (launcher
+99.46%, preflight98.99% lines); new test-only upgrade-refusal guard lines158–161
+are not exercised by the stop operation's ordinary HTTP requests. This is not a
+complete proxy-protocol coverage or aggregate non-regression claim. Keep that
+defensive guard; do not exclude it or remove checks to manufacture a pass.
+
+Read-only labeled snapshot483 containers,340 exited/143 created/0 running:52 new
+synthetic containers since431, including red/green/final runs, all retained. Prior
+image/mount/data and new private DB/input/fault/crash-result evidence unchanged or
+retained as created; no repair/delete/re-permissioning or daemon changes. This
+qualifies active transport/identity refusal and explicit retry through a restored
+same proxy, NOT actual daemon crash/restart/loss, general quiescence, automatic
+startup cleanup, resource-over-limit/image/human/remote-CI qualification or G2.
+Four-file test/doc diff remains uncommitted; no push, provider/SDK or standalone
+history-engine work enabled.
+
+Final four-file Gitleaks8.30.1 scans pass after pinned archive/checksums/executable
+identity verification.31 local links/anchors, seven active sections, unique ADRs/
+canonical casing and `git diff --check` pass. All production source/store/all DDL/
+profile/actor fixtures/dependencies/CI/roadmap/playbook and historical review hash
+are byte-identical to `5b67c49`. Full test/doc diff inspected: no raw diagnostic
+exposure, accidental debug/log calls, authority changes or safety-test exclusions.
+
+**Subsequent owner instruction:** “commit and continue” authorizes committing
+the verified active-worker refusal test/evidence slice and continuing bounded
+offline P2 work. No push, real daemon restart, G2 closure or provider authority.
+
+#### Lost-stop acknowledgement evidence — 2026-10-27
+
+Active-refusal slice committed as `0a37304`; new work is test/doc-only. Tracer red
+failed on unexpected successful recovery before the private stop-disconnect fault
+was implemented (1 test/140 assertions). Green forwards the actual owned stop,
+receives204/304, then destroys only the controller response. Recovery returns
+cleanup failure/stopped=false, preserves bound ID/unknown/pending state, budget1
+and blocked successor. Separate GET state plus five100ms heartbeat samples show
+the known actor really stopped: failure is not evidence of non-execution.
+
+The response-loss fault remains armed through subsequent explicit recovery and
+its repeat. Both confirm stopped through GET inspection without another stop POST,
+create/start, event or budget draw. Common finally restoration affects only the
+private proxy; no daemon restart or native fallback. Bounded uncertainStop evidence
+records reported failure/stopped, exactly one POST and separate native observation.
+Focused green passes1 test/170 assertions across five crash/recovery scenarios.
+
+Fresh canonical/private0700 initially-empty state key `gate-mrp6w5mv` and log/
+TMPDIR key `loom-gate-nta55l6h` retain the command/exit manifest and step logs.
+All13 ordered execution commands exit0: lint39 files; strict check; portable201/
+2,957 at95.88% functions/91.73% lines; native221/3,570 at100%/98.59%; recovery2/
+201 three runs; focused unit/transport16/145 three runs; empty-/tmp portable/read-
+only preflight202/2,978 at96.65%/93.68%; automated synthetic drill/task completion
+false;14-package audit/no reported vulnerabilities. Reported coverage matches
+`0a37304`; all production-module coverage and code remain unchanged. No skipped
+checks, guard removal, coverage exclusions, package or runtime changes.
+
+Read-only labeled snapshot542 containers,389 exited/153 created/0 running:59 new
+synthetic containers since483, including red/green/final runs, all preserved with
+input/workspace/DB/proxy/crash-result evidence. No image/mount/old data deletion,
+permission repair or real daemon restart. This proves the known lost-acknowledgement
+trajectory only, not daemon crash/loss, all-descendant quiescence, startup automation,
+resource-over-limit/image security/human/remote-CI qualification or G2. Unknown
+inventory, pending actions and reset/reuse fences remain. Four-file test/doc diff
+is uncommitted; no push, SDK/provider or standalone history-engine work enabled.
+
+Final pinned Gitleaks8.30.1 scans pass all four task files after archive/checksums/
+executable identity verification.31 local links/anchors, seven active sections,
+unique ADRs/canonical casing and `git diff --check` pass. All production source,
+store/all DDL/profile/actor fixtures/dependencies/CI/roadmap/playbook and prior
+review identity remain byte-identical to `0a37304`. Full test/doc diff inspected;
+no raw diagnostics, accidental logs/debug code, authority changes or exclusions.
+
+**Subsequent owner instruction:** “commit and continue” authorizes committing
+the verified lost-stop-acknowledgement test/evidence slice and investigating the
+next bounded offline cleanup proof. No push, quiescence/reuse authority, daemon
+restart, G2 closure or production/provider effect inferred.
+
+**Kernel-observer discovery after `7698e97`:** read-only investigation and primary-
+source notes only. Assess an isolated development probe using installed Python
+pidfd/cgroup facilities around one known owned container; this is a proposed new
+test seam requiring owner confirmation before implementation. No quiescence
+recording, fence release, application integration, signals to observed processes,
+cgroup writes, dependency install, daemon change or additional container dispatch
+authorized by these notes. Findings belong in
+`research/pi/18-p2-kernel-observer-readiness.md`; do not treat old research or
+namespace-keeper observations as container/descendant cleanup proof.
+
+**Research return — 2026-10-27:** findings saved in
+`research/pi/18-p2-kernel-observer-readiness.md`. Parent review corrected the keeper
+comm to `exe` (executable basename remains `rootlesskit`) and independently fetched
+the cited revision's Linux pidfd poll, cgroup-v2 documentation, kernfs poll/seek and
+CPython pidfd wrapper. These support distinct thread-group/subtree observations,
+normal events ERR|PRI notifications and stale-handle failure rather than invented
+emptiness. Source review is not installed-worker qualification. Selected Docker
+release source lookup failed; cited Moby master is explicitly non-release evidence.
+Worker PID provenance/namespace bridge, cross-UID access and post-stop FD behavior
+remain blocked/unproven. Recommend owner approval of a development-only observer
+with one separately bounded existing-fixture lifecycle, no observer signals or
+state writes, at most10 seconds of observation and fail-inconclusive acquisition.
+No code, new container dispatch, cleanup authority or G2 change performed.
+
+Research document gates exit0: pinned Gitleaks8.30.1 identity and two-document
+scans;25 local links/anchors; seven active sections; historical review hash;
+tracked changes restricted to SPEC with only the expected new research file;
+`git diff --check`. Runtime/tests/dependencies and retained lab state untouched.
+Application/physical gates and coverage are N/A for this research-only slice;
+no prior test count is presented as freshly executed. Findings/scope remain
+uncommitted pending owner disposition; observer seam and lifecycle approval pending.
+
+**Owner disposition:** “commit” authorizes committing these research/scope
+documents only. Observer implementation and one-container lifecycle remain
+approval-gated; no continuation, push or runtime effect inferred.
+
+#### Approved observer acquisition evidence — 2026-10-27
+
+Owner subsequently answered “continue” to the bounded test-only observer/one-owned-
+container question. This is the approval event for ADR-028, not production cleanup
+authority. Versions remain Linux7.2.8-9-omarchy/Python3.15.2/Bun1.4.4; approved mount
+independently confirmed ext4/rw/nosuid/nodev before dispatch. No restoration needed.
+
+Private evidence key `loom-observer-prerequisite-TPvFnrtG`, fresh0700 state key
+`observer-4n1e93q2` and private child TMPDIR retain scripts/failed snapshot/manifest/
+logs and all new input/workspace/SQLite/result data. Exact acquisition commands:
+
+- `python3 /tmp/opencode/loom-observer-prerequisite-TPvFnrtG/peer.py --self-test`:
+  initial9 cases exit0; final `python3 -I -B .../peer.py --self-test`:14 cases exit0.
+- `python3 /tmp/opencode/loom-observer-prerequisite-TPvFnrtG/peer.py`: exit0;
+  kernel-selected socket peer verified `dockerd`, pidfd nonterminal and same PID
+  namespace. No HTTP dispatch. Peer only; worker proof does not follow.
+- `bun run /tmp/opencode/loom-observer-prerequisite-TPvFnrtG/lifecycle.ts
+  --self-test`: exit0 snapshot helper-load check before dispatch. The private
+  harness reused the existing prepared fixture/launch/heartbeat/native-owner code.
+- `bun run /tmp/opencode/loom-observer-prerequisite-TPvFnrtG/lifecycle.ts` with
+  the selected endpoint/mount/image and fresh state/TMPDIR: exit2, exactly one
+  lifecycle. Heartbeat and durable identity/owner checks pass; Python returns
+  candidate-envelope/invalid-input before worker proc access. Launcher cleanup
+  observed stopped; pending action, budget1, unknown inventory and successor fence
+  remain intact. Reset planning rejects absent kill; no kill/reset was performed.
+- `bun run /tmp/opencode/loom-observer-prerequisite-TPvFnrtG/stdin-red.ts`: exit1,
+  expected18 bytes/received0. Confirmed own temporary harness API misuse:
+  `FileSink.end(payload)` does not write payload. Installed type declares
+  `end(error?: Error)`, not Node Writable end. No upstream Bun bug claimed.
+- Corrected shared sender writes then ends; `bun run .../lifecycle.ts --self-test`
+  now exercises synthetic Python JSON round-trip and passes exit0, no container.
+  Final Python self-tests also pass14 cases. Both original failed snapshot and
+  corrected scripts retained. No native repeat performed.
+
+Corrected private harness strict check exits0 using `bunx --no-install tsc
+--noEmit --strict --exactOptionalPropertyTypes --noUncheckedIndexedAccess
+--noFallthroughCasesInSwitch --noUnusedLocals --noUnusedParameters
+--forceConsistentCasingInFileNames --verbatimModuleSyntax --erasableSyntaxOnly
+--lib ESNext --target ESNext --module ESNext --moduleResolution Bundler
+--allowImportingTsExtensions --skipLibCheck --types bun
+--typeRoots <repository>/node_modules/@types <private-root>/lifecycle.ts`.
+Earlier ad-hoc flags omitted exact-optional semantics and failed on store typing
+plus unknown native state. Matched repository options and explicit private-harness
+state narrowing resolve that check; no production source change or waiver.
+
+Exact-ID read-only native reinspection confirms the single experiment's container
+owned/not-running/not-restarting/PID0; its inventory remains unresolved. No global
+container cleanup/listing, restart, permissions repair, cgroup writes, observed-
+process signals, dependency/SDK/provider use or authority transition occurred.
+Only existing launch/owned-stop effects and narrow new-run ACL provisioning ran.
+All prior/new data and the one stopped container retained.
+
+**Blocked, not qualified:** the one authorized lifecycle is consumed. Worker
+cross-UID namespace/handle access has NOT been tested; failure was input transport,
+not EACCES. Independent cgroup/pidfd polling, removed-cgroup semantics, quiescence,
+reuse/reset and G2 remain unqualified. No persistent observer/test integration was
+written; full application/coverage/physical corpus reruns are N/A for this temporary
+acquisition attempt and document-only repository diff. The native exit2 remains
+failed evidence. Next owner is project owner: approve at most one additional
+synthetic lifecycle for corrected acquisition, or stop here. No further dispatch,
+commit/push or phase advancement inferred.
+
+Final scoped document/security gates exit0: pinned Gitleaks8.30.1 archive/checksum/
+executable identity plus seven scans (three changed documents and four private
+script artifacts),31 local links/anchors, seven active sections, unique ADRs,
+canonical casing, protected historical review hash and `git diff --check`.
+Tracked diff is only SPEC/decisions/research; no untracked repository artifacts,
+application/tests/fixtures/schema/config/dependency/CI/roadmap/playbook changes.
+Private evidence root remains0700. No dependency audit or fresh application
+coverage implied by these checks. Three-document evidence diff remains uncommitted.
+
+**Owner disposition:** subsequent “commit” authorizes this three-document
+acquisition/failure evidence commit only. An additional synthetic lifecycle,
+continued observer implementation, push and G2 closure remain unauthorized.
+
+#### Corrected observer acquisition repeat — 2026-10-28
+
+Owner now requested “continue” after `e48f31b` and the explicit one-additional-
+lifecycle proposal. One additional bounded existing-fixture lifecycle authorized
+and consumed; no automatic/native retry or production authority expansion.
+Sync starts clean at `e48f31b` on `feat/p2-isolated-runner`; an upstream tracking
+association is present, but this task performs no push, PR or publication.
+
+Fresh read-only environment Linux7.2.8-9-omarchy/Python3.15.2/Bun1.4.4 unchanged.
+`/tmp/opencode` has no entries: old temporary scripts/logs cannot be reverified or
+claimed retained now. Prior durable observer state and operator-owned regular2GiB
+image still exist; mount absent and `losetup -j <approved-image>` finds no mapping.
+Previously approved `udisksctl loop-setup --file <approved-image>
+--no-user-interaction` exits0, maps `/dev/loop0` and automounts it. `findmnt --json
+--target <approved-mount> --output TARGET,SOURCE,FSTYPE,OPTIONS` independently
+confirms same target, ext4/rw/nosuid/nodev. No format/delete/permission repair,
+ordinary-directory fallback or daemon change.
+
+New reconstructed temporary key `loom-observer-repeat-34scy6go`, durable lab
+evidence key `observer-tools-2rju6xlt`, fresh0700 initially-empty state key
+`observer-repeat-ljmjpqbg` and private child TMPDIR retain the new revision.
+Before execution, copy newly written scripts and SHA256s to durable0700 storage;
+retain full command/exit/log manifests there as well as under the temporary root.
+Original missing artifacts are not reconstructed byte-identical evidence.
+Existing runner/source/fixture helper bytes checked against HEAD before dispatch.
+
+Exact commands at `/tmp/opencode/loom-observer-repeat-34scy6go/`:
+
+1. `bun --no-env-file run <root>/stdin-red.ts`: exit1 as intended, expected18/
+   received0 bytes from deliberately wrong FileSink end(chunk).
+2. `bun --no-env-file run <root>/lifecycle.ts --self-test`: exit0; snapshot helpers
+   load without registration/dispatch; corrected shared write/end JSON round-trip.
+3. `python3 -I -B <root>/peer.py --self-test`: exit0,14 identity/parser cases.
+4. `bunx --no-install tsc` with the strict repository-matching flags recorded in
+   the prior acquisition section and new `<root>/lifecycle.ts`: exit0. Full exact
+   argv retained in durable `checks.json`, no install/flag relaxation.
+5. `python3 -I -B <root>/peer.py`: exit0; selected socket peer executable dockerd,
+   nonterminal pidfd, same controller PID namespace, no HTTP dispatch.
+6. With explicit selected lab endpoint/mount/image, fresh private state/TMPDIR and
+   minimal environment: `bun --no-env-file run <root>/lifecycle.ts`: **exit0**,
+   exactly one lifecycle. Candidate envelope accepted; mappedUID165531 matches,
+   anchored candidate stat/starttime readable/rechecked, PID namespace accessible
+   and distinct from controller. Actual result is `candidate-access-only`.
+7. Existing launcher owned cleanup observes stopped; five100ms unchanged heartbeat
+   samples, pending native action, budget1, unknown inventory, successor fenced.
+   Reset planning rejects absent kill; no kill/reset operation is performed.
+8. `bun --no-env-file run <root>/verify-stopped.ts`: exit0, read-only fresh backend/
+   image/exact-ID ownership proof and native not-running/not-restarting/PID0;
+   unchanged inventory/action/budget. Command/script hash/log retained durably.
+
+Native result is a genuine improvement over the prior input failure, not full
+observer qualification. Only daemon-peer pidfd acquired; no worker pidfd/cgroup
+directory/events acquisition or poll. Worker PID provenance/race-resistant binding,
+handle lifetime/removal semantics and all-descendant quiescence remain open. No
+inventory/reuse/reset/task-completion/lease authority transition, runtime service,
+persistent observer integration, SDK/provider/dependency change, host scan,
+observed-process signal or cgroup write. Prior and new data/stopped containers
+are preserved; at most the existing owned fixture launch/stop and new-run ACL
+provisioning occurred. No further lifecycle inferred; next work needs the exact
+worker identity/cgroup-binding and handle-lifetime test contract.
+
+Temporary scanner was absent too; restore the same external Gitleaks8.30.1 release
+after verifying the previously pinned archive/checksums SHA256s, then compare the
+executable bytes to its archive member. No runtime/package upgrade or missing-
+scanner pass. Final strict check of both reconstructed lifecycle and read-only
+verification harnesses also exits0; exact argv/log retained in durable
+`final-strict.json`/log. Final scoped checks exit0: pinned scanner identity, seven
+secret scans (three changed docs/four private scripts),31 local links/anchors,
+seven active sections, unique ADRs/canonical casing/historical review hash, exact
+durable script-copy equality and0700-root/0600-file modes, document-only tracked
+diff/no untracked or staged repository changes, and `git diff --check`.
+Durable `document-gates.json` records these results. Full application/coverage/
+physical corpus and dependency audit are N/A for this temporary acquisition
+experiment and document-only repository diff, not claimed freshly passed.
+Three-document evidence diff remains uncommitted; no further lifecycle, push,
+observer authority or G2 closure inferred.
+
+**Owner continuation:** “commit and continue” authorizes committing the corrected
+acquisition evidence and preparing the next worker-identity/cgroup/handle-lifetime
+test contract. No additional lifecycle, production observer authority, push or
+phase advancement inferred from this design continuation.
+
+#### Worker-handle test-contract design evidence — 2026-10-28
+
+Prepared `docs/p2-kernel-observer-test-contract.md` after `53b2c93`. Reviewed
+existing full `assertDomainContainer`, owned-stop/unqualified inventory handling,
+research handle semantics and CI commands. Future module belongs in existing
+research probes with stdlib self-tests, not production/store/public exports.
+Contract defines strict host-only identity frames, full-config validation reuse,
+held-handle revalidation, one monotonic deadline including pipe reads, separate
+thread-group/cgroup facts and blocked stale/missing/provenance outcomes. No claimed
+atomic binding, cgroup-name heuristic, new authority or guessed PID translation.
+
+Installed-release inspect-PID provenance and exact runtime/cgroup-view mapping
+remain prerequisites before native polling. Candidate access success does not
+waive them. Future test cases/commands are specified but not run; no implementation
+or additional lifecycle performed. Observer implementation-contract approval and
+separate bounded physical qualification remain pending; G2 unchanged.
+
+Actual document gates exit0: pinned Gitleaks8.30.1 archive/checksum/executable
+identity and three changed-document scans;31 local links/anchors; seven active
+sections/unique ADRs/canonical casing; protected review hash; application/tests/
+fixtures/dependencies/CI/roadmap/playbook/prior research unchanged; expected two
+tracked document changes/one new contract only; `git diff --check`. Full document
+diff inspected. Application/E2E/coverage/dependency gates are N/A for design only,
+not prior evidence relabeled as fresh. Contract/SPEC/ADR notes remain uncommitted.
+
+**Owner continuation:** subsequent “commit and continue” authorizes committing
+this test contract and implementing its deterministic synthetic-only first slice.
+No additional lifecycle or native acquisition/polling, provenance waiver, runtime
+authority, push or phase advancement inferred.
+
+#### Synthetic observer core evidence — 2026-10-28
+
+Test contract committed as `75347b1`; new first-slice implementation is only
+`research/pi/probes/p2-observer.py` plus scope/ADR/contract updates. The module
+validates bounded strict identity frames, poisons its decoder after malformed/
+extra/changed input, preserves timestamp precision and compares synthetic kernel
+identity/namespace/membership tuples. Shared validation avoids duplicate guards
+or JSON reserialization. Populated parsing and pidfd/event-mask classification
+keep terminal/populated, live/empty and unavailable results independent; all
+results keep quiescenceQualified=false and expose no stopped/reuse verdict.
+
+No native handler exists: default/non-self-test invocations return exit2 with
+blocked/native-not-implemented, without stdin/OS handle access. Synthetic snapshot
+consistency is NOT ownership, native provenance or atomic/ABA-resistant binding.
+No worker FD acquisition, raw proc parser, timed pipe I/O, real polling loop,
+cgroup lifecycle, Docker dispatch or runtime/store/authority integration is claimed.
+These remain prerequisites for a separate native implementation/qualification.
+
+Acceptance red deliberately returned terminal/empty for every input and failed
+2 deterministic tests on missing events and terminal+populated. Original red
+source/log/command/hash retained under durable0700 key
+`observer-synthetic-mvnh683t`. First green and final revision snapshots/logs are
+preserved separately, not overwritten. Final evidence is under its `final/`
+directory, with fresh private TMPDIR key `loom-observer-synthetic-cxvzhtc8`.
+
+All eight ordered final command groups exit0, exact argv/exits/log names/source
+SHA256 retained in durable `final/gates.json`:
+
+1. `bun --no-env-file run lint`:39 files, no fixes. Biome does not check Python;
+   its source/style review and syntax/self-tests are separately scoped.
+2. `bun --no-env-file run check`: strict existing application/test typecheck.
+   No Python static typechecker installed or claimed.
+3. `python3 -I -B -c <compile-source-without-pycache>`: Python syntax passes.
+4. `python3 -I -B research/pi/probes/p2-observer.py --self-test`:15 tests pass,
+   including fragmented/two-max-frame input, unknown/duplicate/type/EOF errors,
+   timestamp precision, poisoned decoder, identity drift, kernel tuple/namespace/
+   membership consistency, malformed populated, poll-mask errors and repopulation.
+   Scripted values only; no actual FD/syscall/lifecycle qualification.
+5. Private no-native entry assertions: empty args, `--native`, and extra args
+   all exit2 with the same bounded safe classification, no input exposure. Group
+   exits0; individual exit2 is required refusal, not a native success.
+6. `bun --no-env-file test --coverage`:201 tests/2,957 assertions,0 failures;
+   95.88% functions/91.73% lines equals recorded portable baseline. Production
+   source and test coverage unchanged; Bun coverage does not measure Python.
+7. `bun --no-env-file run drill`: synthetic automated fixture only, verified task
+   completion false; no human demonstration or approval substituted.
+8. `bun --no-env-file audit`:14 packages, no reported vulnerabilities. No upgrade,
+   new dependency, complete security/license claim or provider/SDK use.
+
+No pre-existing/native-lab data or containers touched; no image/mount operation,
+process signals, cgroup writes, host scan or additional lifecycle. Existing app/
+tests/fixtures/schema/profile/config/CI/roadmap/playbook/review are unchanged.
+Native corpus and independent quiescence/G2 remain blocked by the declared scope
+and unresolved provenance, not counted as skipped passes. Final scoped checks
+exit0: pinned Gitleaks8.30.1 archive/checksums/executable identity and four task-file
+scans,31 local links/anchors, seven active sections/unique ADRs/canonical casing,
+protected review hash, expected three-document/new-probe-only diff and
+`git diff --check`. AST/source review confirms only stdlib imports (select used
+for constants), no native handle/I/O code, pycache, accidental debug output or
+test exclusions; the sole intentional CLI print is bounded safe refusal JSON.
+Final source exactly matches the durable tested/hash-recorded copy. Full task
+diff inspected; no authority/state/dependency expansion. New Python code and
+three-document update remain uncommitted. No push or phase advancement authorized.
+
+**Owner continuation:** “commit and continue” authorizes committing this verified
+synthetic core and investigating the selected backend's installed version/build
+provenance read-only. No native observer implementation, worker-handle acquisition,
+additional lifecycle, runtime upgrade, push or phase advancement inferred.
+
+#### Selected backend provenance research — 2026-10-28
+
+Synthetic core committed as `226d00f`; source and native-disabled behavior unchanged.
+Current continuation is read-only metadata/source investigation, not implementation
+or lifecycle. Fresh private temporary key `loom-backend-provenance-_0es6ang` and
+durable0700 key `backend-provenance-tidh714a` retain sanitized collector scripts,
+SHA256s, exact command/exit manifests and whitelisted result JSON. Raw daemon body,
+build flags/build paths and command stderr are withheld, not persisted as diagnostics.
+
+Exact local commands, each exit0, in that temporary root:
+
+- `python3 -I -B <root>/collect.py --self-test`:9 metadata sanitization cases.
+- `python3 -I -B <root>/collect.py`: exactly one bounded selected rootless Unix
+  API1.56 `GET /version`, plus read-only `pacman -Q docker rootlesskit containerd
+  runc`. Server Engine29.9.2/Api1.56/min1.40/GitCommit0367cbe/Go1.26.10; containerd
+  v2.4.2/revisionb7a25261e029d68978bbf290df0a62fc819b3c51; runc1.5.2; RootlessKit
+  3.3.0; docker-init0.19.0/de40ad0. Local package records docker1:29.9.2-1,
+  containerd2.4.2-1, runc1.5.2-1; RootlessKit package absent from that named query.
+  This is not proof RootlessKit is absent or that those package files serve the
+  socket. Pinned server version/API match; no automatic re-pin.
+- Fixed `/usr/bin/go` absent, so the initial collector emits no local Go metadata,
+  not a successful build-identity claim. Existing PATH Go resolves to a native
+  executable named go, owner root/operator and not group/other writable.
+- `python3 -I -B <root>/collect-build.py --self-test`:4 safe extraction cases;
+  `python3 -I -B <root>/collect-build.py`: read-only installed readelf build-info
+  string dumps and SHA256s for local dockerd/containerd/runc. No revision extracted
+  by this limited reader; no executable targets run and no HTTP request.
+- `python3 -I -B <root>/collect-go.py --self-test`:3 linker-revision sanitation
+  cases; `python3 -I -B <root>/collect-go.py`: existing verified Go `version -m`
+  against those local files, GOTOOLCHAIN=local/GOPROXY=off/GOSUMDB=off/GOWORK=off/
+  GOTELEMETRY=off. No toolchain/package download or daemon/runtime execution.
+  Containerd metadata names module github.com/containerd/containerd/v2,
+  v2.4.2+dirty, vcs.revision equal to the reported base, vcs.modified=true. Local
+  dockerd/runc expose no VCS/linker revision through the selected extraction.
+  Local file hashes agree across independent reads and are retained privately;
+  byte equivalence to the running socket peer is still unproven.
+
+Research skill's background source-only agent wrote
+`research/pi/19-p2-backend-pid-provenance.md`. Its original return/hash is archived
+privately before parent review and metadata additions. Source report resolves
+containerd base b7a25261e029d68978bbf290df0a62fc819b3c51, runc1.5.2 release
+29dd3dc2b13b4123162e5fe132504bb4b15569f1 and RootlessKit3.3.0 release
+888c3189e9cdf34dcdb19011e1c7c34eb94b5393. Moby0367cbe commit API422 and tag/raw
+404 leave the selected engine revision unresolved. Parent independently re-fetches
+Moby422, containerd full commit/PID-file assignment/membership loading, cgroup2
+PidGroupPath/Load paths, runc/RootlessKit tag associations and RootlessKit PID/cgroup
+namespace flag code. No fetched source executed or master substituted for selected code.
+
+**Confirmed boundary:** numeric PID propagation and base/release cgroup semantics
+are useful source evidence, not complete selected-build/kernel binding. Dirty
+containerd metadata does not identify modifications or imply malicious/unsafe code;
+packaging/generated changes remain possible and unreviewed. Moby inspect/OCI joins,
+selected runtime/shim namespace and controller mount-view relationships, local
+dependency delta and serving-peer artifact identity remain unproven. No source
+research result can make daemon/proc/FD reads atomic or qualify cleanup/reuse.
+
+**Handoff:** native-qualification blocker, not a confirmed runtime/security defect.
+Expected authoritative full source/build reference; actual unresolved short Moby
+revision and unreviewed dirty containerd build. Hypothesis is downstream/unpublished
+or unavailable source identity; cause unconfirmed. Next owner is selected-build/
+distribution owner: provide full Moby source/build reference and containerd build
+inputs/patchset. Keep native implementation disabled and all inventory/action/
+reuse/reset authority unchanged. No additional selected-backend HTTP dispatch beyond the one GET,
+worker/proc/cgroup acquisition, lifecycle, signal, image/mount action, permission
+repair, provider/SDK use, upgrade or production effect. Search/deduplication remains
+incomplete; no new-bug claim, issue publication, push or G2 closure.
+
+Application/native/coverage/dependency gates are N/A for this research-only diff;
+prior15 Python/201 portable gates belong to `226d00f`, not fresh execution here.
+Final scoped checks exit0: pinned Gitleaks8.30.1 identity and nine scans (three
+documents/three private collector scripts/three sanitized metadata artifacts),
+32 local links/anchors, seven active sections/unique ADRs/canonical casing,
+protected review hash, unchanged source/probe/test/dependency/CI/roadmap/playbook/
+prior research, expected SPEC/ADR/new-report-only diff and `git diff --check`.
+Durable artifacts/modes and collector exit manifests verified; results retained
+in `document-gates.json`. Full task diff inspected; no raw flags/diagnostics or
+runtime authority exposed. No commit beyond the requested synthetic-core commit
+inferred; report/SPEC/ADR updates uncommitted. Build-provenance handoff remains open.
+
+**Owner disposition:** “commit” authorizes this provenance report/governance
+evidence commit only. Native qualification stays blocked; no continuation,
+runtime change, lifecycle, push or phase advancement inferred.
+
+#### Selected executable/distribution follow-up — 2026-10-28
+
+Owner requested “continue” after `6a7d44a`; this is diagnostic artifact/source
+investigation only. Private temporary key `loom-peer-artifact-m59uv9fd` and new
+0700 durable key `peer-artifact-9aws8gnf` retain original/extended collector
+snapshots, SHA256s, command/exits and filtered results; no prior evidence replaced.
+
+`python3 -I -B <root>/compare.py --self-test` exits0 for synthetic peer credentials,
+proc comm/starttime parsing, pidfd-info identity and hash size/deadline guards.
+`python3 -I -B <root>/compare.py` exits0 for a diagnostic comparison only: selected
+socket peer credentials checked, daemon pidfd/proc directory anchored, same PID
+namespace/starttime/pidfd identity and executable object rechecked. No atomic
+socket/handler binding claimed; Python SO_PEERPIDFD constant is absent and no
+option number guessed. No raw proc records/paths or launch arguments retained.
+
+Reported peer executable basename dockerd, not deleted, SHA256
+`3a6132d4d99c1437e3422599f802207a3def9ba4de00ec1004a8e40d2740b9b0` differs
+from `/usr/bin/dockerd` SHA256
+`32023e4076bc3f3ca84fcab975687bda3c2983a48bfae1c7009feda208022608`; distinct
+file objects. Read-only `pacman -Qqo /usr/bin/dockerd` identifies the local file's
+owner as docker, not the reported peer's installation source. This is not tampering
+evidence; a separate rootless distribution is possible but not identified here.
+Do not promote system-package build recipes as selected-peer equivalence.
+
+Preserving the first script/result, extend a new private revision with four
+sanitization cases for embedded module/VCS/linker fields; its self-check exits0.
+`python3 -I -B <root>/compare.py --build-metadata` exits0 on a second read-only
+socket connection. Require the same peer hash, retain its read-only executable FD,
+and pass only that FD to the existing verified native Go tool's offline version-m
+reader (GOTOOLCHAIN=local/GOPROXY=off/GOSUMDB=off/GOWORK=off/GOTELEMETRY=off),
+then recheck process/executable identity. Reader metadataExit0 exposes only module
+github.com/moby/moby/v2, with no whitelisted module version/VCS/linker revision.
+No target bytes executed or raw flags retained; the metadata reader fetched no
+source or toolchain.
+Same diagnostic peer/package hash difference is observed in both samples.
+
+Exactly two daemon-only socket connections, zero HTTP/Docker RPC requests, no
+worker/cgroup access, signals, lifecycle, image/mount action, permissions or runtime
+state changes. All FDs/socket belong to the collector and close on exit. This
+narrows the selected-build handoff but does not authorize worker acquisition or
+prove source/identity/cleanup. Synthetic observer/native-disabled code is unchanged.
+
+Background research20 investigates official exact-version Arch packaging only.
+Its first returned draft encounters Anubis; parent's ordinary independent fetch
+of containerd2.4.2-1 PKGBUILD subsequently returns actual recipe text, not a challenge.
+No challenge solved/bypassed or current-main recipe substituted. Researcher is
+rechecking accessible pinned refs and preserving earlier fetch-time limitations;
+do not record the initial challenge as permanent unavailability. Independent
+official docker/containerd JSON versions/build dates match installed package
+records; base containerd Makefile uses .m for linker dirty suffix, which is not
+equivalent to embedded module +dirty.
+
+Final research20 corrects the lookup gap: official Docker packaging tag is
+`1-29.9.2-1`; its peeled packaging commit is
+73f823426870d8b4b6a98016b4e296f695583737. Containerd2.4.2-1 packaging commit is
+813bc2edfa15d4677616b162ab60254786452bfc. Immutable recipes now return actual text
+through ordinary requests; earlier challenge/invalid colon-ref requests remain
+historical limits, not permanent source inaccessibility. Docker recipe selects
+Moby `docker-v29.9.2`, not `v29.9.2`: annotated tag resolves to full release commit
+0367cbeb49b9d98cb0b4f51e95f7b54b4803e76c, matching server prefix0367cbe. GitHub
+API reports tag signature verified; no local signature/source-artifact validation
+claimed. Parent independently verifies these tag/commit associations, pinned
+recipe content/checksum declarations and containerd Makefile distinction.
+
+Containerd prepare() intentionally edits tracked containerd.service paths, a
+concrete intended build-tree modification compatible with dirty metadata, not an
+exhaustive explanation/proof of actual build delta. Docker package builds a
+dynamic daemon; recipe equivalence to a different rootless peer artifact is not
+established. No package/source artifacts fetched or recipe commands executed.
+Researcher's returned report/hash archived privately before parent review footer.
+
+**Narrowed handoff:** full Moby release and exact Arch recipe references now
+resolve; those lookup blockers are closed only at source-reference level. Different
+reported peer bytes, actual dependency/shim/runtime identities, build inputs/delta,
+now-pinned Moby inspect/OCI path trace and kernel-view/atomic/lifetime joins remain
+unproven. Next owner is selected artifact/build owner plus parent source tracing;
+do not replace the running daemon with a package or promote tag-prefix agreement
+to selected-build/worker/quiescence authority. Native mode remains absent and G2
+open. No worker/cgroup experiment, lifecycle, credential/cache inspection or runtime
+change occurred. App/native/coverage/dependency gates N/A; no fresh15/201 code-gate
+claim. Final scoped checks exit0: pinned Gitleaks8.30.1 archive/checksum/executable
+identity and seven scans (three task documents/two collector revisions/two filtered
+results),31 local links/anchors, seven active sections/unique ADRs/canonical casing,
+protected review hash, unchanged app/probe/tests/dependencies/CI/roadmap/playbook/
+prior research, expected SPEC/ADR/new-report-only diff and `git diff --check`.
+Both archived collector hashes/exit manifests/results and0700/0600 evidence modes
+verify; scoped results retained in durable document-gates.json. Full task diff
+reviewed. New report/SPEC/ADR uncommitted; no package upgrade, fetched-source
+execution, commit/push or phase advancement inferred. Native qualification open.
+
+**Owner disposition:** “commit” authorizes this artifact/distribution-provenance
+report and governance evidence commit only. No further investigation, lifecycle,
+native implementation, push or phase advancement inferred; qualification remains open.
+
+#### Pinned Moby semantic trace — 2026-10-29
+
+Owner requested “continue” after `1bf0697`; clean `feat/p2-isolated-runner`, no
+commit/push performed. Background primary-source researcher wrote only
+`research/pi/21-p2-moby-pid-cgroup-trace.md` at immutable Moby release
+0367cbeb49b9d98cb0b4f51e95f7b54b4803e76c, plus exact vendored/related release
+files. Existing historical runtime/artifact facts are inputs, not recollected.
+No daemon requests, proc/worker/cgroup inspection, backend metadata collector or lifecycle
+ran. New0700 durable key `moby-semantic-trace-h16z0w8z` retains starting context
+hashes and original returned source report/hash before parent review additions.
+
+Source-level chain now records numeric task PID caching/SetRunning/inspect, task
+create/start/recovery/event transitions, init versus exec/docker-init, cgroup
+parent/driver/OCI path and final rootless conversion. Parent independently fetches
+exact-commit container.go RestoreTask, daemon.go restore branches, inspect.go,
+state.go, oci_linux.go withCgroups/withRootless/Init ordering, rootless specconv,
+go.mod and vendor/modules.txt. HTTP200 source text only, no execution/mainline
+substitution. Vendored containerd clientv2.4.2/APIv1.12.0 both verified; this is
+not selected server/shim byte equivalence despite matching version text.
+
+**Material admission consequence:** inspect copies ctr.State.Pid, no fresh task
+RPC/proc/pidfd. RestoreTask attaches a task without synchronizing persisted state;
+surviving daemon restore branches do not refresh State.Pid. A repeated inspect
+tuple/full ID/StartedAt/RestartCount cannot by itself establish fresh init identity
+after recovery. StartedAt is daemon-captured container-start bookkeeping before
+task creation, not kernel process birth. This is pinned-source behavior, not an
+actual daemon crash/recovery experiment or new security/runtime bug claim.
+
+**Cgroup consequence:** withCgroups computes conditional parent/systemd path before
+withRootless; no v2 controllers clears final OCI resources/CgroupsPath. A nonempty
+controller list still does not prove all required controllers. Loom source review
+confirms backend preflight requires systemd/v2 and profile1 explicitly sets private
+namespaces/Init=false, but leaves CgroupParent unset. Existing full config checks
+are retained and reused, not mistaken for original kernel root/final OCI/delegation
+evidence. No guessed docker-ID suffix or inferred controller/root path.
+
+`docs/p2-kernel-observer-test-contract.md` now distinguishes release reference/
+semantics from applicability to the different selected peer artifact, explicitly
+adds cached/recovered PID and rootless-cleared-path future negatives, and rejects
+StartedAt-as-birth reasoning. No interface/frame/schema, source/probe/test/fixture/
+dependency/CI or production change. Future native admission, timed I/O/FD ownership,
+physical experiment and gates remain unimplemented/unqualified; synthetic default
+native-not-implemented is unchanged. No extra allowance or authority implied.
+
+**Remaining owner/evidence joins:** selected peer's build/source applicability and
+actual runtime/shim binaries/options; numeric PID/procfs and cgroup manager/mount/
+namespace views; independent current init and originally assigned root; retained
+handle/object lifecycle. Source semantics/repeated observations do not make this
+atomic, exclude escaped/migrated writers or qualify reuse/reset/completion/G2.
+No actual selected configuration read, state/fence transition, package install,
+provider/SDK activation, signal, source build/execution or runtime effect.
+
+Application/native/coverage/dependency gates are N/A for this four-document-only
+slice; no prior test count presented as fresh. Parent source review completed;
+final scoped checks exit0: pinned Gitleaks8.30.1 archive/checksum/executable
+identity and four document scans,36 local links/anchors, seven active sections/
+unique ADRs/canonical casing, protected review hash, unchanged app/probe/tests/
+dependencies/CI/roadmap/playbook/prior research, expected three tracked document
+updates/one report only, and `git diff --check`. Original returned report/hash
+and0700/0600 durable evidence identities verified; document-gates.json retained.
+Full task diff inspected; no guessed paths, raw diagnostics, native allowance or
+source/artifact authority substitution. New source report, contract and SPEC/ADR
+notes remain uncommitted; no phase advancement.
+
+**Owner continuation:** “commit and continue” authorizes committing the pinned
+source trace/contract clarification and implementing bounded synthetic control-
+pipe input tests next. No native worker acquisition/observation, daemon request,
+new lifecycle, selected-build waiver, push or phase advancement inferred.
+
+#### Bounded synthetic control-input verification — 2026-10-29
+
+Owner requested “commit and continue” with the four-file reader slice preserved
+on `feat/p2-isolated-runner` at `a9b35da`. Reviewed reader, all callers (self-tests
+only), fixtures and native-disabled entry before verification. Original intended
+red remains in private durable key `observer-control-io-30drzatx`; fresh source,
+hash, exact commands/exits and logs are separate under
+`observer-control-final-i803842o` (0700 directory/0600 files).
+
+Ordered gates on current source all pass: `bun --no-env-file run lint` and
+`bun --no-env-file run check` exit0; `python3 -I -B -c` using built-in compile
+without pycache exits0; `python3 -I -B research/pi/probes/p2-observer.py --self-test`
+exits0,28 tests. Default/`--native`/`--self-test extra` invocations each exit2 with
+only the fixed native-not-implemented result. Parent retains each real input pipe
+and confirms supplied synthetic bytes remain unread, including with writer open.
+`bun --no-env-file test --coverage` exits0:201 tests/2,957 assertions,95.88%
+functions/91.73% lines, unchanged against portable baseline. `bun --no-env-file
+run drill` exits0; `bun --no-env-file audit` exits0, no vulnerabilities among14
+packages. Bun gates do not lint/typecheck/measure coverage of Python; Python syntax
+and protocol/OS-seam self-tests are separate, not native worker qualification.
+
+Temporary pinned scanner was absent. Restored only Gitleaks8.30.1 outside Loom
+from official release assets; archive SHA256
+551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb and
+checksum-list SHA256
+061476c21adaf5441516f96f185c1a4706a83cd6329b9b38762271b3d4a52fae match
+prior pins. No dependency/package/runtime change. Final scoped checks exit0:
+four pinned secret scans,33 local links/anchors, seven active sections/unique ADRs,
+canonical casing, unchanged protected app/tests/config/lock/CI/review hash, retained
+red/source identities and `git diff --check`. Reviewed all four changed files;
+owner-authorized commit follows. No Docker, worker/proc/cgroup access,
+mount restoration, lifecycle, provider/SDK, push or phase advancement occurred.
+
+#### Post-commit synthetic boundary coverage — 2026-10-29
+
+Verified reader slice committed as `665e5ce` under owner “commit and continue”.
+Continuation adds only two tests at the already accepted read_from seam: deliver
+two exactly8192-byte frames through a real self-owned pipe with acquire returning
+before writer closure; expire the shared deadline during the handshake and prove
+confirmation remains unread, further calls are poisoned and borrowed FD survives.
+Both pass against the existing reader. No implementation change, new abstraction,
+interface, dependency or manufactured red is needed to qualify existing behavior.
+
+Fresh final source/hash and exact command/exit/log evidence is retained separately
+under private key `observer-control-boundaries-4ryjmont`. All seven ordered command
+groups exit0: no-env Bun lint, strict TS check, isolated Python built-in compile
+without pycache,30 Python self-tests, portable201 tests/2,957 assertions with
+unchanged95.88% function/91.73% line coverage, human-flow drill and dependency audit.
+Three CLI refusal cases again exit2 with fixed native-not-implemented output and
+supplied stdin untouched, writer still open. Source hash matches current bytes.
+Python syntax/self-tests remain separate from Bun lint/types/coverage. Final scoped
+checks exit0: four pinned secret scans,33 local links/anchors, seven active sections,
+unique ADRs/canonical casing, protected review hash, unchanged app/test/config/lock/
+CI identities, fresh source/evidence modes and `git diff --check`. AST comparison
+with `665e5ce` confirms all non-test Python code unchanged. No native qualification
+inferred; full continuation diff reviewed.
+
+Continuation changes only this record/scope, ADR-028, observer contract and two
+self-tests; production functions and even the reader implementation are unchanged
+from `665e5ce`. No daemon request, process/worker/cgroup inspection, mount/container
+lifecycle, provider/SDK activation, push or G2 closure. Leave these new changes
+uncommitted. Selected-artifact/independent-init/original-root/retained-handle joins
+remain the next native prerequisites, not facts established by more synthetic tests.
+
+#### Synthetic FileSink sender — blocked transport join, 2026-10-29
+
+Owner “commit and continue” commits verified boundary tests as `1162e0d`; clean
+branch before this three-document/private-fixture continuation. New0700 durable
+key `observer-sender-w3nxszo3` retains reader source snapshot/hash, initial context,
+assert-based Bun sender/Python driver, commands/exits/logs and diagnostic revisions
+as0600 files. No repository application/probe/test/config/dependency edits.
+
+**Expected:** fragmented acquire is accepted before EOF; host writes confirmation
+after the synthetic acquire reply, then awaits FileSink.end() without payload;
+confirm+EOF exits0. A second case deliberately leaves input open and should produce
+control-timeout/exit2. These are synthetic-only replies, not acquired worker handles.
+
+**Actual:** private driver syntax compile without pycache exits0. Running
+`bun --no-env-file <private-fixture>/sender.ts` exits1 on its first acquire assertion:
+reader returns fixed `control-fd` instead of the expected synthetic acquire reply.
+No confirmation/EOF success or second missing-EOF case ran. Preserve the failure;
+do not call it a passing integration or attribute it to FileSink.end(payload),
+which this sender does not use. Parent bounds stdout/stderr and its own child's
+wall time, and closes/reaps only that fixture child on failure.
+
+**Confirmed cause:** minimized self-owned-child descriptor diagnostic, two fresh
+samples, reports valid=true, FIFO=false, socket=true, family=AF_UNIX,
+kind=SOCK_STREAM, blockingBefore=true, blockingAfter=false. Driver owns stdin and
+sets it nonblocking successfully. The reader rejects S_ISFIFO=false at admission;
+no raw frame, OS exception or worker identity is exposed. Initial diagnostic had
+an incorrect already-nonblocking expectation; original failed assertion/source/
+log are separately retained before corrected and refined diagnostic passes.
+Only the diagnostic wraps its own input to report family/type and detaches it;
+the repository's reader still never opens/closes/duplicates or changes FD flags.
+
+**Version/API evidence:** installed Bun1.4.4 (38afee6c8) and recorded Python3.15.2;
+FileSink declaration in installed bun-types/s3.d.ts has write/flush/end return
+counts/promises and end(Error?), not end(payload). Current official
+[spawn docs](https://bun.sh/docs/runtime/child-process) describe stdin:"pipe"
+as a FileSink, not a kernel FIFO promise; they are not selected-release source
+proof. A limited official GitHub issue/PR search for socketpair/stdin returned
+related discussions, including shell-specific pipe work, but no reviewed fix
+for this installed transport/reader contract. No assertion of a new upstream bug,
+full deduplication, source-byte equivalence or authorization to upgrade.
+
+**Disposition:** stop at the descriptor contract. Existing FIFO implementation
+and30 self-tests are unchanged, not rerun or recast as FileSink success. Supporting
+only qualified AF_UNIX/SOCK_STREAM or retaining FIFO-only with an explicitly
+chosen inherited-pipe sender is the next owner decision; no automatic broad socket
+admission or custom bridge. Successful round-trip and withheld-EOF case remain
+required and blocked. This is independent of native daemon/build/init/root/handle
+prerequisites, and grants no additional lifecycle or G2/reuse/reset/completion.
+
+New SPEC/ADR/contract notes remain uncommitted. App lint/types/test/coverage/drill/
+dependency audit reruns N/A for this documentation/private-fixture-only delta;
+prior `1162e0d` evidence stays historical. Final scoped checks exit0: three pinned
+document scans and19 private-artifact scans,33 local links/anchors, seven active
+sections/unique ADRs/canonical casing, protected review hash, unchanged production/
+probe/test/config/lock/CI files, durable0700/0600 modes and original/refined evidence
+hashes, both private Python drivers compile, and `git diff --check`. Original sender
+rerun reproduces exit1/control-fd; that remains a required failed check, not a pass.
+Reviewed the complete three-document diff. No provider/SDK, daemon/runtime request,
+worker/proc/cgroup access, mount/container action, source execution from upstream,
+install, push or publication.
+
+#### Approved Unix stream control input — 2026-10-29
+
+Owner answered “do what you recommend” to the explicit choice of nonblocking
+AF_UNIX/SOCK_STREAM support alongside FIFOs, preserving FD ownership/deadlines and
+the disabled native CLI. Starting branch `feat/p2-isolated-runner`, HEAD `1162e0d`,
+three uncommitted sender-blocker documents preserved. New private0700 key
+`observer-unix-stream-5fx3qz_8` retains starting diff/hashes, intended red source/
+log/hash, final source snapshot and exact command/exit logs as0600 files.
+
+Reader admission changes only: require a nonblocking FD; accept FIFO or inspect
+an existing socket through an autodetected fileno view. Only AF_UNIX/SOCK_STREAM
+with a peer is accepted; detach in finally on success/refusal/metadata errors.
+No endpoint creation/dup/close/configuration or socket send/receive/connect/listen.
+Reuse the existing byte-bound poll/os.read/frame path, same absolute deadline,
+acquire-before-EOF and confirm-requires-EOF. No socket authentication or native
+identity/acquisition guarantee is inferred from descriptor-kind admission.
+
+Installed Python socket.py shim and release socketmodule.c at
+[5e58eaad7c58df58dfa8ea549c87996e01dd1077](https://github.com/python/cpython/blob/5e58eaad7c58df58dfa8ea549c87996e01dd1077/Modules/socketmodule.c)
+reviewed for constructor existing-FD detection, default-timeout initialization
+and detach behavior. Source excerpts/digests retained, no fetched code executed.
+Because a configured default timeout can cause constructor flag writes and failure
+closure, refuse non-None socket default timeout before creating the view. Caller
+keeps descriptor and process-wide default-timeout configuration stable during the
+synchronous call; no concurrent-mutation guarantee or default reset is introduced.
+No selected-build equivalence follows from upstream source review.
+
+**Test-first:** one real self-owned Unix socketpair regression joins the existing
+30 tests;31-test red has exactly one intended control-fd error against FIFO-only
+logic, no import/fixture failure. Narrow admission turns it green.35 final tests
+cover acquire/confirm/half-close, withheld EOF/trailing/truncated data, poisoning,
+exact fstat/status/inheritability preservation on success/refusal/errors, rejected
+blocking/datagram/seqpacket/AF_INET/unconnected sockets, non-None default timeout
+and metadata exceptions. Negative fixtures are owned/unbound; no bind/listen/dial,
+daemon/worker/cgroup FDs or runtime cleanup. OS metadata mocks stay at that seam.
+
+**Final ordered gates:** no-env Bun lint and strict TS check exit0; isolated Python
+built-in compile without pycache exit0; Python --self-test exit0,35 tests. Default,
+--native and --self-test extra still exit2 with fixed native-not-implemented JSON
+and unread supplied stdin while writer stays open. Copies of the exact original
+FileSink sender/driver (hash-identical, not repaired) with the new reader snapshot
+exit0: fragmented acquire returns before EOF; write then await end() yields confirm
+and child exit0; confirm without end produces control-timeout and child exit2.
+All responses explicitly synthetic and quiescenceQualified=false. Original failed
+sender evidence remains unchanged, not overwritten or retroactively relabeled.
+
+`bun --no-env-file test --coverage` exit0:201 tests/2,957 assertions,95.88% function/
+91.73% line coverage, unchanged portable baseline. `bun --no-env-file run drill`
+exit0; `bun --no-env-file audit` exit0, no vulnerabilities among14 packages. Bun
+lint/types/coverage do not measure this Python module; its syntax/self-tests and
+separate Bun/Python transport assertions are the actual probe evidence. Final
+scoped gates exit0: four pinned document/probe secret scans and19 private-artifact
+scans,33 local links/anchors, seven active sections/unique ADRs/canonical casing,
+protected review hash, unchanged app/tests/config/lock/CI, red/final source hashes,
+unchanged original sender/driver copies, private0700/0600 modes and
+`git diff --check`. Native-entry AST is identical to `1162e0d`; read_from call
+inspection confirms fileno-only socket views and no prohibited effect calls.
+Full four-file diff reviewed; no full native observer proof inferred.
+
+Changes remain limited to probe/self-tests, contract and SPEC/ADR notes. No app/
+store/schema/public exports/dependency/config/CI or native CLI changes. Preserve
+all earlier notes/evidence, unresolved inventory/pending actions and reset/reuse
+fences. No container/mount/runtime operation, provider/SDK, privilege fallback,
+commit/push/publication or G2 closure. Leave changes uncommitted for owner review.
+
+#### Approved read-only daemon/runtime provenance — 2026-10-29
+
+Owner explicitly approved the proposed provenance check after committed `aa0a6bb`;
+clean `feat/p2-isolated-runner` before scope edits. Read research19–21, ADR-006/
+ADR-028, retained reviewed collectors and roadmap P2 boundaries. New0700 evidence
+key `selected-runtime-provenance-fmsp4o1d` retains starting context, copied/extended
+collectors, source hashes, self-tests and sanitized result/command manifests as0600
+files, plus an initially empty0700 tool HOME. No prior evidence changed.
+
+**Executed:** compile private sources without pycache; `python3 -I -B
+<evidence>/collect.py --self-test` exit0 (peer/proc/pidfd/hash groups,21 whitelisted
+metadata/artifact checks including sentinel/non-ELF/symlink refusal). Collector
+exit0, one no-HTTP diagnostic peer connection plus one GET /v1.56/version only.
+Known /usr/bin artifact files read from controller and anchored daemon-root views;
+all four present files match across those views, rootlesskit absent at that path.
+Server version/component facts unchanged; reported peer SHA3a6132d4… still differs
+from system dockerd32023e40…. PID/cgroup namespace objects match controller;
+mount/user namespace objects differ. No runtime/shim/worker namespace join inferred.
+
+**Targeted follow-up, within approved read-only scope:** when /usr/bin did not
+identify the different peer image, update scope to allow one additional no-HTTP
+reanchor and only fixed filenames beneath the actual executable parent. Path/
+no-symlink synthetic self-check exits0 (10 cases); location collection exits0.
+Retained proc exe and path file share device/inode/SHA256 before/after. Parent
+matches controller-home prefix; filtered package owner absent does not by itself
+prove universal package unownership. Only the five known sibling artifact names
+are opened, never directory listings, children, cmdline/environ or a proc scan.
+
+**Material finding:** peer-directory containerd/shim and runc bytes differ from
+system packages; RootlessKit is present only in that peer directory among the
+fixed paths. All four have embedded metadata vcs.modified=false, matching
+already resolved containerd b7a25261…, runc29dd3dc2… and RootlessKit888c3189…
+release revisions. Peer dockerd exposes Moby/v2 `(devel)` but no whitelisted full
+VCS/linker revision. Standard `(devel)` was previously excluded by the filter, not
+proved absent. System containerd AND shim still show v2.4.2+dirty at the same base;
+that cannot be carried over as a fact about the unproven active dependency chain.
+
+Historical ADR-006/G0 pack already records static Docker/extras29.9.2 under HOME/bin,
+not the Arch package daemon. New home-prefix/fixed-sibling evidence is consistent
+with that setup, but the redacting collector does not attest the exact install
+pathname or archive members. The two recorded static-bundle hashes were explicitly
+not independently authenticated. No package-archive or cache read/download was
+used to manufacture build proof. Full facts/hashes/limits and handoff are in
+`research/pi/22-p2-selected-runtime-artifacts.md`; contract links the distinction.
+
+**Still blocked:** authoritative selected static-bundle source/build/download
+evidence and current member-byte binding; actual active dependency process chain/
+options; independent fresh init identity and originally assigned cgroup/final OCI/
+delegation; mount/procfs/namespace joins and retained worker-handle qualification.
+Matching clean VCS claims, sibling paths or reported versions do not close these.
+No atomic socket-handler proof or fresh worker acquisition, migration/escape
+exclusion, quiescence, reuse/reset/completion or G2 authority follows.
+
+All three connections were daemon-only: two no-HTTP diagnostics plus one read-only
+GET/version. Tools execute existing Go metadata inspection with GOENV off/local
+toolchain/offline proxy+sumdb/private HOME, never inspected binaries.
+No environment/arguments/credentials, /info/config/worker API, process enumeration,
+container/mount action, runtime signals, permissions/install/upgrade, provider/SDK,
+push or publication. App/native/coverage gates N/A for this four-document/private-
+collector evidence slice, not fresh passes.
+
+**Tool precondition correction:** initial final-validator exit1 expected an empty
+tool HOME; Go1.27.3 had created local telemetry state despite GOTELEMETRY=off.
+Retain the failed assertion, generated state and original collector/result hashes.
+Installed source defaults missing mode to local (uploads disabled); no network
+capture/upload proof collected. A separate new private HOME with explicit mode
+off passes `go version` exit0 without counter/upload state. Only then add a mode
+off file to the original collector-owned HOME for safe future reruns; no existing
+user HOME/config/cache or original counter files are touched. Do not relabel initial
+collection as telemetry-off. New source excerpts/guard/preflight manifests retained;
+no daemon connection or runtime action added. This corrects the metadata-tool
+assumption, not build provenance or native qualification. Final scoped checks exit0:
+pinned scanner archive/checksum/executable identity, four document/20 private-artifact
+secret scans,39 local links/anchors, seven active sections/unique ADRs/canonical
+casing, unchanged app/probe/tests/config/lock/CI/earlier research and protected
+review hash, exact source/self-test/collection/result manifests, private evidence
+modes, explicit-off future guard and `git diff --check`. Preserve the initial failed
+empty-HOME assertion and do not relabel original tool runs. Full four-file diff
+reviewed. New report/governance/contract notes remain uncommitted; no phase closure.
+
+#### Static-bundle publisher metadata — 2026-10-30
+
+Owner “commit and continue” commits verified artifact research as `c57fc78`;
+clean `feat/p2-isolated-runner` before this source-only continuation. Temporary
+pinned Gitleaks tool was absent; restore8.30.1 outside Loom with the previously
+pinned archive/checksum SHA identities, then re-scan exact prior document hashes
+before commit. No repository dependency or Docker bundle download implied.
+
+Research skill delegates primary-source legwork to one background researcher,
+writing only `research/pi/23-p2-static-bundle-publisher-metadata.md`; parent owns
+SPEC/ADR/contract and independent review. Private0700 key
+`static-publisher-metadata-hcsusr6a` retains input/HEAD hashes, original returned
+report/hash before edits, parent source/self-checks/request manifests/responses
+and reviewed document identities as0600 files. G0/research22 hashes agree and
+prior sources/roadmap/review identities remain unchanged.
+
+**Research result:** current official static index lists both exact29.9.2 x86_64
+archive filenames; archive HEADs200 give size/ETag/date, not SHA256/attestation.
+Eight conventional checksum/signature candidates return404. Official install
+Markdown and exact Moby release (assets empty) supply no matching static digest;
+source archives and OCI metadata are not substitutions. Packaging-prefix lookups
+return no matches; initial tags-page body withheld due absent Content-Length.
+These are inspected-source limits, not universal absence or new upstream defects.
+
+**Independent parent proof:** isolated compile/private metadata-reader self-check
+exit0,8 cases (archive GET/foreign-host/credential refusal, no redirect, body bounds).
+Parent request collector exit0,14 requests; separate bounded Markdown excerpt
+check exit0, one request. Parent corroborates index, exact archive HEAD metadata,
+eight candidate HEAD404s, Markdown absence of exact filenames/hashes and release
+assets/body. Tags first page safely consumed despite absent length header:46,809
+bytes/100 records/no29.9.2 name; closes only that page's read limitation. Largest
+admitted body48,283 bytes. Retain exact source/body/result hashes, not raw archives.
+
+**Explicit collection-limit exception:** researcher reports21 requests, including
+repeats after header conversion errors; rendered docs were read before a post-read
+approximately256KiB cap rejection. That fetch did not meet hard-reader policy and
+is not used as documentary-content proof. Parent uses identity-encoded text/JSON,
+hard256KiB+1 ceiling and no redirects, never repeats that oversized rendered page,
+and uses official Markdown instead. Do not relabel the original exception as a
+pass or claim compressed Content-Length proves decoded bounds. All archive
+requests are HEAD-only, with no body read, extraction or execution. No Go tool,
+daemon/socket/proc/cgroup/worker/cache/credentials or local runtime access.
+
+**Disposition:** neither historical bundle SHA is authenticated by inspected
+publisher records. Publisher identity/signature trust, exact static-file digest,
+original-download history, source/build and archive-member/current-file binding
+remain separate. Next owner is selected-build/distribution owner for an existing
+authenticated record and verification basis. No improvised upload, package/archive
+download, re-pin, runtime replacement, extra lifecycle or authority expansion.
+Application/native/type/coverage/drill/dependency gates N/A for this research/
+document-only slice, not fresh passes. Final scoped checks exit0: pinned scanner
+archive/checksum/executable identity, four document/11 private-artifact secret
+scans,37 local links/anchors, seven active sections/unique ADRs/canonical casing,
+protected app/probe/tests/config/lock/CI/earlier research and old review hash,
+original returned-report and parent source/result identities, private0700/0600
+modes and `git diff --check`. Full four-file diff reviewed. Original oversized
+text collection exception stays explicit, not turned into a pass. New report/
+contract/SPEC/ADR notes uncommitted. No archive body or phase closure; G2 stays open.
+
+#### Approved archive/member verification — 2026-10-30
+
+Owner's “commit and continue” commits research23 as `6254b25`; clean branch before
+scope edits. Explicit question then authorized only two official29.9.2 Docker/
+extras archive downloads (~94MiB), recorded hashes and selected member comparison,
+with no filesystem extraction, install/execute or daemon/worker/lifecycle work.
+Read roadmap/active boundary and update all seven sections before verifier code.
+New0700 key `static-member-verification-7mvsdobo` retains copied2026-10-29 artifact
+snapshot/input hash, source, intended red, self-checks, commands/exits/results and
+raw archives as0600 files; no old evidence overwritten.
+
+**Test-first and guards:** inert parser returns no member result; intended
+synthetic ELF digest acceptance assertion exits1. Guarded parser turns it green.
+Isolated syntax compilation and assert-based self-check groups pass before any
+GET: regular selected hash, unsafe paths/links/special metadata, missing/duplicate
+targets, size/header/deadline/decoded bounds, gzip CRC, wrong compressed size/SHA,
+fixed URLs and redirect refusal. Installed Python3.15.2 TarInfo dispatch source/
+hash retained; _proc_member guard rejects extension records before metadata reads.
+Streaming data never reaches extract/extractall, member-path writes or execution.
+
+**Actual collection:** verifier exits0, result verified-against-recorded-snapshot,
+exactly two GET attempts, no redirects/retries or alternative endpoints. HTTPS
+Docker86,374,273 bytes hashes9ac22599…; extras12,013,420 bytes hashesf2663b23…,
+both equal historical records before tar parsing. Total98,387,693 compressed bytes
+under100MiB budget and free-space reserve check. Docker9 entries/235,673,600 decoded
+bytes, extras4 entries/23,992,320; gzip completion/CRC checked. Bounds64KiB reads,
+768MiB decoded per archive/256MiB member/64 entries,120-second overall and30-second
+per-decode deadlines enforced. No payload trust or source-auth policy weakened.
+
+All selected regular ELF members match the copied anchored snapshot: dockerd
+3a6132d4…, containerd5e970f05…, shim7a0ed406…, runc6043541a… and RootlessKite4daafed….
+Full digests/size/method/evidence are in
+`research/pi/24-p2-static-bundle-member-verification.md`. This is comparison with
+the2026-10-29 snapshot, no fresh runtime executable/process or namespace inspection.
+No source/build/active-selection, original-download history, signature/attestation
+or native worker qualification inferred. First-party HTTPS delivery/equal hashes
+are the stated trust basis; metadata-only report23 remains historical.
+
+Current publisher archive→recorded member byte continuity is now established;
+actual runtime chain/options and init/original-cgroup/mount/procfs/delegation/
+retained-handle gates remain. Native CLI disabled; unknown inventory/pending actions
+and reuse/reset fences unchanged. No runtime/worker access, container/mount action,
+signals, SDK/provider, Go/telemetry, push/publication or phase closure. Raw archives
+are private nonexecutable evidence, not code/dependencies/commit candidates.
+
+App/native/type/coverage/drill/dependency gates N/A for this private verifier/
+document-only slice, not fresh passes. Final scoped checks exit0: pinned scanner
+identity, four document/11 private-text secret scans,39 local links/anchors, seven
+active sections/unique ADRs/canonical casing, unchanged app/probe/tests/config/
+lock/CI/earlier research and protected review hash, exact red/self-test/source/
+result/snapshot identities, independent compressed archive rehash, private modes,
+no filesystem-extraction/execution call paths and `git diff --check`. Binary
+archives are not secret-scanned or release-qualified. Full four-file diff reviewed;
+leave new report/contract/SPEC/ADR notes uncommitted. No G2 or phase closure.
+
+#### Approved daemon/containerd preflight — blocked, 2026-10-30
+
+Owner “commit and continue” commits archive verification as `be19fc2`, clean
+branch. Explicit question then authorizes only a bounded read-only daemon→
+containerd diagnostic:64 daemon task entries/16 direct-child IDs, known owner/
+parent/byte rechecks, no raw args/environment/memory or worker/shim/runc/lifecycle
+access. Seven active sections updated before private collector implementation.
+New0700 key `daemon-containerd-association-ncyh2vum` retains copied reviewed peer
+helpers, verified member-result/input hashes, intended red/green, exact command/
+exit/result manifests as0600 files. Prior artifacts and archives unchanged.
+
+Inert identity parser produces intended synthetic assertion failure exit1; then
+compile and assert-based self-check groups exit0: peer/proc/pidfd/hash readers,
+comm-parentheses/PPID/starttime, strict ASCII child IDs/duplicates/size, owner/
+parent/role filtering, task/child/symlink/deadline bounds. Secret source/input
+preflight exits0 before any live access. Names are filters only; planned runtime
+pidfd acquisition follows archive byte validation and requires final rechecks.
+
+**Actual required check:** `python3 -I -B <evidence>/check.py` exits2, result
+blocked at bounded-daemon-children, reason daemon-thread-bound. One zero-HTTP
+socket connection. Control flow reaches task enumeration after preliminary
+daemon owner/PID/proc/pidfd/expected executable byte guards, but does not reach
+final revalidation or association. After64 validated task entries the next entry
+triggers refusal before opening any thread directory/children file. No exact
+thread count, child IDs, candidate proc/exe/pidfd/namespaces or worker objects read.
+All collector-owned handles close; no signals or runtime mutations.
+
+Report `research/pi/25-p2-daemon-containerd-association.md` preserves the blocked
+JSON and methods/limits. The failure is the approved bound, not evidence of
+external/missing runtime, tampering or a new upstream defect. No partial-list
+selection, retry, increased limit, args/env workaround or recursive process walk.
+Next owner may explicitly approve one larger finite bound (suggest256 task
+entries, same16 child IDs/exclusions) or pause; no such approval inferred here.
+Daemon/client/full-runtime/proc/pidfd/worker joins remain unproved. Native CLI,
+inventory/pending actions/fences and G2 unchanged; no phase or authority closure.
+
+App/native/type/coverage/drill/audit reruns N/A for this private diagnostic/
+document-only slice, not fresh passes. Live exit2 remains a required failed check;
+final scoped checks exit0: pinned scanner identity, four document/12 private-text
+secret scans,39 local links/anchors, seven active sections/unique ADRs/canonical
+casing, protected app/probe/tests/config/lock/CI/earlier research and review hash,
+source/red/result/input identities, private modes, no signal/execution/unreviewed
+helper-call paths and `git diff --check`. This does not pass the live exit2 bound
+failure. Full four-file diff reviewed. No new archive/network download, Go/telemetry/
+provider/SDK, mount/container activity, push or publication.
+Leave new report/contract/SPEC/ADR notes uncommitted.
+
+#### Explicit256-thread retry — blocked, 2026-10-30
+
+Owner “commit and continue(Approved)” commits preserved research25 as `5cce786`
+and approves exactly one further read-only attempt with256 task entries, same16
+child IDs/all exclusions. Clean branch before new scope. Original64-bound source/
+red/result/final hashes preserved. New0700 key `daemon-containerd-retry-sim5tg2d`
+copies reviewed helpers, collector and verified member input, then retains new
+source/red/self-test/command/exit/result/input manifests as0600 files.
+
+**Minimal test-first delta:**65-thread synthetic acceptance fails against copied
+64 guard (exit1, intended daemon-thread-bound). Single guard64→256 makes it pass;
+exact256 acceptance/257 refusal plus all prior parser/role/owner/parent/pidfd/hash/
+task/child/symlink/deadline groups pass. Syntax compile and source/input secret
+preflight exit0. AST excluding self-tests proves that single task-bound constant
+is the only non-test change; helper/member inputs unchanged. No loosening of
+16-child/identity/effect guards or timeout. No live access during self-checks.
+
+**Actual approved retry:** `python3 -I -B <evidence>/check.py` exits2, blocked at
+bounded-daemon-children, reason daemon-thread-bound. One no-HTTP connection only.
+Task enumerator encounters another entry after256 validated entries and stops
+before individual thread directories/children files. No exact total count, child
+IDs or runtime candidate/exe/pidfd/namespaces obtained. Preliminary daemon guards
+were traversed, but final identity revalidation/association was not reached.
+Collector-owned self/daemon handles close, no signal or state/config mutation.
+
+`research/pi/26-p2-daemon-containerd-retry.md` records exact blocked JSON/method/
+limits. Both64 and256 required live checks remain failed/blocked, not converted
+into passes or erased by synthetic test success. No new runtime-selection,
+external-containerd or malicious-thread-count inference. No worker/shim/runc
+inspection, raw args/env/memory, recursive scan, Go/telemetry, archive payload
+read/download, provider/SDK, mount/container activity or lifecycle allowance.
+
+Single retry consumed; pause rather than automatically increase limits or use a
+guessed locator. Further bounded discovery/observation needs explicit owner scope.
+Native observer, pending actions/unknown inventory and reuse/reset/G2 fences remain
+unchanged. No commit/push/publication or phase closure for new notes. App/native/
+coverage/drill/audit reruns N/A for this private diagnostic/document-only slice,
+not fresh passes. Final scoped checks exit0: pinned scanner identity, four
+document/12 private-text secret scans,40 local links/anchors, seven active sections/
+unique ADRs/canonical casing, protected app/probe/tests/config/lock/CI/earlier
+research/review hash, source/red/result/input/original64 identities, one-constant
+non-test AST change, private modes and `git diff --check`. Neither live exit2 is
+turned into a pass. Full four-file diff reviewed; leave new report/contract/SPEC/
+ADR evidence uncommitted. No additional retry, authority or G2/phase closure.
+
+#### Single PID-file locator plan — source only, 2026-10-30
+
+Owner “commit and continue” commits research26 as `14fa21c`, clean branch before
+source-plan scope edits. No further process walk, increased bound or actual
+PID-file inspection. Research-skill delegate writes only
+`research/pi/27-p2-containerd-locator-contract.md`; parent owns independent source
+review, contract and SPEC/ADR. Private0700 key `containerd-locator-plan-u0607joa`
+retains both failure result copies/input hashes, original returned plan/hash,
+parent bounded source collector/self-check/command/result/source identities and
+exact-commit source text as0600 files. Old failures and protected sources unchanged.
+
+**Pinned result:** Moby0367cbeb… main calls daemon/command, whose embedded/explicit
+address/system-address paths precede managed supervision. Managed state base is
+Join(ExecRoot,"containerd"); PID file is directly containerd.pid beneath it, not
+the daemon runtime-state subdirectory. Dockerd's supervisor publishes cmd.Process.Pid
+after child Start with pidfile.Write0644/non-atomic bytes, before health readiness.
+It may reuse a positive live number at startup without spawning/rewriting, and
+shutdown/restart can change/remove publication. This is source behavior only;
+do not execute its signal/removal paths or grant that authority to the collector.
+
+RootlessKit-default ExecRoot depends on nonempty actual XDG_RUNTIME_DIR. No
+/run/user/UID fallback is synthesized by GetRuntimeDir; --rootless alone does not
+set that premise. --exec-root, explicit/external/embedded mode, data-root and
+DOCKER_CONTAINERD_ROOT distinctions remain conditional. No actual config/flags/
+environment or view inspected; source formula does not select a deployed path.
+PID-file number lives in publisher's PID view and is a locator, not identity,
+client binding, readiness or cleanup proof. Parent requires exact owner-supplied/
+approved view+absolute path and separate bounded-read/guarded-candidate scope
+before any actual attempt; no guessed path sequence or PID arithmetic workaround.
+
+**Independent source checks:** parent bounded reader syntax/self-check exits0
+(reused8 request/bound/redirect checks plus an11-entry pinned-path manifest check).
+Collector exits0,11 HTTP200 text/plain identity-encoded/no-redirect sources,
+802–41,533 bytes, each below hard256KiB+1 ceiling. Review confirms writer/timing/
+format/mode, init branch ordering, state/exec-root formulas, rootless defaults and
+live-number startup reuse/health/cleanup limitations. Private source hashes retained;
+no fetched code compiled/executed. Supervisor syscall helper/deployment namespace
+flags are not inferred from call-site arguments; actual child views remain open.
+
+**Delegate exceptions:**22 attempted requests exceeded the approximate16 budget;
+initial3 fetch attempts cannot be certified against streaming cap, and a prior
+AbortSignal setup failed before dispatch. Report preserves these limitations;
+bounded parent review does not retroactively pass original collection constraints.
+No runtime/PID-file/proc/cgroup/worker, environment/args/config/cache/credential,
+Go/SDK/provider, archive/package download, install, permission change, container/
+mount or lifecycle work. App/native/coverage/drill/dependency gates N/A for this
+source-plan/document-only slice, not fresh passes. Final scoped checks exit0:
+pinned scanner identity; four document/24 private-text secret scans;42 local links/
+anchors; seven active sections/unique ADRs/canonical casing; protected input/review
+hashes; original return/source/command/result identities; unchanged64/256 failures;
+0700/0600 modes; offline reader self-test and `git diff --check`. Full four-file
+diff reviewed; collection exceptions remain recorded, not waived. Final document
+hashes retained privately. New report/contract/SPEC/ADR notes uncommitted;
+no further inspection allowance, commit/push/publication or G2/phase closure.
+
+#### Approved autonomous locator discovery — blocked, 2026-10-30
+
+After plan commit `b15b72b`, owner “start” approves narrow autonomous effective
+exec-root/filesystem-view discovery plus one bounded locator/candidate check.
+Scope updated in all seven sections before private collector work. Starting tree
+clean on feat/p2-isolated-runner; no task push/merge. New private0700 key
+`containerd-locator-discovery-p63hoi94` copies prior expected-member/helpers and
+preserves source/input/protected hashes, intended reds, tests, commands and results
+as0600 files. Earlier64/256 failures and research27 exceptions remain unchanged.
+
+Root-view opener acceptance first fails on inert implementation, then passes
+success/permission-refusal assertions plus prior safety tests. AST excludes live
+task/child/launch-metadata access from this first capability preflight. Temporary
+Gitleaks8.30.1 absent: restore the same pinned release/checksums outside Loom,
+verify recorded archive/checksum hashes and executable member bytes; no project
+dependency/runtime installation. Scoped secret preflight passes before live work.
+
+**Capability command:** `python3 -I -B <evidence>/view.py` exits0, anchored daemon
+root accessible, no launch metadata/PID file read. It does not establish effective
+exec-root, a current containerd identity or permission for generic filesystem work.
+Six subsequent bounded exact-revision source/index requests (HTTP200, identity,
+no redirects,256KiB+1 cap) confirm RootlessKit/honorXDG/config-default semantics;
+no fetched source executes. Original pinned path/writer sources are reused.
+
+Separate launch-parser acceptance fails inert implementation first. Full isolated
+compile/self-tests then pass old helper/identity/boundary groups and new bounded
+NUL/flag/default/path/config/PID/regular-file/owner/write/ACL/symlink/FIFO/hardlink/
+change/overflow guards. Live AST has no task/child walk. Raw argv/environment/config
+bytes are restricted to collector memory, never logs or artifacts. Before config
+content require an anchored no-symlink trusted path; missing configuration refuses
+rather than inferring historical absence. One locator/candidate only if reached.
+
+**Discovery command:** `python3 -I -B <evidence>/check.py` exits2, blocked at
+daemon-configuration/reason ENOENT. Actual bounded filtered launch inputs parse;
+RootlessKit defaults apply, no explicit exec-root flag. Resolution of the derived
+config path fails, exact missing component unknown. No configuration content,
+PID file, containerd executable/pidfd/namespaces or workers inspected. Final
+end-to-end identity revalidation is not reached; preliminary anchor guards do not
+become association proof. Collector-owned handles close. Both staged commands use
+one zero-HTTP socket connection each, no process walk, signals or runtime changes.
+
+Research28 and current observer contract record this refusal. Effective startup
+configuration/exec-root remains unproved: current ENOENT is not evidence of startup
+absence, missing runtime or missing PID file. No fallback, alternate view/path or
+retry. Next separate decision may permit a default-derived candidate diagnostic
+with explicit configuration-history uncertainty, or supply stronger layout input.
+No new attempt authorized here. Native/G2/inventory/action/reset fences unchanged;
+app/native/coverage/drill/dependency checks N/A for private diagnostic/docs, not
+fresh passes. Final scoped gates exit0: pinned scanner identities; four document/
+30 private-text secret scans;43 local links/anchors; seven active sections/unique
+ADRs/canonical casing; protected input/review hashes; source/red/command/result
+identities; unchanged prior failures/identity/executable guards; private modes;
+offline self-tests and `git diff --check`. Full diff reviewed, final document
+hashes retained privately. Discovery exit2 remains blocked, not passed. New notes
+uncommitted, no publication or further inspection/retry authority.
+
+#### Process-identity prior-art research — 2026-10-30
+
+**Correction:** the association-plan record below supersedes this entry's broad
+no-persistence/adoption and pidfd-path claims. OpenCode supports persistent PTY
+handoff; OMP ptree can use its native Process API. Neither a spawn handle, shared
+cgroup nor peer credentials alone closes all identity/association/containment joins.
+
+Owner asked how the PID association problem is handled elsewhere, naming OMP and
+OpenCode. Seven-section research-only scope and ADR-028 entry added before work; no
+runtime/PID-file/proc/cgroup/socket/worker read, no locator attempt, no
+implementation, dependency, provider or lifecycle change. Two delegates read
+bounded public source at pinned commits: OpenCode `872f694b` (`dev`, v2.2.4), OMP
+`6a86df8539fccf3ad7818081266e554022fc21bc` (`main`). Parent independently fetched
+and verified four files (OpenCode spawner 22,067 B and PTY daemon 25,732 B; OMP
+`ptree.ts` 24,802 B and `pi-shell/process.rs` 62,217 B) and checked every
+load-bearing claim: `groups`/`killGroups`/`kill(-pid)`, `service.json`+`ping`/`pong`,
+`Bun.spawn` detached passthrough, subreaper `prctl(36,1,…)`, pidfd+start-time,
+two-wave re-walked tree kill, self-pgid guard and the #7452 recycled-PID regression.
+Local `systemd.service(5)` v262 evidence: PID files "should be avoided", `PIDFile=`
+requires service membership, `ExitType=cgroup` tracks until the last process exits.
+
+**Material finding:** both harnesses hold spawn-time handles and persist no PID;
+neither re-identifies or adopts processes after its own death, and neither uses
+`SO_PEERCRED` or cgroups. Their designs therefore do **not** validate attaching to
+a foreign runtime — Loom's requirement is stricter than either. Report
+`research/pi/30-p2-process-identity-prior-art.md` records the comparison, gaps and a
+proposal-only recommendation (be the supervisor; otherwise require kernel-anchored
+association; anchor containment in a group; do not persist PIDs for adoption).
+Delegate-read-only files and unread `opencode serve`/Rust daemon paths are labelled
+unverified, not inferred. Documentation only: no code, test, dependency, CI, runtime
+or evidence change; prior refusals immutable; G2/fences unchanged.
+
+Final scoped gates exit0: pinned scanner over changed documents, local links/anchors,
+seven active sections, unique ADRs, canonical casing, protected review identity and
+`git diff --check`. Application/native/coverage/dependency gates N/A to this
+documentation slice. New notes uncommitted, no publication or phase closure.
+
+#### Selected-runtime association plan — source only, 2026-10-30
+
+Owner “Start” selects the proposed source-only course, not a live retry. Seven
+active sections updated before work; starting documentation hashes/diff retained.
+Research30 corrects unsupported whole-project absence claims, spawn-handle
+containment, same-UID peer identity, cgroup atomicity and OMP native-helper coverage.
+No Docker supervision redesign or runtime ownership/recovery change is made.
+
+Report31 traces pinned Moby config→client→ordinary Unix dial and the embedded
+in-memory override. Parent independently re-fetches six files at full Moby commit
+0367cbeb49b9d98cb0b4f51e95f7b54b4803e76c and confirms five delegate overlaps.
+Key fact: `fillContainerdInfo` exposes configured address/namespaces; router strips
+Containerd only below API1.46, so pinned API1.56 supports metadata discovery.
+Embedded mode retains that address but overrides the client transport; no current
+branch, downstream peer or actual handler is proven. gRPC lazy/reconnect behavior
+means stable address is not continuous process identity. No sufficient supported
+read-only active-peer binding interface was established by inspected source.
+
+Smallest later proposal is one fixed bounded `/v1.56/info` GET, metadata only, after
+explicit approval of exact Docker endpoint/view, daemon reanchoring and transient
+full-response handling. Report specifies one connection/request,15-second internal/
+25-second outer deadlines,16KiB headers/256KiB body bounds, allowlisted extraction,
+sanitized evidence, no second dial or raw body retention and required offline
+collector regressions. No collector implemented or tests/live request run here.
+No field/peer/cgroup observation can set runtime-selection/native/G2/quiescence/
+reuse/reset/completion authority. Actual transport correlation remains a blocker.
+
+Public collection only: delegate12 successful requests; parent seven pinned-source
+requests (six200/one old-router404), two man7 snapshot200s and one tag-lookup422.
+Identity encoding, no redirects,20-second timeout/256KiB+1 bounds. Local unix/pidfd
+manual entries unavailable; mutable man7 docs labelled, not kernel-revision proof.
+No source execution, installation, runtime/proc/socket/cgroup/PID-file/worker read,
+process walk or lifecycle change. Prior evidence/refusals preserved. Final scoped
+gates exit0: five document/12 private-text verified Gitleaks8.30.1 scans;51 local
+links/anchors; seven active sections/28 unique ADRs/canonical casing; unchanged
+protected review and research25–29/probe bytes; source hashes/bounds/private modes;
+`git diff --check`. Full task diff reviewed; final document hashes retained privately.
+App/native/typecheck/coverage/dependency/collector checks N/A/not run.
+Notes uncommitted, no publication/human approval or phase closure.
+
+#### Upstream evidence-contract draft execution — 2026-11-04
+
+Owner “commit and continue” commits report39 as `676e15c`, selects source/design-only
+direction2. Report40 asks documented existing mechanisms first, separating Bun
+same-owned Unix credential/descriptor lifecycle/pre-send HTTP/upgrade from Moby
+initialized primary client/startup construction/lifetime, not current feature map.
+No prescribed FFI/raw-pointer/endpoint/wire schema, proxy or new attestation trust.
+Authenticated source-qualified daemon assertions can be evidence but cannot establish
+their own authenticity; controller still owns handler/launch/worker qualification.
+Two sanitized maintainer-question drafts, not bug reports or permission to publish.
+
+Parent Moby queries page1/per_page3: embedded-containerd31, introspection78,
+containerd peer273, introspection closed64; only returned first3 each reviewed.
+Issue53900 open/config customization; PR53946 open/unmerged/config drop-ins, not
+client identity contracts. Detail bodies read, not PR code/tests or selected behavior.
+Delegate Bun page1/per_page5 searches: SO_PEERCRED0, getPeerCredentials0,
+getsockopt unix43, socket fd close2001 (1000-result window). Both states eligible,
+only returned open PRs reviewed; no closed-only Bun pass. PR45156 half-close and
+PR44172 cluster wrong-kind ownership are adjacent, not connected-client credential
+solutions. Parent re-fetches both critical PR bodies; description/status fields
+match, author assertions/test/novelty claims remain unverified. No global absence,
+exhaustive dedup, shipped support or novelty assertion; all pagination/rate limits
+and search timestamps retained. No429/fetch failure recorded; all returned
+incomplete_results false is not completeness of this review.
+
+Parent8/delegate6 bounded public responses, no auth/env/proxy/cache discovery;
+identity/no redirects/20-second operation timeouts/256KiB ceiling. Pinned source/
+scanner retained; current discussions do not alter pins or prior findings.
+`python3 -I -B /tmp/opencode/loom-upstream-contract/validate.py` exits0: four
+document/25 private-text verified Gitleaks8.30.1 scans;63 local links/anchors/two
+source citation ranges;156 protected tracked hashes; eight parent/six delegate
+response hashes, two independent PR description/status matches/two reused pinned
+source hashes; seven active sections/29 unique ADRs/Proposed status/canonical casing,
+private modes and `git diff --check`. Same six exact previously verified SHA256
+exceptions scoped to starting manifest only/default rules elsewhere; sanitized
+draft blocks checked for local path/account leakage, public raw responses private.
+Full diff reviewed; final document hashes retained/separately scanned after recheck.
+Limits/pagination/unexecuted author assertions not converted to completeness or
+functional passes. No submission/maintainer-message/upstream patch, runtime/
+artifact/live/process/manager/FD/socket/config/env/credential/cache/user-data
+inspection, new runtime connection, FFI/source execution/build/install, lifecycle/
+provisioning/spend/commit/push/publication, G2/phase/authority changes. App lint/
+typecheck/tests/coverage/dependency/native gates N/A (source/design documents).
+
+#### Direct-sandbox workaround plan execution — 2026-12-10
+
+Added `research/pi/44-p2-direct-sandbox-workaround-plan.md`, Proposed
+[ADR-031](decisions.md#adr-031---2026-12-10-direct-sandbox-workaround-and-gpg-verified-image-plan),
+seven active-phase SPEC sections, and observer-contract pointer. Documented
+WP-0–WP-2 (host check + spike, GPG-signed Bun rootfs/image + frozen-DB scan,
+R-15 `DomainBackend` seam + direct-child driver) plus the `ADR-006` fallback.
+Verification: `bun run lint` (`biome check .`, 39 files), `git diff --check`,
+and Python doc validation (91 local links/anchors/line-ranges excluding
+external `../I2P/README.md`, 31 unique ADRs, 7 active sections) pass. App
+typecheck/tests/coverage/dependency audit N/A (docs only); `gitleaks` absent
+in `PATH` (limitation recorded). No commit/push or authority change.
+
+#### WP-2b-4 artifact-pinning execution — 2026-12-11
+
+Test-first: tamper/wrong-pin tests failed (missing exports), then implemented
+`directRootfsManifest` (regular files only, path-part order, streamed reads)
+and `canonicalJsonSha256` in `src/runner-direct.ts`; preflight requires
+manifest == admitted `artifactDigest` and optional seccomp pin match, before
+admission. JS manifest verified byte-equal to WP-1g evidence hash
+`6883facd…` on the real stripped rootfs (string-sort initially mismatched —
+path-part ordering fixed it, recorded). Lab eval updated to compute real
+pins; pass-path still mount-blocked. Verification: targeted runner-direct
+9 pass; lint exit 0 (43 files); typecheck exit 0; full suite **217 pass/0
+fail**, coverage 94.74%/91.15%; drill/audit/diff-check exit 0. Committed as 5eca0d2.
+
+#### G2 closure recording — 2026-12-12
+
+Owner verdict: APPROVE REV-50801a3-G2preclosure + R-010/R-011 fixes in
+`58b1c86`; sign on behalf ISHAN. Disposition fields signed (agent-recorded
+per explicit owner instruction, 2026-12-12T14:22Z) on all four packet
+reviews (`d888c73`, `b2b9e01`, `d7017c2`, `50801a3`); R-009 discharged.
+**G2 CLOSED for the offline direct-crun profile** under revised Option-2
+exit criteria (decisions.md closure entry; ROADMAP closure note): lab
+pass, recovery lab, sessionless workload, gitleaks clean, scan DB valid
+at recording (NextUpdate 2026-12-13T07:06:32Z). Limits unchanged:
+synthetic/lab scale, named host profile; providers/egress disabled;
+P3 entry gate carries step-8, linger/second-host, rows 4–5 remainders.
+Docs only.
+
+#### 50801a3 re-review persistence + R-010/R-011 execution — 2026-12-12
+
+Review `REV-50801a3-G2preclosure` persisted at
+`research/reviews/2026-12-12-p2-g2-packet-50801a3.md` (+ pinning): READY
+FOR HUMAN REVIEW, no Critical/High; R-010 (Medium: rows 3–5 disposition)
+addressed with explicit per-row accepted-basis/P3-remainder text in
+packet58 Recommendation + ROADMAP P3 entry gate; R-011 (Low: stale
+temporal layers) reconciled in packet58/report60. Closure recording
+remains owner action after signature; scan check at recording time
+(valid to 2026-12-13T07:06:32Z). Docs only.
+
+#### G2 gate revision (Option 2) execution — 2026-12-12
+
+Owner directed the recommended path. ROADMAP amended: P2 step 8 moved to
+P3 entry gate; G2 exit revised to offline direct-profile slice
+(kill/restart, safety corpus at synthetic/lab scale, named sessionless
+target); real-provider proof + linger/second-host provisioning are
+P3/staging gates. Companion owner decisions recorded in decisions.md
+(recovery trust boundaries accepted as implemented). Packet58/report60
+updated. Scan DB still valid to 2026-12-13T07:06:32Z. Final closure
+recording follows re-review of this revision; G2 not yet recorded closed.
+Docs only; lint/diff-check pass.
+
+#### WP-2b-10 CLI recovery + gitleaks execution — 2026-12-12
+
+Owner verdict recorded: accepts `5240dce` as accurate P2 offline-profile
+milestone; G2 held open pending owner decisions + secret scan/CLI wiring
+(this slice). Prior review files’ PENDING fields unchanged; this record +
+decisions entry are the attributable disposition addendum (R-009 partial:
+owner choice on report60 option and linger scope still pending).
+`recoverDirectDomain` production path enforces `/sys/fs/cgroup` parent
+(`allowFakeParent` test seam only, never CLI-set); new `loom recover
+--db --domain --cgroup-parent [--controller-gone]` supervisor command
+(JSON result; refusal writes nothing). Tests: non-sysfs refusal unit +
+CLI interrupted/backend/missing-arg cases. Gitleaks 8.30.1 (tarball
+SHA-256 `551f6fc8…` verified vs release checksums; binary `88f91962…`):
+152 commits, 3.28 MB, **no leaks found**, exit 0. Gates: lint/typecheck
+exit 0; **232 pass/0 fail**, coverage 95.23%/91.36%; drill/audit/diff-check
+exit 0. Uncommitted at record time.
+
+#### d7017c2 re-review persistence + R-008 execution — 2026-12-12
+
+Review `REV-d7017c2-G2postreview` persisted at
+`research/reviews/2026-12-12-p2-g2-packet-d7017c2.md` (+ pinning record):
+READY FOR HUMAN REVIEW, no Critical/High/Medium; blockers-as-updated
+accurate, WP-2b-9 sound within trusted-supervisor boundary, report60
+framing correct. R-008 (Low, packet main-table/blocker/recommendation +
+report57 disposition/count contradictions) remediated in place. R-009
+(prior human dispositions still PENDING fields) remains Ishan’s to record;
+not filled by agent. Docs only.
+
+#### Step-3 brief + packet update execution — 2026-12-12
+
+Report [60](research/pi/60-p2-g2-step8-decision-brief.md): step-8 options
+(provider authorization vs recommended G2 gate revision to offline
+profile vs hold); advisory only, no authorization adopted. Packet58 gains
+post-review evidence update (blockers 1–2 discharged on this host,
+blocker 3 partial, scan NextUpdate 2026-12-13T07:06:32Z). Fixed-revision
+re-review launched on the resulting commit. Docs only.
+
+#### Headless workload qualification execution — 2026-12-12
+
+Report [59](research/pi/59-p2-headless-workload-qualification.md): named
+sessionless target (setsid `env -i`, no tty; Linger=no boundary recorded)
++ representative offline workload through the normal driver: exit 0,
+`failure:null, stopped:true, candidateShaOk:true`, checks
+inputWriteDenied/rootfsWriteDenied/networkDenied (ECONNREFUSED) all true,
+heartbeat descendant cleaned, no leftover leaf. Scan DB still valid to
+2026-12-13T07:06:32Z (earlier “expired” summary wording corrected).
+Blockers 3 (linger/second host), 4, 5 unchanged.
+
+#### WP-2b-9 drain-tightening + recovery-lab execution — 2026-12-12
+
+Committed `1520fe7` (230 pass). Drain-by-disappearance now requires
+anchoredRemoval evidence (events ENOENT/ENODEV + pathname ENOENT +
+`(deleted)` fd symlink); moved-leaf refuses. Recovery requires
+`controllerGone:true` attestation (`interrupted` refusal otherwise,
+untouched). Lab: normal pinned eval passes strict rule; stubborn-worker
+driver killed `-9` at `populated 1`, second-process
+`recoverDirectDomain` drained it — `stopped:true`, recovered-stopped
+`unknown` (`leaf:36:10135`), still unresolved; crun delete rc 0 (report57
+WP-2b-9 addendum; three harness-bug attempts diagnosed en route). Mount
+detached after. Docs only this record; blockers 3–5 unchanged.
+
+#### Lab rerun + crun-removal drain fix execution — 2026-12-12
+
+Owner enabled passwordless sudo. Pinned lab eval first run at WP-2b-7/8
+revision failed `cleanup`/not-stopped (anchor persisted, candidate
+written): live crun client removes the cgroup on init exit before the
+anchored fd sees `populated 0` (spike runs 1–2 race). Fix: anchored
+generation disappearance (fd unreadable + pathname gone) counts as
+drained (cgroup removal only when empty), in driver wait and recovery;
+test-first `vanish-leaf` red→green both paths. Re-run: exit 0,
+`failure:null, stopped:true, candidateShaOk:true`, 165531-owned, no
+leftover leaf; run workspace dirs removed, mount/loop detached after.
+Targeted 20/20; lint/typecheck exit 0; full suite **228 pass/0 fail**,
+coverage 95.21%/91.34%; drill/audit/diff-check exit 0. Blocker 1
+discharged on this host; blockers 3–5 unchanged. Uncommitted at record time.
+
+#### Headless spike + scan refresh execution — 2026-12-12
+
+Owner “commit and continue” (tree was clean; `b1d42e0` already pushed).
+Blocker 3 partial: controller-loss spike reproduced run 3 under
+`setsid env -i` with no controlling terminal (report57 addendum; still
+needs user-manager linger + second host). Scan refresh: DB `d6256f91…`
+NextUpdate 2026-12-13T07:06:32Z; 205 findings, 0 fixable, same 9 named
+exceptions (MEDIUM 93/UNKNOWN 14); Decision 1 validity extended. Docs/lab
+only; blockers 1, 3–5 unchanged.
+
+#### WP-2b-8 identity-persistence/recovery execution — 2026-12-12
+
+Owner reported human review complete, directed push + continue (`dab72bf`
+already remote; tracking ref synced). Blocker 2 slice: `started`
+evidenceRef now `trace:direct-started:leaf:<dev>:<ino>`; new exported
+`recoverDirectDomain` — identity-verified (persisted dev+ino, O_NOFOLLOW
+reopen cross-process), drains via anchored fd (`cgroup.kill` + strict
+populated poll), records `trace:direct-recovered-stopped:leaf:<dev>:<ino>`
+as `unknown`. Stop-only: no quiescence, no fence release, domain stays
+unresolved/non-reusable; mismatched/missing/pre-WP-2b-8 identity refuses
+untouched. Test-first (missing export red → green): persistence assert,
+identity-match drain, mismatch/missing refusal with stale leaf untouched.
+Targeted 18/18; lint/typecheck exit 0; full suite **226 pass/0 fail**,
+coverage 95.16%/91.31%; drill/audit/diff-check exit 0. Uncommitted at
+record time. Blockers 1 (lab rerun), 3–5 unchanged.
+
+#### G2 packet review + remediation execution — 2026-12-12
+
+Ishan-reviewer report on `d888c73f8ca533b2768c655a4afd88809033be93` (CI run
+48947839254 success) persisted at
+`research/reviews/2026-12-12-p2-g2-packet-d888c73.md` (+ parent pinning
+record, R-005): **READY FOR HUMAN REVIEW**, human disposition PENDING, no
+Critical/High. Post-review remediation in this follow-up (unreviewed,
+awaiting Ishan): R-001 pre-spawn leaf-absence fail-closed, R-003 strict
+exactly-one `populated` parsing (both test-first red→green), R-002
+non-atomic-rmdir wording, R-004 observer §§1–3 disposition row in report58,
+R-005 row-7 revision qualifier. Blockers 1–6 unchanged. Committed as
+`b2b9e01`; gates at that revision: lint/typecheck pass, **221 pass/0 fail**,
+coverage 95.07%/91.28%, drill/audit/diff-check pass (local Bun 1.4.5);
+CI run 48948404014 success. Re-review `REV-b2b9e01-G2remediation` persisted
+at `research/reviews/2026-12-12-p2-g2-packet-b2b9e01.md` (READY FOR HUMAN
+REVIEW, disposition PENDING). Follow-up tidy (owner-noted minors): stale
+decisions wording/typos corrected, targeted count now 15/15, pre-existing-
+leaf test asserts spawn skipped + stale leaf untouched, malformed/missing
+`populated` tests added, `leafEmptyTimeoutMs` option (default 3000 ms).
+
+#### G2 packet + spike + rescan execution — 2026-12-12
+
+Reports [57](research/pi/57-p2-wp2b7-controller-loss-spike.md) (WP-2b-7 +
+controller-loss spike runs 1–3: cross-process dev+ino identity, anchored
+drain to `populated 0` after driver+client `-9`; crun self-cleanup variant
+recorded; store persistence of dev+ino = next slice) and
+[58](research/pi/58-p2-g2-closure-packet.md) (roadmap P2 work/proof mapped
+to evidence vs blockers; step-8 provider runs + gate text = owner decision).
+Fresh Trivy rescan (pinned 0.77.0, DB `128919c3…`, NextUpdate
+2026-12-13T01:13Z): 205 findings, 0 fixable, same 9 named exceptions —
+Decision 1 policy holds until DB NextUpdate. Spike harness preserved at
+`research/pi/probes/p2-direct-controller-loss/`. Docs/lab only; G2 unchanged.
+
+#### WP-2b-7 anchored-stop execution — 2026-12-12
+
+Owner approved G2-closure plan steps 1–2 (recommended solutions approved).
+Removed WP-2b-6 pathname fallback: anchor mandatory (poll ≤1 s after
+creation; failure → `cleanup`, never stopped), all leaf I/O via held dirfd
+(`/proc/self/fd/<fd>/…`), identity-guarded rmdir only. Test-first no-leaf
+red→green; recreated-leaf/happy unchanged. Gates: targeted 11/11;
+lint/typecheck exit 0; full suite **219 pass/0 fail**, coverage
+95.02%/91.27%; drill/audit/diff-check exit 0 (local Bun 1.4.5). Lab eval
+re-run **BLOCKED**: workspace mount needs interactive polkit/passwordless
+sudo, absent in this session (sudoers grant from 2026-12-11 not present;
+udisksctl NotAuthorizedCanObtain; unshare losetup denied) — exact owner
+commands in report57; no pass claimed. Rootfs rebuilt byte-identical
+(manifest `9f233466…`); seccomp profiles regenerated hash-exact
+(`ecae3b49…`/`4d3230dc…`). Committed as `d888c73`; CI run 48947839254 success.
+
+#### WP-2b-6 retained-identity execution — 2026-12-11
+
+Test-first recreated-leaf fake failed (stopped=true), then anchored the leaf:
+dirfd held from creation (`O_DIRECTORY|O_NOFOLLOW`, dev+ino via bigint
+fstat); stop proof requires identity intact — recreated/missing leaf yields
+`cleanup` failure and is never killed/rmdir'd by the driver; fd closed in
+cleanup. Fake watcher race (exit handler clearing kill watcher) fixed in
+test. Verification: targeted runner-direct 10 pass; lint/typecheck exit 0;
+full suite **218 pass/0 fail**, coverage 94.78%/91.11%; drill/audit/
+diff-check exit 0. Pinned lab eval re-run on real crun (sudo loop mount,
+wp1h rootfs + minimized profile) passes identically, no leftover leaf;
+mount/loop detached after. Uncommitted.
+
+#### WP-2b-3 lab-pass execution — 2026-12-11
+
+Owner enabled passwordless sudo. Agent mounted the existing 2 GiB workspace
+image (`sudo losetup` → `/dev/loop0`, ext4 `rw,nosuid,nodev` at
+`/run/media/zeref/loom-workspace`) and ran the pinned lab eval
+(WP-1h rootfs `9f233466…` + WP-1f profile `4d3230dc…`): exit 0,
+`failure:null, stopped:true, candidateShaOk:true`, candidate owned
+165531:165531, events admitted/created/started/stop-requested×2/unknown,
+no leftover leaf. This run's workspace dir removed (pre-existing lab
+`domain-*` dirs untouched); mount + loop cleanly detached afterward.
+report52 addendum + decisions entry record the pass; ADR-031 acceptance
+condition discharged on this host. Docs only this slice; lint/diff-check pass.
+
+#### Owner-decisions execution — 2026-12-11
+
+Mount re-attempted (udisksctl, incl. pty+pkttyagent): still
+`NotAuthorizedCanObtain` — no controlling terminal/password in agent session;
+lab eval therefore not run to completion and no pass claimed. Recorded owner
+Decision 1 scan policy (Option 2: zero-fixable rule, 9 named unfixed
+exceptions across 6 CVE IDs tied to manifest `9f233466…`, NextUpdate
+freshness + review date 2027-01-11, synthetic/offline-only boundary, Bun key
+re-pin note) in decisions.md. Accepted ADR-031 with ADR-006 amended for the
+direct-crun P2 profile (Docker fallback retained), conditions recorded
+(WP-2b-3 pass-path open, G2 unchanged). Fixed `********` typo and stale
+`Uncommitted.` markers for committed slices. Docs only; lint/validator pass.
+
+#### Decision-brief execution — 2026-12-11
+
+Added report56 consolidating gate evidence (WP-0a–WP-2b-5) into owner
+decisions: scan policy options for the 205-finding/0-fixable artifact
+(recommended draft: zero-fixable rule + named unfixed exceptions, synthetic/
+offline only), ADR-031 acceptance sequencing (recommended: decide policy +
+mount pass-path, then accept with ADR-006 amended for P2 profile), and the
+interactive mount step. Fresh `gh` checks: Bun #50322 / Moby #54399 OPEN,
+zero comments. Advisory only — ADR-031 stays Proposed, no policy adopted.
+Validator/lint/diff-check exit 0. Committed as e3a2b29.
+
+#### WP-2b-5 lab-eval-pinning execution — 2026-12-11
+
+Eval-only hardening: `LOOM_LAB_DIRECT_ROOTFS_SHA256` +
+`LOOM_LAB_DIRECT_SECCOMP_SHA256` are now required (64-hex, `sha256:` prefix
+stripped); admitted `artifactDigest`/`seccompSha256` come from those pins,
+not from hashing the supplied paths (previously self-consistent/tautological).
+Verification: lint exit 0 (44 files), typecheck exit 0; eval without pins
+fails fast with the env-contract error; with WP-1h/WP-1f pins
+(`9f233466…`/`4d3230dc…`) it blocks at ENOENT under the absent workspace
+mount (WP-2b-3 blocker unchanged). No driver/store change. Committed as 1ac6552.
+
+#### WP-1h reproducible-build execution — 2026-12-11
+
+Added `scripts/build-direct-rootfs.ts` (+ tsconfig include): pinned-digest
+fetch/verify, cached blobs, GNU-tar unpack, verified-Bun overlay, 65532
+entries, mapped-userns apt upgrade (auto ranges; single-mapping chown failure
+recorded), CA-after-apt with dereference+symlink assert (two copy bugs found
+by manifest diffing and fixed), hygiene strip incl. volatile
+ldconfig/alternatives files, manifest via `directRootfsManifest`.
+Reproduction: manifest `9f233466…`; per-file diff vs WP-1g shows zero
+differing common files, only the two stripped volatiles absent by design.
+Rescan (frozen DB ~6 h): identical 205/0-fixable. Harness trial on
+script-built rootfs passes (clone3 ENOSYS, SHA ok, teardown 0.051 s); lab
+eval still mount-blocked. Lint/typecheck exit 0 (script included). Committed as 76bd4e2.
+
+#### WP-1g rootfs-hygiene execution — 2026-12-11
+
+Copied WP-1e rootfs to `/tmp/opencode/wp1g/rootfs`; stripped apt lists
+(19 MiB), archives, apt/dpkg logs; restored pristine WP-1d resolv.conf.
+Manifest `6883facd…` (3275 files). Rescan frozen DB (age ~5 h): identical
+205 findings / 0 fixable vs WP-1e (scan sha `12b699bc…`). Harness trial with
+WP-1f minimized profile passes (clone3 ENOSYS, candidate SHA ok,
+165531-owned, teardown 0.05 s); lab eval not used (workspace mount blocked).
+Validator recomputes manifest/scan/trial. Lint exit 0. Committed as cd3f63d.
+
+#### WP-1f seccomp-minimization execution — 2026-12-11
+
+Greedy ALLOW-group removal vs WP-1b harness (16 removal trials + final):
+removed ptrace group, 5× personality groups, sync_file_range2/swapcontext,
+arm/s390/riscv variants, modify_ldt, set_tls/cacheflush/breakpoint and a
+duplicate clone group; core 349 group + arch_prctl + clone kept (removal
+broke trial). Greedy `socket` removal passed spuriously (seccomp-deny ≡
+netns-block in probe) — restored in recommended profile. Recommended
+canonical sha256 `4d3230dc…` (from `ecae3b49…`), re-trial clean
+(Seccomp 2, clone3 ENOSYS, candidate SHA ok). Empirical for synthetic flow
+only; report53 records limits. Validator recomputes hashes/counts. Lint
+exit 0. Committed as e763f0e.
+
+#### WP-2b-3 workspace-validation execution — 2026-12-11
+
+Exported `inspectWorkspace` from `runner.ts` (reuse only); direct driver
+real spawns now require `workspaceMount`/`workspaceImage` and pass
+`inspectWorkspace` before admission (fake-spawn seam skips, documented).
+Red-first: real-mode test resolved pre-implementation, now rejects
+`preflight` with zero admissions (missing opts and bogus mount/image).
+Verification: targeted runner-direct 8 pass; lint exit 0 (43 files);
+typecheck exit 0; full suite **216 pass/0 fail**, coverage 94.78%/91.14%;
+drill/audit/diff-check exit 0. Lab pass-path BLOCKED: 2 GiB image present
+but unmounted; udisks loop-setup fails (no controlling terminal/polkit),
+sudo needs password — exact errors in report52; eval fails ENOENT at mount
+creation. No claim waived. Committed as d609685.
+
+#### WP-1e package-refresh execution — 2026-12-11
+
+Pin rechecked unchanged (`311f7a19…`). Copied WP-1d rootfs to
+`/tmp/opencode/wp1e/rootfs`; apt upgrade inside
+`unshare -Urmpf --map-users=auto --map-groups=auto` chroot (first
+single-mapping attempt failed dpkg chown to unmapped `shadow`; auto ranges
+fix it): exit 0, 16 packages (libc6 deb12u15, util-linux deb12u4, pam
+deb12u3, zlib deb12u1). New manifest `29fbdfc8…` (3286 files, apt state
+included — hygiene note). Rescan same frozen DB (age ~4 h): 256→205,
+CRITICAL 1/HIGH 8, **0 fixable** remaining. Driver lab eval on upgraded
+rootfs passes (SHA ok, 165531-owned, stopped). Validator recomputes
+manifest/scan/bun hashes. No policy adopted. Committed as f766869.
+
+#### WP-1d package-base execution — 2026-12-11
+
+Pinned `debian:12-slim` amd64 manifest `311f7a19…` (bytes hash == tag digest);
+config `b1cc73e6…` + single layer `b1dd3d11…` downloaded by digest with
+per-blob SHA-256 verified; GNU-tar unpack (Python data-filter rejects Debian
+absolute symlinks); overlay WP-1a verified Bun 1.4.4, 65532 passwd/group,
+host CA bundle. Rootfs manifest (3267 files) `e5a88746…`. Rescan with WP-1c
+frozen DB: Debian 12.15, 256 vulns (CRITICAL 1, HIGH 24, MEDIUM 115, LOW 99,
+UNKNOWN 17; 51 fixable) — full list in report50, no policy adopted. Driver lab
+eval on new rootfs passes (candidate SHA ok, 165531-owned, stopped, no leaf).
+Validator recomputes blob/rootfs/scan hashes. Committed as 3ed45c0.
+
+#### WP-1c vulnerability-scan execution — 2026-12-11
+
+Pinned Trivy 0.77.0 in `/tmp/opencode/wp1scan` (tarball sha256 verified vs
+release checksums; binary `ced1c210…`; Sigstore bundle present, cosign absent
+→ unverified, recorded). Froze DB first: `mirror.gcr.io/aquasec/trivy-db:2`
+metadata v2 UpdatedAt 2026-12-11T07:12Z, DownloadedAt 11:21Z, db sha256
+`432099b4…`. Scanned WP-1a rootfs offline (`--skip-db-update`, empty trusted
+config, full inventory): exit 0, `Results: []`, 0 language files — **zero
+coverage** (no package inventory/os-release in rootfs), recorded as such in
+report49; no clean-image claim, no acceptance policy adopted. Validator
+recomputes binary/DB/scan hashes and counts. Lint exit 0. Committed as ccc72c4.
+
+#### WP-2b-2 direct driver execution — 2026-12-11
+
+Test-first fake-launcher tests (happy/early-exit/ready-timeout/bad-protocol/
+v1+preflight guards) failed on missing `runDirectDomain`, then implemented:
+preflight via exported `inspectInput`/`canonical`, busy-fence admission,
+bundle write, crun spawn over pipes, supervise loop (100 ms `writeGate`,
+ready/wall timers, exact frame validation), cooperative stop, leaf
+`cgroup.kill` + subtree-populated proof, unqualified `unknown` recording
+mirroring the Docker path. Lab eval `tests/evals/runner-direct.ts` (gated
+`LOOM_LAB_DIRECT_*`) passes on real crun + WP-1a rootfs + WP-1b profile:
+`failure:null, stopped:true`, candidate SHA ok, host-owned 165531:165531,
+events admitted/created/started/stop-requested×2/unknown, no leftover leaf.
+Verification: targeted runner-direct+domains 36 pass; lint exit 0 (43 files);
+typecheck exit 0; full suite **215 pass/0 fail** (was 210), coverage
+94.78%/91.06% (driver lab-only branches uncovered portably — recorded, not
+waived); drill/audit exit 0. Ext4 workspace-mount validation
+not ported (recorded gap). Committed as 4e9c05a.
+
+#### WP-2b-1 bundle builder execution — 2026-12-11
+
+Test-first: `tests/runner-direct.test.ts` failed on missing module, then
+implemented pure `buildDirectBundleConfig` in `src/runner-direct.ts`
+(capabilities dropped, mappings from hostUid/subuidBase, resources from the
+v2 profile, leaf-derived `cgroupsPath`, seccomp passthrough with shape
+validation, masked/readonly paths; v1/invalid inputs rejected). No launches,
+bundle writes, store/schema/index changes. Verification: targeted
+runner-direct+domains 31 pass; lint exit 0 (41 files); typecheck exit 0;
+full suite **210 pass/0 fail** (was 208), coverage 96.26%/92.27%; drill and
+`bun audit` exit 0; diff-check exit 0. Gitleaks absent — none claimed.
+Committed as 9367e34.
+
+#### WP-2a store profile-v2 execution — 2026-12-11
+
+Test-first: new v2/migration/guard tests failed 6 (23 existing pass) on
+`Unknown action field`/user_version 6. Implemented schema v7 (domains table
+rebuild with FK-off + foreign_key_check inside the migration transaction;
+signature chain v6 retained), profile v2 (`backend:"crun"`, artifact digest,
+cgroup leaf, `crun://` endpoint), v1 hash frozen byte-for-byte, branched
+`readDomain` validation, Docker launcher `backend` guards, v6 fixture +
+preservation test; current-version expectations updated 6→7 across suites.
+Verification: targeted domains 29 pass; `bun run lint` exit 0; `tsc --noEmit`
+exit 0; full `bun test --coverage` **208 pass/0 fail** (was 203; +5 tests),
+coverage 95.88% funcs / 91.76% lines; drill exit 0; `bun audit` exit 0 (14
+packages); `git diff --check` exit 0. Gitleaks absent — none claimed. No
+driver/lab/host contact; ADR-031 stays Proposed. Committed as e2dfa67.
+
+#### WP-1b seccomp execution — 2026-12-11
+
+Pinned Docker-default profile `docker/docker@311b9ff…` (v24.0.7) sha256
+`5e799429…`; adapted OCI profile (canonical sha256 `ecae3b49…`) resolving
+capability-conditional groups for empty cap set/x86_64 (verbatim copy silently
+unconditions `clone3`/`mount`/`setns` groups — recorded finding). A/B trial on
+WP-1a rootfs, UID 65532: control Seccomp 0 clone3 EINVAL(22); profiled
+Seccomp 2 clone3 ENOSYS(38); normal flow, candidate SHA, heartbeat, teardown
+0.050 s identical. `ptrace` is allowed by this profile (first probe result,
+replaced). No scanner/code/schema/host change. Validator/lint/diff-check
+exit 0. Committed as a46c367.
+
+#### WP-1a provenance/rootfs execution — 2026-12-11
+
+Official Bun 1.4.4 assets fetched to `/tmp/opencode/wp1a/downloads` only.
+Fingerprint `F3DCC08A8572C0749B3E18888EAB4D40A7B22B59` corroborated at pinned
+commit (`upload-assets.ts:56`, `dockerhub/debian-slim/Dockerfile:57`
+`--assert-signer`); public key fetched by fingerprint from
+`hkps://keys.openpgp.org` into throwaway GNUPGHOME (Robobun <robobun@oven.sh>,
+created 2023-01-25, expires 2026-12-11T10:32:55Z). Isolated
+`gpg --assert-signer --verify SHASUMS256.txt.asc` exit 0
+(GOODSIG/VALIDSIG 2026-10-22/ASSERT_SIGNER); zip sha256
+`bf8ccbfb…395c` matches signed SHASUMS; extracted binary sha256
+`10702245…ac235`, `--version` 1.4.4. Rootfs manifest SHA-256
+`2bc65748…fcf1` (10 files incl. loader-path fix, passwd/group 65532, CA
+bundle). UID-65532 crun trial: exact uid/gid_map readback
+(`0→1000, 65532→165531`), candidate host-owned 165531 mode640 SHA-verified
+via default ACL, tmpfs needs `mode=1777`, teardown 0.051 s. No scanner/
+seccomp/WP-2 work; no host keyring/package changes. Validator/lint/
+diff-check exit 0 (see below). Committed as 956a227.
+
+#### WP-0b spike execution — 2026-12-11
+
+Throwaway harness `/tmp/opencode/wp0b-spike/` (rootless crun 1.31, cgroupfs,
+host Bun rootfs copy, synthetic worker): 10 trials + client-kill + jitter
+proxy. Results (report46): spawn-to-ready max 0.029 s (gate ≤5 s), candidate
+SHA/protocol all trials, input/rootfs write denied, network blocked,
+`pids.max`=256/`memory.max` readback exact, detached descendant stopped by
+leaf `cgroup.kill` in ≤0.051 s (also after client SIGKILL), heartbeat stable
+after kill, jitter proxy 201 ticks max 17 ms/lateness 1 ms (gate 500 ms).
+Not proven: 65532 ACL mapping (worker UID 0), seccomp profile (none set),
+`--systemd-cgroup`, observer generation identity, DB fence, WP-1 artifact.
+Verification: validator exit 0 against retained `results.json`; lint and
+`git diff --check` exit 0; no leftover leaves/repo spike files. App gates
+N/A (no repo code); Gitleaks absent, none claimed. Committed as 6e0fb70.
+
+#### Readiness-concerns execution — 2026-12-11
+
+Owner directs working the seven verified concerns. Docs/design slice: synced
+ADR-031 rationale and report44 (pidfd-from-birth/provenance/Firecracker-primary
+claims removed; ADR-031 stays Proposed); specified WP-2 store profile/schema
+v2 as additive spike-gated prerequisite (no speculative schema before WP-0b
+binding proof); enumerated WP-1 base-maintenance obligations and single Bun
+version pin; limited WP-0b to the WP-0a host profile with cgroup-manager/
+AppArmor preflight; set numeric spike gates from profile anchors
+(spawn-to-ready ≤5 s ×10, teardown ≤2 s, heartbeat tick ≤500 ms under ≥60 s
+disk writes); deferred allowlisted egress. Verification:
+`bun run lint` exit 0; `python3 -I -B /tmp/opencode/loom-readiness/validate.py`
+exit 0; `git diff --check` exit 0. Typecheck/tests/drill/audit N/A (docs);
+Gitleaks absent, none claimed. No spike/code/schema/install/launch or status
+change. Committed as 6a9ef2d.
+
+#### WP-0a feasibility-check execution — 2026-12-11
+
+Owner “proceed with the recommended solution” executed as step 1 only, then
+tightened per review before WP-0b approval. Read-only probes (report45):
+Linux 7.3.6-17-omarchy x86_64, uid 1000; `/dev/kvm` and `/dev/net/tun`
+readable+writable, `svm` present; `/dev/vsock` and `firecracker`/`jailer`
+absent; `crun` 1.31/`bwrap` 0.13.1/`runc` 1.6.0/`systemd-run` 262/`newuidmap`
+present (`slirp4netns` absent); `/etc/subuid` and `/etc/subgid` record
+`<operator>:100000:65536`; cgroup2 root controllers include cpu/memory/pids/io,
+user+app slices enable cpu/memory/pids (io not delegated), `app.slice`
+user-writable, `cgroup.kill` present. Bun `Subprocess` exposes pid/exited/kill,
+no pidfd — report44/ADR-031 “pidfd from birth” corrected as overclaimed;
+cgroup leaf placed before exec is a locator, not durable identity (retained
+handles/subtree proof required). Recommendation:
+separately approved WP-0b crun spike (testing `--systemd-cgroup` vs
+headless CI / `cgroupfs`, actual-map readback before `65532 -> 165531` ACLs
+under the assumed automatic mapping, pre-unpacked read-only
+rootfs, spawn/teardown latency, and 100 ms `writeGate` heartbeat jitter under
+disk writes); `systemd-run --user --scope` + `bwrap` fallback requires
+`--seccomp FD`, `MemorySwapMax=0`, failed-unit evidence retention instead of
+blind `--collect`, and single-UID limits;
+Firecracker deferred. Verification (historical claim narrowed 2026-12-11):
+original probe outputs were not retained and the exact historical validator
+invocation is unavailable, so the earlier “host facts match probes” wording is
+withdrawn — facts above are recorded observations only. Fresh checks on the
+corrected docs: `bun run lint` exit 0 (39 files);
+`python3 -I -B /tmp/opencode/loom-wp0a/validate.py` exit 0 (sanitization,
+source citations, mapping/identity/retention wording, links, ADR-031
+`Proposed`, docs-only diff); `git diff --check` exit 0. `gitleaks` absent
+(`command -v gitleaks` exit 1) — no secret scan claimed or installed.
+Typecheck/tests/coverage/drill/dependency audit N/A (docs only). No installs,
+sandbox launches, cgroup creation, daemon/credential contact, spike,
+ADR-status or G2 change.
+
+Review corrections (2026-12-11): committed review `fdf52c3`; sanitized account
+evidence, narrowed historical validation claim, added report45 Sources, stated
+crun automatic-mapping assumption with actual-map readback, qualified cgroup
+identity (locator + retained handles/subtree proof), and replaced blind
+`--collect` with failed-unit evidence retention. No reprobe/install/launch.
+
+#### Scan-research correction execution — 2026-12-10
+
+Committed the unchanged review as `70eac2f`. Corrected report43's R-001–R-004
+procedure and linked contract/report44 wording; the review's findings/disposition
+remain historical and pending human review. Added the replacement source ledger:
+six revision-bound official document bodies plus one revision-resolution response,
+all HTTP 200, unauthenticated/no redirects/identity encoding, 20s request timeouts,
+524288-byte body cap. No original private bodies recovered or falsely revalidated.
+
+Validation: `bun run lint` exits 0 (39 files);
+`python3 -I -B /tmp/opencode/loom-scan-corrections-20261210/validate.py`
+exits 0 (seven source lengths/hashes/citations, two inventory commands,
+R-001–R-004 traceability, 29 local links, target digests, unchanged
+application/tests/package/lock/committed review); `git diff --check` exits 0.
+Full correction diff/source ledger reviewed. `command -v gitleaks` exits 1:
+trusted secret scanner unavailable, no substitute scan claimed and none installed.
+App typecheck/tests/coverage/drill and dependency audit N/A (docs only).
+No scanner/DB/image acquisition, installation, runtime probe, scan, acceptance
+policy adoption, push or G2/phase change. Corrections remain uncommitted.
+
+#### Vulnerability-scan research execution — 2026-12-10
+
+Delegate (8 official bodies, hashes verified; parent spot-checks Grype
+fail-on config text, page bytes drift noted) defines digest-pinned
+Trivy/Grype shapes, DB freeze/air-gap paths and reproducibility pinning
+(tool+binary hash, DB snapshot identity, argv/env/CWD, exit code). DB signing
+and anonymous pull undocumented; Grype docs conflict on fail-on exit code
+(1 vs 2). No scanner installed/executed, no pull/run, no result claimed.
+Report43 records procedure/blockers; contract row updated.
+
+#### CLI audit verb execution — 2026-12-09
+
+Test-first CLI test failed on unknown `audit` command, then implemented
+read-only `loom audit --db PATH [--json]` (absent DB creates nothing; extra
+options rejected; help/docs updated). Verification: targeted cli+domains
+35 pass; full suite 203 pass/0 fail; lint/typecheck/drill/audit/diff-check
+pass. No stop/dispatch verb, schema or backend contact.
+
+#### Startup audit implementation execution — 2026-12-09
+
+Test-first: new domains test failed with `auditUnresolvedDomains is not a
+function` (23 other tests pass), then implemented redacted read-only
+`auditUnresolvedDomains` in `src/store.ts` + index export. Verification:
+targeted 24 pass; full `bun test --coverage` 202 pass/0 fail (was 201);
+lint/check/drill/audit/diff-check pass after formatting fixes. No CLI verb,
+dispatch, schema or backend contact. Upstream issues still OPEN/no replies.
+
+#### Image signature research execution — 2026-12-09
+
+Owner selects source-only signature research. Delegate (8 official bodies)
+establishes SLSA v1 predicate token `slsaprovenance1`, keyless identity+issuer
+requirements and strict Rekor/SCT defaults; parent re-fetches and hash-matches
+the cosign command doc. Binding to the pinned workflow stops verification:
+no cosign step, no `id-token: write`, plain build-push-action (not GitHub
+Builder signing), so no parent-bound Fulcio identity exists to pin and any
+attestation signature/discovery on Docker Hub remains unknown. Report41
+records the not-executed command shape and scoped blocker; image remains
+unqualified. No install/execution/pull/run.
+
+#### Image provenance re-check execution — 2026-12-09
+
+Bounded registry-only re-check (anonymous pull scope, no pull/run/container):
+`oven/bun:1.4.4-slim` index digest still matches the contract record and the
+amd64 manifest has one referrer attestation (SLSA provenance v1; builder Actions
+run `39761233959` attempt 1, head SHA = pinned Bun revision). GitHub now reports
+that run at attempt 3/`failure`, so provenance is recorded as present-but-unverified,
+not a pass. Signature verification and vulnerability scan remain pending;
+contract row updated. No lab/container/provider effects.
+
+#### Upstream publication execution — 2026-12-09
+
+Owner approves publishing both report40 questions after collaboration PR #7
+merged (`5b0f349`). Pre-post authenticated `gh` dedup (bounded): Bun
+`SO_PEERCRED`, `getPeerCredentials` and “peer credentials” socket searches
+returned 0; Moby `embedded-containerd` client / `containerd introspection`
+searches returned only unrelated or adjacent results. Created and read back
+OPEN: [Bun #50322](https://github.com/oven-sh/bun/issues/50322) and
+[Moby #54399](https://github.com/moby/moby/issues/54399). Sanitized bodies only;
+no local paths, configs, credentials or private logs; no code/pin/runtime change.
+Documentary gates recorded below; maintainer replies are future untrusted
+evidence, not acceptance, shipped support or gate qualification.
+
+#### Bounded Bun transport audit execution — 2026-11-04
+
+Owner “start with 1” selects one bounded source-only audit at baseline `d695ccb`.
+Parent reads pinned HTTP export/agent/client/outgoing sources: request custom factory
+can defer socket delivery through callback/no return; truthy return is immediate,
+not an awaited Promise. `socket` event handling precedes flush without waiting for
+async validation. Global agent keep-alive/pool reuse can bypass creation checks;
+`request(...)` is not necessarily a fresh connection. Request `signal` is stripped
+from connector options; pending connector cleanup/deadline remains its own duty.
+Upgrade detaches the same JS socket/head from agent/parser, not a new native identity
+witness. Existing `dockerJson`/attach/shared cleanup callers unchanged. No code or
+executed native/app/HTTP conformance test; future matrix only.
+
+Native trace reaches private Rust connector→Listener→socket_body→SocketGroup C
+forwarder. Delegate8 new bodies/nine retained incl reused net; parent matches four
+native bodies independently, then reads four lower native bodies, plus four HTTP
+bodies (parent12 successful). C/poll path stores its supplied descriptor and routes
+close through it, with no explicit dup; C poll-registration failure frees poll
+memory without closing there. Pre-C FD conversion/full upper failure/reconnect/GC
+and public peer/descriptor lifecycle contract remain unqualified. fdIsRawSocket
+is Windows conversion, not Linux credential checking; truthy native FD selection
+does not select0. No native socket-kind/ownership/abort test executed.
+Outcome: stop local workaround under the agreed unqualified-handoff/private-
+internals rule, not a global claim Bun cannot support it. Carry precise missing
+contracts to a separately selected upstream direction; no automatic new local
+probe/pass or FFI/helper/private-handle implementation.
+`python3 -I -B /tmp/opencode/loom-bun-transport-audit/validate.py` exits0: four
+document/37 private-text verified Gitleaks8.30.1 scans;61 local links/anchors/two
+code-line citations/26 pinned-source ranges;155 protected tracked-file hashes,
+four HTTP/two reused/nine delegate/four lower-native hashes and four independently
+matched native bodies; seven sections/29 unique ADRs/Proposed status/canonical
+casing/private modes and `git diff --check`. Starting manifest alone uses the same
+six exact previously verified protected-file SHA256 false-positive exceptions;
+default rules elsewhere. Full diff reviewed; final document hashes retained and
+separately scanned after recheck. No executed ownership/HTTP/ABI qualification.
+No installed/version/artifact/runtime/process/manager/FD/socket/config/env/cache/
+credential/user-data inspection, new connection, FFI/source execution/build/install,
+collector/helper/proxy, lifecycle/provider spend/commit/push/publication or phase
+effects. Launch provenance and independent worker gates remain open; ADR-029 Proposed.
+
+#### Owned-platform acquisition-design execution — 2026-11-04
+
+Owner “commit and continue” commits report37 as `3eab2ec`, then continues source-
+only owned-platform acquisition design. Report38 finds no drop-in mechanism for
+current attach; sketches conditional dedicated launch + ordinary daemon-created
+Unix listener + same-owned-operation-connection validation before request bytes.
+Pinned Moby source separates Unix create/bind/permissions/listen and HTTP Serve
+from inherited activation FDs; rootless wrapper/namespace/FD-handoff joins remain
+prerequisites. Credentials alone do not become current-handler attestation.
+
+Reference-only systemd v258 resolves to `781d9d0789379d1ea1f2ecefb804d41e9c8b6c38`;
+ExecStart/MainPID/ExecMainPID corroborate manager launch/status, not effective inner
+config/binary/FD handler. Exact Unit InvocationID/lifecycle contract remains unread
+after delegate's cumulative-budget refusal; no global absence claim. Delegate8
+bodies/189,728 bytes, raw sources not persisted. Parent independently re-fetches/
+matches/retains five critical ref/source bodies. Delegate actual directory has
+literal `0700` suffix, permissions0700/0600; harness auto-spool outside disclosed.
+
+Recorded Bun1.4.4 short ref resolves to
+`38afee6c84fcf48c0edb2466aa4b27d287a59c30`, not fresh executable/build proof.
+Two source bodies expose FD-option/native-adoption paths and FFI primitives but
+do not establish a supported peer-qualified HTTP/attach transport.373,514-byte
+type declaration not fetched; guessed docs path404, no current-main substitution.
+No FFI loaded, compiled code, native/helper/proxy/transport implementation or
+source/global API-absence claim. Actual launch provenance and supported ownership
+of each operation descriptor remain explicit blockers, not permission to improvise.
+
+`python3 -I -B /tmp/opencode/loom-acquisition-design/validate.py` exits0: four
+document/26 private-text verified Gitleaks8.30.1 scans;60 local links/anchors/two
+code-line citations/14 pinned-source citation ranges;154 protected tracked-file
+hashes,14 retained source/reference hashes/five independent manager/ref matches;
+seven active sections/29 unique ADRs/Proposed status/canonical casing, private modes
+and `git diff --check`. Six previously verified exact SHA256 false positives are
+allowlisted only for starting manifest/default rules elsewhere. Reference-only
+capability, raw-source persistence/spool limitations and refused file/docs404 remain
+explicit, not manufactured passes. Full diff reviewed; final document hashes
+retained and separately scanned after recheck. No live/artifact/process/manager/FD/socket
+inspection, collector/new connection, provisioning, mode activation, lifecycle,
+provider/spending, commit/push/publication or G2/phase/authority changes. Existing
+worker/init/OCI/cgroup/delegation/writer-domain gates intact; application lint/
+typecheck/tests/coverage/dependency/native checks N/A (source/design only).
+
+#### Owned-runtime evidence-contract execution — 2026-11-04
+
+Owner “commit and continue” commits report36 as `ff57e61`, then selects report37's
+inactive owned-launch/mode/health evidence contract. Parent traces current pathname-
+based `dockerJson`, image-only backend preflight, separate attach transport, all
+create/inspect/start/shared stop paths and durable domain/hash fields. A probe's
+identity check cannot automatically bind later request connections. Proposed seam
+stays in existing backend/transport module; no generic manager/supervisor/registry,
+caller-mintable verified flag or PID/generation capability.
+
+Draft distinguishes qualified construction/identity from service availability and
+effect outcome. No omniscient continuous-health lease, atomic precheck+remote effect
+or socket-abort rollback. Availability error closes new dispatch without falsely
+asserting a new identity; possibly dispatched effects remain unknown, never blindly
+replayed. Current-init/final-OCI/original-cgroup/delegation/writer proof stays separate;
+legacy rows may not be rebound or backfilled. All acceptance matrix cases unexecuted.
+
+Pinned reload source supports startup-selected binding only under the inspected
+route: feature map can reload without reselecting mode/client/dialer/address;
+false/absent startup feature does not exclude executable-not-found embedded fallback.
+Current feature/config/log/notification is not effective-startup attestation.
+Runtime definitions, live-restore and namespace/timeout assumptions can separately
+change; material drift closes affected admission even with the same transport.
+Delegate16 reused/four new source bodies; parent checks20 hashes and independently
+re-fetches/matches all four new files. No global mutation audit/health guarantee.
+Concrete authenticated startup/construction and actual-request connection evidence
+remain unestablished; specify supported acquisition or return unsupported before
+any code/physical experiment.
+`python3 -I -B /tmp/opencode/loom-evidence-contract/validate.py` exits0: four
+document/16 private-text verified Gitleaks8.30.1 scans;61 local links/anchors/six
+code-line citations/eight pinned-source citation ranges;153 protected tracked-file
+hashes;20 source hashes/four independent source matches; seven sections/29 unique
+ADRs/Proposed status/canonical casing, private modes and `git diff --check`.
+Six previously verified exact protected-file SHA256 values allowlisted for starting
+manifest only/default rules elsewhere, no broader scanner exclusion. Full diff
+reviewed; final document hashes retained and separately scanned after recheck.
+No app/schema/CLI/config/profile/contract activation, live/artifact inspection,
+runtime/container lifecycle, provisioning, provider/spend or phase effects. ADR-029
+Proposed; application lint/typecheck/tests/coverage/dependency/native gates N/A to
+design documents, not passes. No automatic follow-on commit/push/publication.
+
+#### Embedded-candidate assessment execution — 2026-11-04
+
+Owner approves source-only assessment after `a612c20`; report36 finds a conditional
+candidate, **not ready for activation/physical qualification**. Default inspected
+bake/build path does not add `no_embedded_containerd`; disabled builds explicitly
+refuse. Actual selected/release build flags remain unproved. Parent reads four
+Linux-capable embedded test bodies: synthetic plugin lifecycle/registration cleanup,
+ttrpc request cancellation and graph/startup/cancellation. Graph test skips other
+startup failures; none proves end-to-end rootless task/snapshot/events/resource or
+crash conformance. Broader integration/CI/release/issue history not exhausted.
+
+Recovery source leaves shims untouched on embedded shutdown; one failed serve loop
+logs without this wrapper closing admission. Server health/object validity is not
+dockerd process lifetime; shutdown/plugin-close/wait is not all-writers proof.
+Root/default-state directory writes need a full future touched-path/view manifest.
+Report36 drafts future in-process mode/client/server validity requirements while
+retaining independent worker/init/final-OCI/original-cgroup/delegation gates. Current
+contract unchanged, no duplicate daemon pidfd masquerading as a runtime handle.
+
+Prior temporary source/scanner copies unavailable. Parent17 pinned bodies; delegate
+11 retained bodies/148,794 bytes, with four critical source exact matches independently
+checked. Delegate rejected one recursive listing after a262145-byte overflow-sentinel
+read, one byte above body budget; no retention/use and no flawless compliance claim.
+All retained bodies below256KiB, no redirects/identity encoding/20-second operation
+timeouts. Pinned Gitleaks8.30.1/checksums restored privately from known exact hashes;
+only checked HTTPS GitHub release-assets redirect allowed, signed URL not retained.
+No dependency/source execution; scanner alone executed after byte verification.
+
+`python3 -I -B /tmp/opencode/loom-embedded-assessment/validate.py` exits0: four
+document/42 private-text Gitleaks8.30.1 scans;55 local links/anchors and24 upstream
+source citation ranges;152 unchanged tracked hashes, seven sections/29 unique ADRs/
+canonical casing/Proposed status; retained source hashes/bounds, four independent
+delegate matches, four test-body source checks and private modes; `git diff --check`.
+Initial scanner exit1 flags six protected-file SHA256 values in `starting.json`;
+each verified against file bytes, exact-value allowlist applied to that manifest
+only/default rules elsewhere, redacted findings retained. Acquisition-sentinel
+deviation remains recorded; these checks do not retrospectively waive it. Full diff
+reviewed; final document hashes retained and separately scanned after recheck.
+Next bounded proposal: trusted owned-launch/mode/health evidence contract before
+any physical experiment. No current backend,
+runtime/storage/container or contract changes; no artifact/runtime inspection,
+build/install, feature activation, provider/spend, commit/push/publication or G2
+advancement. Application lint/typecheck/tests/coverage/dependency/native gates N/A
+(source-only documents), not passes. ADR-029 Proposed; owner disposition pending.
+
+#### Source-only owned-topology feasibility execution — 2026-10-31
+
+Owner “continue” after design commit `40a28c4`. Report35 compares manager/rootless,
+managed/external/embedded and worker joins. Pinned Moby's experimental embedded mode
+passes one embedded object's bound `Dial` into client construction; the client then
+uses `net.Pipe` connections queued on that object's listener, removing the primary
+dockerd→separate-containerd process join **only if** selected build/mode and the
+full construction are proved. This is not current-runtime evidence or activation.
+External Unix/ttrpc interfaces, shims, worker identity and cgroup/containment joins
+remain; recovery/continuity obligations are unchanged.
+
+RootlessKit delegate returns ten bodies/126,863 bytes; parent independently re-fetches
+five critical files and matches hashes. `child_pid`/API `childPID` is the RootlessKit
+child supervisor (`cmd.Process.Pid`), published before readiness, not inner dockerd;
+the activation helper rewrites `LISTEN_PID`/`LISTEN_PIDFDID`, not `MAINPID`; reviewed
+wrapper/RootlessKit paths show no inner-PID notification forwarding. Dockerd's own
+emitter and installed manager behavior remain unknown. MainPID/invocation/childPID
+stay launch/unit anchors, not transport-peer or worker-containment proof.
+
+`python3 -I -B <evidence>/validate.py` exits0: four document/38 private-text verified
+Gitleaks8.30.1/default-rule scans without exclusions;50 local links/anchors (upstream
+pinned source links excluded from local resolution); seven active sections/29 unique
+ADRs/canonical casing/Proposed ADR-029; protected code/tests/fixtures/config/lock/
+roadmap/prior reports/probe/review hashes; all source bounds/manifests/independent
+matches plus semantic checks of the load-bearing client/dialer, `net.Pipe`, child-PID
+and activation ranges; private modes and whitespace. Full diff reviewed; final
+document hash manifest retained and separately scanned after recheck.
+
+#### Runtime ownership/recovery design execution — 2026-10-31
+
+Owner “yes” selects design-only option2 after report33 commit `08cdccb`. Seven
+active sections updated first. Report34/Proposed ADR-029/observer pointer recommend
+platform-owned dedicated runtime lifetime over another Loom supervisor, conditional
+on actual identity/topology/continuity proof. Current runtime unchanged and no
+observer prerequisite waived. Ownership is not transport or worker-containment
+proof; manager invocation, rootless wrapper, dockerd and containerd lifetimes differ.
+
+Parent traces existing runner preflight, launch/shared stop, inventory hashing and
+admission, crash-recovery fixtures and index exports. Domain records bind endpoint
+and full container ID, not backend lifetime; stop-only records unknown. Proposed
+future seam extends existing preflight responsibility with immutable new-domain
+runtime evidence and ephemeral retained handles, never serializable PID authority.
+No legacy-row backfill, same-path replacement adoption, automatic runtime lifecycle
+or new budget/execution. Separate schema/provisioning/migration/rollback approval
+would be needed; all future unit/integration/physical matrix cases remain unrun.
+
+Delegate returns seven pinned Moby source files/one listing; parent independently
+re-fetches all seven sources, exact hash matches. Checked rootless wrapper/unit
+template, mode selection/managed containerd reuse and replacement, shutdown wait
+mismatch and restore branches. Installed unit/manager/RootlessKit details unqueried,
+capabilities unqualified. Identity-encoded HTTPS/no redirects/20-second/256KiB bounds;
+new private0700/0600 evidence only, no upstream execution/install. No live runtime/
+API/process/proc/FD/socket/manager/worker inspection, lifecycle or data move.
+
+`python3 -I -B <evidence>/validate.py` exits0: four document/24 private-text verified
+Gitleaks8.30.1/default-rule scans (no exclusion),58 local links/anchors/seven code-line
+citations, seven active sections/29 unique ADRs/canonical casing/Proposed ADR-029,
+protected code/tests/fixtures/config/lock/roadmap/prior reports/probe/review hashes,
+source bounds/manifests/independent matches, private modes and whitespace. Full diff
+reviewed; final document hash manifest retained and separately scanned after recheck.
+Application lint/typecheck/tests/coverage/dependency/native checks N/A for design-only
+scope. No implementation/ADR adoption, push/publication, G2/reuse/reset/phase
+authority; changes uncommitted.
+
+#### Source-only transport-peer feasibility execution — 2026-10-31
+
+Owner “yes” approves source-only feasibility after report32 commit `e9cfd67`.
+Seven active sections updated first; no live API/process/proc/FD/socket/containerd/
+worker inspection or follow-on collector. Selected runtime/SDK/provider/lifecycle
+unchanged. Parent owns report33 and governance; background researcher returns
+private source evidence only, with six critical files independently re-fetched.
+
+Pinned Moby/vendored source provides containerd PID/Pidns/UUID introspection but
+no inspected externally exposed Docker bridge to that response on its owned
+client. Client.Server helper returns UUID only. Channelz transport instrumentation
+exists; standard service/admin packages absent from vendor manifest, no exposed
+query interface established. Address methods do not independently attest process
+identity or continuity. System/debug/metrics and embedded dual-endpoint semantics
+do not close the join. This is a bounded evidence blocker, not global impossibility.
+Matching upstream gRPC service explanation is tag-only, not baseline-vendored.
+
+Parent32 bounded HTTPS source/listing attempts:24 source bodies/four listings,
+four404s. Delegate reports ten successful bodies/three404s. Identity encoding,
+no source redirects,20-second timeout/256KiB ceiling; source/hash/original delegate
+note/task-start/protected evidence retained0700/0600 under new `/tmp/opencode`
+directories. Pinned scanner separately restored from verified release hashes with
+trusted asset redirects only; no Loom dependency/install or upstream source execution.
+Report33/ADR-028/observer pointer record missing client→responder witness and owner
+handoff; no live retry, guessed locator, larger task bound, ptrace/eBPF, FD scan,
+supervision redesign, G2/reuse/reset/quiescence/action completion follows.
+
+`python3 -I -B <evidence>/validate.py` exits0: four document/53 private-text pinned
+Gitleaks scans,46 local links/anchors, seven sections/28 unique ADRs/canonical casing,
+all protected report/probe/review hashes, source bounds/manifests/matches, private
+modes and `git diff --check`. Initial scanner refusal: two protected research SHA256
+values in starting manifest; verified false positives, exact secret-value allowlist
+only for that file. Scanner report mode corrected0644→0600 before successful gate.
+Full diff reviewed; final document hashes retained privately after recheck.
+Application lint/typecheck/tests/coverage/dependency/native gates N/A for research.
+Notes uncommitted; no push/publication or human sign-off.
+
+#### Approved API metadata execution — 2026-10-30
+
+Owner “commit and start” commits prior-art/association plan as `1fdbf67`, then
+selects one proposed bounded metadata request, including transient full-response
+handling. Seven active sections updated first. Private0700 key
+`containerd-api-info-tko7v15g` copies prior corrected offline anchor/reader/shared
+helpers and verified member input as0600; historical collect() paths never invoked.
+No app/probe/dependency/SDK/provider/config/CI changes.
+
+Intended synthetic parser red exits1 at unimplemented valid-response parser; then
+isolated compile/full helper/parser/framing/JSON/allowlist/classification/collector
+one-connect/GET and pre/post identity-refusal regressions pass. Development syntax/
+adapter fixes remain offline; no live access before preflight. Installed Python3.15.2
+HTTP header parser plus strict bounded framing/JSON policy;16KiB aggregate metadata,
+256KiB body with predeclared oversize refusal, no raw spill/overread. Unsupported
+chunk extensions/trailers/close-delimited/folded/ambiguous/compressed/status or JSON
+forms refuse. Fixed allowable fields only; controls/wrong types/limits reject.
+AST/source/input/protected/scanner preflight passes;15-second own timer/25-second
+outer bound and pre-dispatch one-attempt marker in place.
+
+**Actual command:** `python3 -I -B <evidence>/check.py` exits0 with one Unix
+connection and one GET `/v1.56/info`. Controller proc view/namespaces, endpoint
+parent/ACL/replacement and one daemon peer's proc/owner/pidfd/fdinfo/ns/retained
+expected dockerd ELF/liveness reanchored/rechecked before and after request.
+Safe result configured-containerd-metadata-only, addressTransport=unix-path,
+namespaceFieldsValidated=true, daemonIdentityRechecked=true. Raw response/address/
+namespaces not persisted/exposed; only safe JSON and hashes retained. Own handles/
+socket/timer close. No second connection, launch/env/config/PID-file, containerd,
+worker/shim/runc, actual task/children/cgroup-file read or lifecycle operation.
+These are direct collector exclusions; broad SystemInfo can trigger daemon-internal
+read-only information queries, whose completion is not proved by client timeout.
+
+Report32/contract/ADR preserve non-atomic peer/handler/proc/pidfd limitation and
+embedded/custom-dialer/reconnect caveats. Actual branch/downstream peer/runtime
+association remains blocked; metadata success does not erase prior thread/discovery/
+locator refusals or grant native/G2/quiescence/reuse/reset/action/task completion.
+Exact address retention/use or transport-correlation diagnostic needs separate
+owner scope; no guessed locator, new probe connection or supervision redesign.
+Final scoped gates exit0: four document/17 private-text verified Gitleaks8.30.1
+scans;46 local links/anchors; seven sections/28 unique ADRs/canonical casing;
+protected research25–31/probe/review bytes unchanged; copied source/input/intended
+red/test/command/result hashes and private modes; isolated compile/full offline
+regression and `git diff --check`. Full diff reviewed; final document hashes
+retained privately. Metadata exit0 does not prove runtime association.
+App/native/typecheck/coverage/dependency gates N/A by private diagnostic/docs scope.
+New notes uncommitted, no publication/phase advancement or human sign-off.
+
+#### Default-derived candidate diagnostic — blocked, 2026-10-30
+
+Owner “commit and continue” commits discovery refusal as `f9d13b4`, then selects
+research28's default-derived diagnostic option with explicit startup-config-history
+uncertainty. Seven-section scope updated first. New private0700 key
+`containerd-default-locator-1sxgbikd` retains original copied sources/verified inputs,
+protected hashes, new missing-component red/green, commands/results and offline
+diagnosis/correction as0600 files. No prior evidence overwritten or task push.
+
+Intended acceptance first fails with ENOENT on absent trusted default config. The
+path walker then permits a missing sentinel only for non-explicit default config
+with observed RootlessKit defaults/no explicit exec-root, preserving parent/chain
+capabilities and final absence/authority rechecks. Appearance, changed/unsafe
+parent, explicit config, symlinks or any other failure still refuse. Full offline
+tests/isolated compile/pinned secret preflight pass. AST confirms only default-
+config conditional in executed collector and reader walker/recheck/eligibility/
+tests change; other identity/parent/ELF/proc/pidfd/ns/time/authority guards unchanged.
+
+**One live command:** `python3 -I -B <evidence>/check.py` exits2 at single-locator-
+file, reason metadata-shape. Current missing default config and unknown startup
+history are explicit, effectiveStartupConfigurationProven=false. One zero-HTTP
+socket connection. Locator resolution/authority checks begin, but no PID content
+is read; exact failing component/subtype unknown. No runtime candidate/executable/
+pidfd/namespaces or worker access; final complete identity revalidation not reached.
+Collector-owned handles close. No alternate path or live retry follows.
+
+**Offline defect investigation:** real collector catch-boundary regression injects
+synthetic reader Blocked(filesystem-authority), asserts socket/open unused, and
+fails with metadata-shape; repeat confirms. Independent runpy loads of helpers
+create distinct Blocked classes; reader errors are caught as ValueError but not
+recognized as collector Blocked. This loses precise refusal reporting, not safety
+refusal. It cannot establish the original live guard/reason. Preserve executed
+source/result; new offline-check.py shares the reader's helper namespace, its only
+AST delta. Regression passes reader/helper fixed-code refusals and safe generic/
+errno-only errors, and full offline tests pass. Corrected copy never runs live.
+
+Research29/current contract/ADR record the consumed allowance and unknown live
+cause. Another attempt needs separate owner authorization; no guessed cause,
+trust-check relaxation, automatic corrected run, provider/SDK/Go, package/download/
+install, workers/shim/runc, process walk, signal, container/mount/runtime changes.
+Startup config/client selection, PID/file ABA and proc/pidfd/handler atomicity
+remain unproved. Native/G2/inventory/action/reuse/reset fences unchanged; app/
+native/coverage/drill/dependency checks N/A for private diagnostic/docs, not passes.
+Final scoped gates exit0: pinned scanner identities; four document/22 private-text
+secret scans;43 local links/anchors; seven active sections/unique ADRs/canonical
+casing; protected input/review identities; original evidence and source/red/
+command/result/correction hashes; private modes; offline compile/regression and
+`git diff --check`. Full diff reviewed; final document hashes retained privately.
+Original live exit2 remains blocked and exact cause unrecovered; no offline green
+substitutes for a live pass. New notes uncommitted, no publication/phase closure.
+
+## P2 private IPC execution record (historical)
+
+### 1. Phase Objective & Scope
+
+Owner committed physical preflight as `e40acc3` and requested “continue”. On the
+clean `feat/p2-isolated-runner` branch, implement the private bounded output
+protocol and owned synthetic worker before wiring Docker create/start/stop.
+This is the transport/worker cut of ADR-022's approved offline launch path, not
+an executable general-purpose runner or G2 qualification. No SDK/provider,
+production effect, dependency, push or automatic task-completion change.
+
+### 2. Environment & Upstream State
+
+Bun1.4.4, existing schema6. Last complete selected-lab baseline:175 tests/2,338
+assertions,100% functions/98.31% lines; portable174 tests/2,317 assertions,
+99.40%/96.28%. Recheck both. Rootless Docker29.9.2 still reports expected security
+and cgroup metadata; current namespace UID/GID maps are `0→operator` and
+`1..65536→100000..165535`, so container65532 maps to host165531 for both.
+That is read-only mapping evidence, not workload access proof. The capped mount
+is absent again and no loop binds the approved existing2 GiB image. Restore it
+with the previously approved noninteractive udisks commands for required
+preflight regression gates; preserve data, no format/ownership/daemon changes.
+
+### 3. Architecture & File Manifest
+
+`src/runner-protocol.ts`: one incremental `RunnerOutput` parser for Docker's
+non-TTY multiplexed attach bytes. `push(Uint8Array)` returns validated frames;
+`finish()` requires a complete terminal proposal and no partial header/payload/
+line. Any malformed input poisons the parser permanently; no later push/finish
+recovers or exposes bytes. Exactly8-byte Docker headers: stdout1/stderr2,
+reserved bytes zero, unsigned BE payload length. Reject zero-length frames,
+unknown streams and payloads exceeding the remaining64 KiB aggregate output
+budget before allocation. Stderr is always withheld/rejected, not logged.
+
+Stdout is strict UTF-8 NDJSON, at most4096 encoded bytes per frame including
+newline; max65536 combined payload bytes. Buffer only the8-byte header and fixed
+4096-byte line storage, not a whole incoming chunk. Reject invalid UTF-8/JSON,
+unknown/missing fields, arrays/null, partial EOF, out-of-order/duplicate frames,
+noninteger/wrong sequences and all bytes after the terminal frame. v1 schemas:
+`{version:1,type:"ready",seq:1}` then
+`{version:1,type:"candidate-proposed",seq:2,path:"candidate.txt",sha256:HEX64}`.
+No identity, arbitrary path/body/prose, approval/grant/reset/provider command or
+completion field is accepted. Return only fresh objects containing validated
+fields. Parser errors have one fixed safe code without raw diagnostics.
+
+`encodeRunnerCommand("start"|"stop")` returns the exact UTF-8 bytes for
+`{"version":1,"type":"start"}\n` or `{"version":1,"type":"stop"}\n`; runtime
+invalid commands reject. This is the only supervisor command vocabulary.
+`tests/fixtures/runner-worker.ts` is the self-contained trusted Bun worker input:
+emit ready, wait for bounded strict commands, exclusive-create only fixed relative
+`candidate.txt` with the exact synthetic content `loom synthetic candidate\n`,
+emit its SHA256 proposal, then wait for stop. Stop before start exits cleanly with
+no candidate. Stop after proposal exits cleanly. Duplicate start, unknown fields,
+invalid/oversized/partial input or EOF without stop exits64 with no diagnostic
+body. The worker never loads Loom, SDK/settings/credentials or network clients.
+No heartbeat/descendant fixture until the launcher can own its cleanup.
+
+`tests/runner-protocol.test.ts`: deterministic raw wire/JSON fixtures, every byte
+split, frame and total budget edges, poisoning, no raw-error leakage, and native
+worker subprocess tests under a minimal empty environment/disposable cwd with
+`--no-env-file`. No public CLI, root facade export or generic transport abstraction
+yet; the future supervisor is the responsible caller. Existing preflight/store
+contracts remain unchanged. Contract/decisions record exact schemas and proof.
+
+### 4. Test Plan & Coverage Matrix
+
+Failing acceptance tests precede parser/worker implementation. Unit tests cover
+framing, payload/frame limits, strict decode/schema/order/EOF, command bytes,
+poisoning and proposed hash/path safety. Native process tests cover start→proposal
+→stop, stop-before-start, denied duplicate/foreign commands, UTF-8/oversize/partial
+stdin, missing stop and existing-candidate preservation. Existing safety corpus
+plus mandatory actual-lab preflight remains required. Native worker tests are not
+container, access-control or cleanup proof; subprocess worker line coverage is
+not inferred from control-plane coverage.
+
+### 5. Security, Observability & Edge Cases
+
+Never emit/persist unvalidated output or daemon/worker diagnostics; use synthetic
+sentinels only. No worker-controlled host identity or arbitrary host path. Return
+proposal metadata, never verified completion. No UID0/world-writable fallback,
+recursive ownership or ad-hoc ACL provisioning. Current mapping suggests a narrow
+named-user ACL scheme for a later launch cut, but no permissions are changed here.
+Actual65532 write/supervisor-read/outside-write-denial must precede support claims.
+Docker stream EOF/worker exit alone cannot establish descendant quiescence.
+
+### 6. Blast Radius & Rollback Plan
+
+Add protocol owner, owned test worker and tests/docs only. No schema, existing
+preflight/API, dependencies or authority behavior change. Tests write only their
+new disposable directory, preserve an existing candidate within that fixture,
+and clean only their own temporary state. Restored approved mount stays mounted;
+no broad cleanup/unmount. Leave new code uncommitted unless separately requested.
+Historical execution records and approvals remain byte-preserved.
+
+### 7. Definition of Done (DoD)
+
+Fresh baseline first, then reds. Final ordered gates: `bun run lint` →
+`bun run check` → `bun test --coverage` → with explicit existing
+`LOOM_LAB_ENDPOINT`, `LOOM_LAB_MOUNT`, `LOOM_LAB_IMAGE`,
+`bun test --coverage tests ./tests/evals/runner-preflight.ts` →
+`bun test tests/runner-protocol.test.ts` three times → initially-empty `/tmp`
+portable and full+lab coverage using the documented bubblewrap commands →
+`bun run drill` → `bun audit` → verified scoped Gitleaks, document/protected-file/
+DDL/historical-record checks and `git diff --check`. Compare portable and mandatory
+combined coverage separately; no exclusions/skips or invented Docker claims.
+Missing required lab gates remain blocked, not a pass. Record exact counts and
+limits before sign-off; no commit/push, launcher effects or G2 closure inferred.
+
+**Execution evidence — 2026-10-26:** fresh baseline reproduced portable174 tests/
+2,317 assertions at99.40% functions/96.28% lines and mandatory full+physical-lab175
+tests/2,338 assertions at100%/98.31%, with lint30 and strict check passing.
+Approved loop setup succeeded; explicit mount returned AlreadyMounted (not an
+exit-zero mount claim), then ext4/rw/nosuid/nodev/device checks passed. Existing
+image/data retained; no permission/ownership, daemon or image changes this cut.
+
+Parser/command acceptance reds failed on explicit not-implemented behavior;
+native worker lifecycle reds reproduced exit64/no candidate from the stub.
+A separate red reproduced default TextDecoder BOM stripping before preserving
+BOM bytes for strict JSON rejection. Docker framing was checked against the
+official [Engine1.56 API specification](https://docs.docker.com/reference/api/engine/version/v1.56.yaml),
+not inferred from a mock or current-main source.
+
+Final ordered commands above all exit0:
+
+- `bun run lint`:33 files/no fixes; `bun run check`: strict typecheck pass.
+- `bun test --coverage`:193 pass/0 fail,2,880 assertions,99.47% functions/96.69%
+  lines versus portable99.40%/96.28% baseline. New protocol100% functions/lines;
+  all prior module coverage unchanged. Portable-only coverage is not the required
+  physical-phase coverage result.
+- Mandatory `bun test --coverage tests ./tests/evals/runner-preflight.ts`, with
+  `LOOM_LAB_ENDPOINT=unix:///run/user/$UID/docker.sock`,
+  `LOOM_LAB_MOUNT=/run/media/$USER/loom-workspace`,
+  `LOOM_LAB_IMAGE=$HOME/.local/share/loom-lab/workspace-2g.img`:
+  194 pass/0 fail,2,901 assertions,100% functions/98.48% lines versus100%/98.31%
+  baseline. This actual lab corpus is read-only preflight, not a container run.
+- `bun test tests/runner-protocol.test.ts` three times:19 pass/0 fail,563
+  assertions each. Covers every wire split, poisoned state, frame/budget boundaries,
+  safe errors and native interactive worker readiness/start/proposal/stop.
+- `bwrap --ro-bind / / --tmpfs /tmp --dev-bind /dev /dev --proc /proc bun test --coverage`:
+  same193-test/2,880-assertion portable results and coverage with initially empty
+  `/tmp`. With the explicit lab environment above,
+  `bwrap --ro-bind / / --bind "$LOOM_LAB_MOUNT" "$LOOM_LAB_MOUNT" --tmpfs /tmp
+  --dev-bind /dev /dev --proc /proc bun test --coverage tests ./tests/evals/runner-preflight.ts`
+  reproduces194 tests/2,901 assertions/100% functions/98.48% lines. No required
+  lab skip or coverage exclusion was added.
+- `bun run drill`: synthetic automated fixture pass, not human attestation;
+  `bun audit`:14 packages/no known vulnerabilities, no auto-fix.
+- Document/protected-file checks:63 local links/anchors, seven active sections,
+  unique ADRs/canonical casing, preserved previous ADR bytes and historical SPEC/
+  review identity, untouched source/preflight/store/DDL v1–v6/dependencies/pins.
+  `git diff --check` passes. The temporary scanner was absent; official pinned
+  Gitleaks8.30.1 archive/checksums were restored outside Loom, release SHA256 and
+  archive/executable identity verified. Scoped stdin scans of all6 complete task
+  files pass with an empty scanner environment.
+
+Coverage above measures imported control-plane modules; native subprocess tests
+exercise the owned worker but do not produce worker line coverage. Worker source
+was strict-typechecked and linted, not given an invented coverage percentage.
+No Docker workload, UID65532 access test, ACL provisioning, resource/cleanup proof,
+SDK/provider call or standalone-history build occurred. New code stays uncommitted;
+no remote CI, fixed-artifact human review, push or G2 closure claimed. Next is the
+supervised Docker create/start/stop path and actual least-privilege access proof,
+with its own exact contract and acceptance reds before effects.
+
+## P2 physical preflight execution record (historical)
+
+### 1. Phase Objective & Scope
+
+Owner requested “commit and continue”; verified inventory is committed as
+`264c0b2` on `feat/p2-isolated-runner`. Continue ADR-022's approved offline scope
+with the physical preflight cut before Docker launch. Implement read-only engine,
+image, input and capped-workspace checks; restore the existing approved mount
+where noninteractive operator permissions permit. No launcher/create/start,
+SDK/provider activity, dependency change, push or G2 closure in this cut.
+The previously approved exact-digest image pull may populate the rootless lab
+image store using an empty temporary Docker client config, never account login.
+
+### 2. Environment & Upstream State
+
+Baseline: Bun1.4.4, schema6,166 tests/2,248 assertions,100% functions/98.12%
+lines; store99.74%, runs96.30%. Docker client/server29.9.2/API1.56 at the explicit
+rootless Unix endpoint still reports rootless/seccomp/cgroupns/systemd/cgroup2/
+overlayfs. At discovery the existing operator-owned regular workspace image was
+exactly2 GiB, with no loop binding and expected mount absent. Installed
+util-linux2.42.4/udisksctl are available. Official Engine1.56 API and rootless
+resource-limit docs were rechecked; flags alone do not prove controller enforcement.
+
+### 3. Architecture & File Manifest
+
+`src/runner.ts` owns `preflightDomain` and its input/result types.
+`src/store.ts` shares its existing config/endpoint validators via module-level
+exports (not new package-facade APIs), avoiding divergent metadata checks.
+Use direct native Unix-socket HTTP GETs only, no Docker CLI/config/credential
+loading, ambient endpoint fallback or generic backend interface. Exact API1.56 `/version`, `/info`
+and digest-addressed image inspection are bounded to5 seconds/request and1 MiB
+response. Require selected engine version/Linux/amd64/rootless/seccomp/cgroupns/
+systemd/cgroup2/overlayfs, supported API range, exact image RepoDigest and Linux/
+amd64 platform, no declared image volumes. No pull/build/create/start calls.
+
+Host paths must be absolute canonical nonsymlink paths, with disjoint input and
+writable roots. Input directory contains only `worker.ts`, operator-owned regular
+bounded single-link file, hash matching DomainConfig, not group/world writable.
+Open worker input nonblocking/nofollow and hash at most64 KiB plus one overflow
+byte, rejecting FIFOs/devices without hanging. Snapshot caller metadata before
+asynchronous checks; later mutation cannot change results. Workspace is a dedicated directory strictly under the
+exact approved mount. Read Linux fdinfo's actual `mnt_id`, mountinfo, statfs and
+loop-device sysfs: select the visible mount (not a hidden overmounted record),
+exact ext4 mount root, writable/nosuid/nodev, matching device, exact2 GiB
+operator-owned regular backing image, no loop
+offset/size-limit and filesystem size no greater than that backing image. Reject
+ordinary directories, symlinks, wrong mounts/backing files and unbounded storage.
+Input must live outside the writable filesystem; workspace directory must share
+the exact visible mount ID, rejecting nested bind-mount aliases as well as devices.
+Preflight never creates/provisions/mutates paths and returns no execution permit;
+future launcher must recheck live authority and physical facts at its boundary.
+
+`tests/runner.test.ts` uses real temporary files and a local Unix HTTP fixture for
+negative metadata/transport checks, explicitly not containment proof.
+`tests/evals/runner-preflight.ts` is a separate required native lab corpus using
+explicit operator-supplied endpoint/mount/image paths, never auto-discovered Docker
+credentials. It performs no container operations and retains its small workspace
+evidence. Run it explicitly alongside the complete default corpus for applicable
+phase coverage; unavailable physical lab blocks this phase, not a passing skip.
+No production dependency or store schema change. SPEC/contract/decisions record
+actual lab commands/results. Actual UID mapping, workload access/resource/security enforcement
+and cleanup qualification remain subsequent launch gates; preflight must not claim
+that read-only engine metadata proves them. Preserve historical inventory evidence.
+
+### 4. Test Plan & Coverage Matrix
+
+Acceptance reds precede implementation. Cover missing/rootful/wrong engine,
+missing/wrong image, HTTP failure/malformed/oversized response, absent/wrong mount,
+symlink/noncanonical/overlapping paths, wrong worker hash/permissions/extra input.
+Use native Unix fixtures, not an injectable production transport. Positive
+metadata validation plus physical-mount checks require actual selected lab facts;
+unavailable lab is a recorded blocker, never a silently skipped passing test.
+Keep all166 existing safety tests; require aggregate/per-module non-regression.
+
+### 5. Security, Observability & Edge Cases
+
+Only safe fixed error codes cross the preflight boundary; no raw daemon body,
+path, worker bytes or exception forwarded. Reject excessive bodies before decode;
+use strict UTF-8/JSON decoding. Trusted local endpoint still requires operator
+identity and actual rootless metadata. Mount restoration may use only existing
+image with noninteractive udisks, no formatting/deletion/recursive ownership,
+privileged fallback/daemon change or authentication improvisation. No new run
+directory ownership changes until mapping is established. Point-in-time checks
+are not race-proof filesystem handles or a substitute for launcher revalidation.
+
+### 6. Blast Radius & Rollback Plan
+
+New read-only runner module/tests and phase documentation only; no changes to
+inventory, authority, CLI or dependencies. If mount restoration succeeds, retain
+it and document ownership/identity; no automatic unmount/loop deletion or broad
+cleanup. Preserve existing workspace data. Uncommitted code can be removed by a
+reviewed revert; committed inventory remains intact. External prerequisites block
+affected launcher work without weakening checks.
+
+### 7. Definition of Done (DoD)
+
+Run `bun run lint` → `bun run check` → `bun test --coverage` →
+`bun test --coverage tests ./tests/evals/runner-preflight.ts` with explicit
+`LOOM_LAB_ENDPOINT`, `LOOM_LAB_MOUNT`, `LOOM_LAB_IMAGE` paths →
+`bun test tests/runner.test.ts` three times →
+`bwrap --ro-bind / / --tmpfs /tmp --dev-bind /dev /dev --proc /proc bun test --coverage`
+→ `bun run drill` → `bun audit` → verified scoped Gitleaks/document/protected-file
+checks and `git diff --check`. Record baseline/deltas and all unavailable gates;
+no mocked containment claim. New implementation stays uncommitted unless separately
+authorized. Mount restoration command, if allowed: `udisksctl loop-setup --file
+<existing-approved-image> --no-user-interaction --no-partition-scan`, followed by
+`udisksctl mount --block-device <returned-owned-loop> --no-user-interaction`.
+No credentials, broader storage changes, image execution or qualification inferred.
+
+**Execution evidence — 2026-10-26:** inventory commit `264c0b2` left a clean
+tree before this cut. Initial acceptance red used an explicit not-implemented
+function after resolving the intentionally missing module; it failed on the
+required workspace-check behavior, not fixture/import breakage. Subsequent reds
+reproduced mutable caller metadata, worker hardlinks, hidden/visible overmount
+selection, input bind aliases and FIFO-open blocking before their fixes.
+
+- Approved `udisksctl loop-setup` succeeded. The expected ext4 filesystem was
+  already mounted when `udisksctl mount` ran; that command exited1/AlreadyMounted.
+  Exact mount/device/backing metadata then verified rw/nosuid/nodev,2 GiB image,
+  zero offset/size-limit and bounded filesystem. No reformat or old-data deletion.
+- Approved exact-digest Bun image pull succeeded using a disposable empty Docker
+  client config, explicit rootless endpoint and empty subprocess environment.
+  No credential helper/login, workload or container operation occurred.
+- `bun run lint`:30 files/no fixes; `bun run check`: pass. Portable
+  `bun test --coverage`:174 pass/0 fail,2,317 assertions,99.40% functions/96.28%
+  lines. **This portable-only aggregate is below baseline**, since it intentionally
+  cannot exercise physical lab reads; it is not the physical phase's coverage pass.
+  All pre-existing modules retain their recorded coverage.
+- Mandatory combined `bun test --coverage tests ./tests/evals/runner-preflight.ts`
+  with explicit `LOOM_LAB_ENDPOINT=unix:///run/user/$UID/docker.sock`,
+  `LOOM_LAB_MOUNT=/run/media/$USER/loom-workspace`,
+  `LOOM_LAB_IMAGE=$HOME/.local/share/loom-lab/workspace-2g.img`:175 pass/0 fail,
+  2,338 assertions;100% functions/98.31% lines versus100%/98.12% baseline.
+  New runner100% functions/98.89% lines. Lab verifies actual rootless image/mount,
+  wrong backing inode, caller snapshot, read-only/overmounted filesystem and
+  input/nested-workspace bind aliases. It does not execute a worker.
+- Focused `bun test tests/runner.test.ts` three times:8 pass/0 fail,69 assertions
+  each, including bounded stalled/malformed/oversized/invalid-UTF8 responses.
+- Initially empty `/tmp` portable command above passes with the same portable
+  counts/coverage. The additional combined lab command also passes with identical
+  175-test/2,338-assertion/100%/98.31% results under
+  `bwrap --ro-bind / / --bind "$LOOM_LAB_MOUNT" "$LOOM_LAB_MOUNT" --tmpfs /tmp
+  --dev-bind /dev /dev --proc /proc bun test --coverage tests ./tests/evals/runner-preflight.ts`.
+  Explicitly preserve only the approved lab mount writable in that namespace.
+- `bun run drill`: synthetic automated fixture pass, not human attestation;
+  `bun audit`:14 packages/no known vulnerabilities, no auto-fix.
+- Final protected-file/DDL/document checks pass: v1–v6 DDL unchanged, historical
+  SPEC execution record and T-07 review hash intact, prior ADR bytes preserved,
+  63 local links/anchors, seven active sections, unique ADRs/canonical casing and
+  `git diff --check`. Verified Gitleaks8.30.1 archive/executable identity matches
+  the recorded release; all7 complete task files pass scoped stdin scans.
+
+Only tiny new synthetic preflight directories/evidence remain on the restored
+mount. Negative permission fixtures were confined to a new empty directory,
+restored to0700, never used for a worker or a permissive launch fallback. Container
+UID65532 mapping/access, image security scan, actual resource/containment controls,
+launcher admission/kill/crash/cleanup and G2 remain unqualified. New preflight
+implementation is uncommitted; no push/PR/remote CI or independent review claimed.
+
+## P2 durable inventory execution record (historical)
+
+- **Work package:** P2-A / offline isolated-runner durable inventory.
+- **Current implementation cut:** schema6 inventory/admission/observations only,
+  under the subsequent owner “continue”. No Docker launcher/lab operation in this
+  cut; approved lab permission is retained for the next verified slice.
+- **Authority:** owner requested opening the research PR and continuing P2.
+  [PR #6](https://github.com/ishansing/dr.loom/pull/6) was opened against master;
+  push CI40216694468 and PR CI40216985307 pass at `8e148ed`.
+  Owner subsequently stated “commit and Approved”, authorizing this contract
+  commit, the additive schema6 domain-inventory direction and scoped offline
+  lab image/mount/nonroot-directory work described below.
+- **Baseline/branch:** implementation starts at `72fb6d3` on
+  `feat/p2-isolated-runner`; PR #6 subsequently verified merged at `bd397e7`.
+  No local reset/rebase/merge. G1 closed; G2 open. Standalone history-engine
+  reminder remains after the verified isolated-runner seam, not current work.
+
+### 1. Phase Objective & Scope
+
+Resume P2 by specifying a single rootless-Docker supervisor/runner seam with
+trusted synthetic work only. Prepare image, mount, identity, IPC, resource,
+output, lifecycle/recovery and admission contracts before implementation. This
+preparation commit was documents/read-only evidence only. The current cut
+implements durable inventory, atomic admission and trusted observations without
+Docker/lab effects. Exact schema/types/migration and failing tests precede code;
+SDK/provider/framework execution and dependency promotion remain excluded.
+
+### 2. Environment & Upstream State
+
+Bun1.4.4, Docker client/server29.9.2; explicit rootless context reports rootless,
+seccomp, cgroupns, overlayfs and systemd/cgroup2. The known existing workspace
+image is regular/non-symlink, operator-owned, exactly2,147,483,648 bytes; its
+expected mount is absent. Registry metadata for proposed `oven/bun:1.4.4-slim`
+was fetched anonymously, digest-verified, without downloading layers/installing
+or executing the image. Exact candidate digest/default-user findings are in
+[offline contract](docs/p2-offline-runner-contract.md). This is not image security
+or resource/containment qualification. SDK1.4.0 remains selected but uninstalled.
+
+### 3. Architecture & File Manifest
+
+**Exact schema6 cut (2026-10-25, before code):** `domains` stores immutable
+`domain_id` UUID PK (also the native audit action ID), registered `run_id` FK,
+`thread_id`, workspace/owner/epoch binding, local Unix Docker endpoint, canonical
+launch config JSON/hash, absolute deadline and created timestamp. `domain_events`
+stores autoincrement ID, domain FK, kind, optional64-hex container ID, evidence
+and timestamp. Kinds: admitted/created/started/stop-requested/quiescent/unknown/
+not-created. Exactly one created binding per domain and one domain per container
+ID in this ledger, append-only UPDATE/DELETE/REPLACE guards on both tables.
+Apply only after recognized v5; record migration6 atomically, preserve v1–v5 DDL/
+data, reject drift/future versions and keep old binaries rejecting v6.
+
+Public host APIs in `src/store.ts`/`src/index.ts`: `admitDomain(db, context,
+input, policy)` returns existing effect decision plus nullable domain; duplicates
+reject rather than returning a reusable permit. Input has domainId, endpoint,
+config, deadlineMs and root/grant authority. Config has only absolute canonical
+inputRoot/workspaceRoot (no trailing separators) and workerSha256; frozen profile1 binds approved image,
+UID/GID65532, resources/isolation/output/time bounds. Hash canonical profile,
+config, identity, endpoint and deadline together. This validates metadata shape,
+not actual mount identity or containment. Native Docker operations remain absent.
+
+Admission inside BEGIN IMMEDIATE calls existing live `authorize` for high-risk
+`runner.launch` against the exact config hash; deny/ask audits persist with no
+domain. Allow atomically records native requested/allowed action and admitted
+domain/event; every write/read-back failure rolls back usage/audit/inventory.
+Registered run required; any non-quiescent domain on the same workspace blocks
+another admission, including a successor epoch. Admission is an observed boundary
+fact; a failing regression also requires non-overlapping canonical writable roots
+even under distinct logical leases, and disjoint input/writable roots. These are
+metadata-level checks, not a substitute for physical mount/symlink preflight.
+It is never permission to replay/start after kill or a promise Docker started.
+
+`getDomain`/`listDomains` validate full metadata/event/action history in one read
+snapshot. Reads also reject orphaned registered-run references and require the native
+request/verdict evidence and initial admitted event to bind the exact config and
+successful preceding policy action; terminal action evidence may differ.
+Trusted `recordDomainObservation` permits late facts after kill/expiry;
+it never executes, approves, renews or claims task success. created binds one
+container ID; started/quiescent require that binding; not-created requires none.
+Repeated identical observations are idempotent; changed binding rejects. Unknown/
+late started/late created can refute a prior terminal observation and block reuse
+again; terminal observations are not silent history rewrites or proof from an
+unavailable daemon. Evidence is required but supplied by the trusted host, not
+independently verified by the inventory API.
+
+Extend kill's admitted-effect exclusion to domains (no false not-executed for an
+admitted launch); include full domain facts in reset hash and block reset while
+any domain remains unresolved. Include domains in read-only run status and its
+unresolved-count human summary. No automatic audit finish on quiescence/task
+completion; actual action finish remains an explicit trusted observation.
+
+Files: store/index/runs/CLI; `tests/domains.test.ts`, independent historical
+`tests/fixtures/schema-v5.sql`, affected schema assertions and CLI guide. Public
+API/native-process regressions precede application edits; SQL only for fixtures,
+history/DDL assertions and deliberate rollback/corruption fault injection.
+
+- `docs/p2-offline-runner-contract.md`: proposed bounded offline launch profile,
+  private versioned transport, fail-closed handling and durable ownership/recovery.
+- SPEC/ROADMAP/ADR-022: resume authority, owner-approved scope and remaining gates.
+- Next implementation proposal (not files created here): responsible
+  `src/runner.ts`, one native-process regression corpus `tests/runner.test.ts`,
+  explicit rootless lab drill `tests/evals/runner-domain.ts`, and additive store
+  migration only after an approved exact launch-inventory schema contract.
+- No generic backend interface, real provider broker, public run CLI, SQLite
+  replacement, standalone-history repository or dependency install in this slice.
+
+### 4. Test Plan & Coverage Matrix
+
+Inventory tests cover v5 migration preservation/rollback, immutable guards,
+atomic audit/budget/admission, deny/ask/stale/kill/grant/budget paths, full-history
+corruption, late observations, reuse fencing, reset staleness, native competing
+admissions and abrupt process exit. Trigger fault injection checks ignored/extra
+writes roll back. Coverage must not regress. Future launcher first reds
+must cover rootful/missing daemon, absent/wrong mount, wrong image/user/limits,
+malformed/oversized IPC, stale/killed admission, foreign container collision,
+daemon/pipe loss, late creation after kill, supervisor crash and non-quiescent
+descendants. Keep the existing143-test safety corpus; actual rootless integration
+is an explicit required lab gate, never silently skipped or claimed by mocks.
+
+### 5. Security, Observability & Edge Cases
+
+Use only explicit trusted rootless endpoint and digest; image default user is
+empty and must be overridden to nonzero container UID. Rootless daemon alone
+does not establish nonroot workload identity or writable-volume mapping. Preserve
+the existing image/data; no reformat, recursive ownership change, rootful fallback,
+host socket/home/DB/credentials mount or inherited environment. Bounded private
+stdout protocol; no raw stderr/partial/unvalidated output persisted/exposed.
+Late facts remain observations, not new grants or verified task completion.
+
+### 6. Blast Radius & Rollback Plan
+
+Additive schema6 changes the store format, exported host API and status/reset
+JSON shape. Older binaries reject it; use a verified pre-upgrade backup/restore
+and reconcile inventory, never delete newer facts or downgrade a live store.
+Tests migrate throwaway stores only. No containers/services/volumes were created
+or stopped. Mount provisioning remains unexecuted/unqualified. Research reports,
+historical v1–v5 DDL and existing safety tests stay intact; no dependency changes.
+
+### 7. Definition of Done (DoD)
+
+For this implementation cut: fresh baseline lint26/strict check/143 tests2,082
+assertions/100% functions98.11% lines, drill/audit14 packages all pass. After reds,
+run lint → strict check → full coverage → focused domains/schema/runs/kill tests
+three times → automated drill → audit → verified task-file secret/doc/protected
+DDL checks. Native competing admissions, abrupt exit/reopen, v5 data preservation,
+rollback, late observations, reset-staleness, no lease resurrection and unknown/
+tampered history are mandatory. Compare aggregate/per-module coverage; no skip,
+new exclusion or invented Docker/E2E claim. Record gaps, not manufactured passes.
+PR #6 is now independently verified MERGED at `bd397e7`; existing branch retains
+its contract commit, with no resetting/rebasing/discarding work.
+
+**Inventory execution evidence — 2026-10-26:** initial migration/API reds and the
+distinct-lease overlapping-root red preceded their implementations. Final review
+reproduced orphaned run references, unrelated admission evidence and accepted
+trailing-separator roots before fixes. Two defensive observation guards are now
+covered by corrupt-later-event and extra-write/rollback trigger tests.
+
+Ordered local commands/results (all exit0):
+
+1. `bun run lint`:27 files, no fixes; `bun run check`: strict typecheck passes.
+2. `bun test --coverage`:166 pass/0 fail,2,248 assertions;100% functions,
+   98.12% lines versus98.11% baseline. Store99.74% versus99.68%; runs96.30%
+   versus96.27%; all other modules unchanged. No new uncovered store lines.
+3. `bun test tests/domains.test.ts tests/schema-v2.test.ts tests/runs.test.ts tests/kill.test.ts`
+   three times:77 pass/0 fail,502 assertions each.
+4. `bwrap --ro-bind / / --tmpfs /tmp --dev-bind /dev /dev --proc /proc bun test --coverage`:
+   same166 tests/assertions/coverage with initially empty `/tmp`.
+5. `bun run drill`: synthetic automated fixture passes; no new human attestation.
+6. `bun audit`:14 packages, no known vulnerabilities; no dependency auto-fix.
+7. Python document/protected-file checks:63 local links/anchors across SPEC,
+   ROADMAP, decisions, AGENTS, CLI guide and offline contract; seven active
+   sections, unique ADRs and canonical casing pass. v1–v5 DDL is byte-identical
+   to `72fb6d3`; dependency/lock/pin/framework/policy/research/governance protection
+   checks pass. `git diff --check` passes.
+8. Gitleaks8.30.1 archive SHA256 matches the previously verified release hash;
+   executable bytes match the archive. `gitleaks stdin --no-banner --redact
+   --exit-code 1` scans each complete changed/untracked task file:14 files clean.
+
+Only throwaway test stores migrate. Docker launcher, physical mount/alias/user
+qualification and containment E2E remain unimplemented/unqualified. No image pull,
+mount, container, SDK installation or live-provider operation occurred. No remote
+CI/fixed-artifact review for this uncommitted patch; no commit/push/PR/merge or G2
+closure claimed. Next approved work is the physical preflight/launcher slice,
+with its exact acceptance contract and reds before implementation.
+
+**Historical contract-preparation DoD/evidence (not current code gates):**
+Persist exact proposed launch contract and pending permissions; validate canonical
+documents, scoped verified Gitleaks scans, `git diff --check`, and
+`git diff --exit-code 8e148ed -- src tests package.json bun.lock .github FRAMEWORK_REF AGENTS.md .opencode research`.
+Application lint/typecheck/tests/coverage/audit N/A to this docs-only delta;
+record passed remote baseline without calling it a new implementation result.
+Owner confirms offline lab image/mount scope and durable domain inventory
+direction; refine exact schema/acceptance contract test-first. Commit explicitly
+authorized; no push/merge or P2/G2 qualification inferred.
+
+Preparation evidence: PR #6 remains OPEN/MERGEABLE at `8e148ed`; both check runs
+succeed. No auto-merge enabled. Four task documents pass verified Gitleaks8.30.1
+scans; canonical validator passes313 local links and extended check including
+the new contract passes315, seven active sections/unique ADRs/casing/whitespace.
+`git diff --check` and unchanged code/tests/config/pins/research checks exit0.
+An initial manual anchor check corrected the new contract's G0 reference before
+the extended validator passed. Application tests not rerun for this docs-only
+preparation. Registry metadata/source observations are not runtime qualification;
+image pull/mount/schema scope approval was subsequently supplied below.
+
+**Owner approval and commit authority:** “commit and Approved” covers the two
+requested decisions: additive schema6 durable domain records, and the exact
+digest-pinned offline lab image plus restoring the existing capped workspace
+mount and narrowly scoped nonroot run-directory provisioning. Preserve existing
+image/data; no formatting/deletion, broad ownership changes, daemon/rootful
+changes, UID0/world-writable fallback, SDK install, live inference or extra spend.
+This is owner scope approval, not Ishan review, implemented SQL, containment proof
+or G2 closure. This task commits the contract only; subsequent implementation and
+lab execution retain test-first, preflight, safety and qualification gates.
+
+## DeltaDB research execution record (historical)
+
 - **Work package:** DeltaDB-inspired independent software research; P2 paused.
 - **Authority:** owner requests extensive research on `https://delta.dev`, building
   similar software in a separate repository (not direct product adoption), Loom

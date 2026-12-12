@@ -418,3 +418,145 @@ test("legacy phase text cannot inject a forged kill-status line into human orien
 		fixture.close();
 	}
 });
+
+test("audit is read-only: absent database stays absent and extra options are rejected", () => {
+	const fixture = frameworkFixture();
+	try {
+		const dbPath = join(fixture.dir, "absent.sqlite");
+		const audit = Bun.spawnSync(
+			[process.execPath, cli, "audit", "--db", dbPath, "--json"],
+			{ cwd: fixture.dir, env: fixtureEnv, stdout: "pipe", stderr: "pipe" },
+		);
+		expect(audit.exitCode).toBe(0);
+		expect(JSON.parse(audit.stdout.toString())).toEqual({
+			domains: [],
+			fenced: false,
+		});
+		expect(existsSync(dbPath)).toBe(false);
+		const invalid = Bun.spawnSync(
+			[process.execPath, cli, "audit", "--db", dbPath, "--run", "x"],
+			{ cwd: fixture.dir, env: fixtureEnv, stdout: "pipe", stderr: "pipe" },
+		);
+		expect(invalid.exitCode).toBe(1);
+		expect(invalid.stderr.toString()).toContain(
+			"Option --run is not valid for audit",
+		);
+	} finally {
+		fixture.close();
+	}
+});
+
+test("recover refuses without controller attestation and with non-sysfs parent", () => {
+	const fixture = frameworkFixture();
+	try {
+		const path = join(fixture.dir, "recover.sqlite");
+		const db = s.openDb(path);
+		s.initSchema(db);
+		const now = Date.now();
+		const ctx = {
+			runId: "r1",
+			threadId: "main",
+			workspace: "fixture:workspace",
+			owner: "operator",
+			epoch: 1,
+			nowMs: now,
+		};
+		s.acquireWorkspaceLease(db, {
+			runId: ctx.runId,
+			workspace: ctx.workspace,
+			owner: ctx.owner,
+			ttlMs: 600000,
+			nowMs: now,
+		});
+		s.initRun(
+			db,
+			{
+				runId: ctx.runId,
+				runbook: "fixture",
+				goal: "recover cli fixture",
+				scale: "small",
+				frameworkCommit: "a".repeat(40),
+				frameworkVersion: "2.1.0",
+				frameworkLockSha256: "b".repeat(64),
+			},
+			ctx,
+		);
+		s.setBudgetLimit(db, { runId: ctx.runId, kind: "tool-calls", limit: 10 });
+		const policy: s.PolicyConfig = {
+			defaultEffect: "deny",
+			rules: [
+				{
+					scope: "global",
+					tool: "runner.launch",
+					pattern: "*",
+					effect: "allow",
+				},
+			],
+		};
+		const domainId = "00000000-0000-4000-8000-000000000051";
+		const admitted = s.admitDomain(
+			db,
+			ctx,
+			{
+				domainId,
+				endpoint: "crun:///fixture/crun-state",
+				config: {
+					inputRoot: "/fixture/input",
+					workspaceRoot: "/fixture/work",
+					workerSha256: "a".repeat(64),
+				},
+				deadlineMs: now + 600000,
+				authority: { kind: "root" },
+				profileVersion: 2,
+				backend: "crun",
+				artifactDigest: `sha256:${"c".repeat(64)}`,
+				cgroupLeaf: "loom-direct-leaf",
+			},
+			policy,
+		);
+		expect(admitted.domain).not.toBeNull();
+		db.close();
+		const run = (args: string[]) =>
+			Bun.spawnSync([process.execPath, cli, ...args], {
+				cwd: fixture.dir,
+				env: fixtureEnv,
+				stdout: "pipe",
+				stderr: "pipe",
+			});
+		const noAttest = run([
+			"recover",
+			"--db",
+			path,
+			"--domain",
+			domainId,
+			"--cgroup-parent",
+			"/sys/fs/cgroup",
+			"--json",
+		]);
+		expect(noAttest.exitCode).toBe(0);
+		expect(JSON.parse(noAttest.stdout.toString())).toEqual({
+			domainId,
+			stopped: false,
+			failure: "interrupted",
+			unresolved: true,
+		});
+		const badParent = run([
+			"recover",
+			"--db",
+			path,
+			"--domain",
+			domainId,
+			"--cgroup-parent",
+			join(fixture.dir, "sysfs"),
+			"--controller-gone",
+			"--json",
+		]);
+		expect(badParent.exitCode).toBe(0);
+		expect(JSON.parse(badParent.stdout.toString()).failure).toBe("backend");
+		const missing = run(["recover", "--db", path, "--json"]);
+		expect(missing.exitCode).toBe(1);
+		expect(missing.stderr.toString()).toContain("--domain is required");
+	} finally {
+		fixture.close();
+	}
+});

@@ -1,0 +1,786 @@
+import { expect, test } from "bun:test";
+import { createHash } from "node:crypto";
+import {
+	existsSync,
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	renameSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import * as s from "../src/index.ts";
+import {
+	buildDirectBundleConfig,
+	canonicalJsonSha256,
+	type DirectProcess,
+	directRootfsManifest,
+	recoverDirectDomain,
+	runDirectDomain,
+} from "../src/runner-direct.ts";
+
+const ctx = {
+	runId: "direct-run",
+	threadId: "main",
+	workspace: "/fixture/project",
+	owner: "supervisor",
+	epoch: 1,
+	nowMs: 1000,
+};
+const v2Input = {
+	domainId: "00000000-0000-4000-8000-000000000051",
+	endpoint: "crun:///fixture/crun-state",
+	config: {
+		inputRoot: "/fixture/input",
+		workspaceRoot: "/fixture/work",
+		workerSha256: "a".repeat(64),
+	},
+	deadlineMs: 10000,
+	authority: { kind: "root" as const },
+	profileVersion: 2,
+	backend: "crun",
+	artifactDigest: `sha256:${"c".repeat(64)}`,
+	cgroupLeaf: "loom-direct-leaf",
+};
+const policy: s.PolicyConfig = {
+	defaultEffect: "deny",
+	rules: [
+		{ scope: "global", tool: "runner.launch", pattern: "*", effect: "allow" },
+	],
+};
+const seccomp = {
+	defaultAction: "SCMP_ACT_ERRNO",
+	defaultErrnoRet: 1,
+	architectures: ["SCMP_ARCH_X86_64"],
+	syscalls: [{ names: ["clone3"], action: "SCMP_ACT_ERRNO", errnoRet: 38 }],
+};
+const options = {
+	artifactRootfs: "/fixture/rootfs",
+	cgroupParent:
+		"/sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service/app.slice",
+	seccompProfile: seccomp,
+	hostUid: 1000,
+	subuidBase: 100000,
+};
+
+function ready() {
+	const db = s.openDb();
+	s.initSchema(db);
+	s.acquireWorkspaceLease(db, {
+		runId: ctx.runId,
+		workspace: ctx.workspace,
+		owner: ctx.owner,
+		ttlMs: 60000,
+		nowMs: 1000,
+	});
+	s.initRun(
+		db,
+		{
+			runId: ctx.runId,
+			runbook: "fixture",
+			goal: "Synthetic direct domain",
+			scale: "small",
+			frameworkCommit: "a".repeat(40),
+			frameworkVersion: "2.1.0",
+			frameworkLockSha256: "b".repeat(64),
+		},
+		ctx,
+	);
+	s.setBudgetLimit(db, { runId: ctx.runId, kind: "tool-calls", limit: 10 });
+	return db;
+}
+
+test("bundle builder emits exact OCI config for an admitted v2 domain", () => {
+	const db = ready();
+	try {
+		const admitted = s.admitDomain(db, ctx, v2Input, policy);
+		const domain = admitted.domain!;
+		const cfg = buildDirectBundleConfig(domain, options) as Record<string, any>;
+		expect(cfg.ociVersion).toBe("1.2.1");
+		expect(cfg.root).toEqual({ path: "/fixture/rootfs", readonly: true });
+		expect(cfg.process.terminal).toBe(false);
+		expect(cfg.process.user).toEqual({ uid: 65532, gid: 65532 });
+		expect(cfg.process.args).toEqual([
+			"/usr/local/bin/bun",
+			"--no-env-file",
+			"/input/worker.ts",
+		]);
+		expect(cfg.process.cwd).toBe("/workspace");
+		expect(cfg.process.env).toEqual([
+			"PATH=/usr/local/bin:/usr/bin:/bin",
+			"HOME=/tmp",
+		]);
+		expect(cfg.process.capabilities.bounding).toEqual([]);
+		expect(cfg.process.noNewPrivileges).toBe(true);
+		const mounts = Object.fromEntries(
+			cfg.mounts.map((m: { destination: string }) => [m.destination, m]),
+		);
+		expect(mounts["/input"]).toMatchObject({
+			type: "bind",
+			source: "/fixture/input",
+			options: ["bind", "ro", "rprivate"],
+		});
+		expect(mounts["/workspace"]).toMatchObject({
+			type: "bind",
+			source: "/fixture/work",
+			options: ["bind", "rprivate"],
+		});
+		expect(mounts["/tmp"].options).toContain("mode=1777");
+		expect(mounts["/proc"].type).toBe("proc");
+		const linux = cfg.linux;
+		expect(linux.uidMappings).toEqual([
+			{ containerID: 0, hostID: 1000, size: 1 },
+			{ containerID: 65532, hostID: 165531, size: 1 },
+		]);
+		expect(linux.gidMappings).toEqual(linux.uidMappings);
+		expect(linux.namespaces.map((n: { type: string }) => n.type)).toEqual([
+			"pid",
+			"network",
+			"mount",
+			"ipc",
+			"uts",
+			"user",
+			"cgroup",
+		]);
+		expect(linux.resources).toEqual({
+			memory: { limit: 4294967296, swap: 4294967296 },
+			cpu: { quota: 200000, period: 100000 },
+			pids: { limit: 256 },
+		});
+		expect(linux.cgroupsPath).toBe(
+			"/user.slice/user-1000.slice/user@1000.service/app.slice/loom-direct-leaf",
+		);
+		expect(linux.seccomp).toEqual(seccomp);
+		expect(linux.maskedPaths).toContain("/proc/kcore");
+		expect(linux.readonlyPaths).toContain("/proc/sys");
+		expect(linux.rootfsPropagation).toBe("private");
+	} finally {
+		db.close();
+	}
+});
+
+test("bundle builder rejects v1 domains and invalid options", () => {
+	const db = ready();
+	try {
+		const v1 = s.admitDomain(
+			db,
+			ctx,
+			{
+				domainId: "00000000-0000-4000-8000-000000000052",
+				endpoint: "unix:///fixture/docker.sock",
+				config: v2Input.config,
+				deadlineMs: 10000,
+				authority: { kind: "root" },
+			},
+			policy,
+		).domain!;
+		expect(() => buildDirectBundleConfig(v1, options)).toThrow();
+	} finally {
+		db.close();
+	}
+	const db2 = ready();
+	try {
+		const domain = s.admitDomain(db2, ctx, v2Input, policy).domain!;
+		expect(() =>
+			buildDirectBundleConfig(domain, {
+				...options,
+				artifactRootfs: "relative/rootfs",
+			}),
+		).toThrow();
+		expect(() =>
+			buildDirectBundleConfig(domain, {
+				...options,
+				cgroupParent: "relative/sysfs",
+			}),
+		).toThrow();
+		expect(() =>
+			buildDirectBundleConfig({ ...domain, cgroupLeaf: "../escape" }, options),
+		).toThrow();
+		expect(() =>
+			buildDirectBundleConfig(domain, {
+				...options,
+				seccompProfile: null,
+			}),
+		).toThrow();
+		expect(() =>
+			buildDirectBundleConfig(domain, { ...options, hostUid: -1 }),
+		).toThrow();
+	} finally {
+		db2.close();
+	}
+});
+
+function directFixture() {
+	const base = mkdtempSync(join(tmpdir(), "loom-direct-test-"));
+	const inputRoot = join(base, "input");
+	const workspaceRoot = join(base, "work");
+	const cgroupParent = join(base, "sysfs");
+	const stateRoot = join(base, "state");
+	const artifactRootfs = join(base, "rootfs");
+	for (const dir of [inputRoot, workspaceRoot, cgroupParent, artifactRootfs])
+		mkdirSync(dir, { mode: 0o700 });
+	const workerBytes = readFileSync(
+		new URL("./fixtures/direct-worker.ts", import.meta.url),
+	);
+	writeFileSync(join(inputRoot, "worker.ts"), workerBytes, { mode: 0o600 });
+	const leaf = join(cgroupParent, "loom-direct-leaf");
+	const input = {
+		...v2Input,
+		deadlineMs: Date.now() + 120000,
+		artifactDigest: `sha256:${directRootfsManifest(artifactRootfs)}`,
+		config: {
+			inputRoot,
+			workspaceRoot,
+			workerSha256: createHash("sha256").update(workerBytes).digest("hex"),
+		},
+	};
+	const spawnState = { called: false };
+	const fakeSpawn = (mode: string) => () => {
+		spawnState.called = true;
+		if (mode !== "no-leaf") {
+			mkdirSync(leaf, { recursive: true });
+			writeFileSync(join(leaf, "cgroup.events"), "populated 1\nfrozen 0\n");
+			writeFileSync(join(leaf, "cgroup.kill"), "");
+		}
+		const proc = Bun.spawn(
+			[
+				process.execPath,
+				new URL("./fixtures/direct-worker.ts", import.meta.url).pathname,
+			],
+			{
+				stdin: "pipe",
+				stdout: "pipe",
+				stderr: "pipe",
+				cwd: workspaceRoot,
+				env: {
+					PATH: process.env.PATH ?? "/usr/bin:/bin",
+					FAKE_WORKER_MODE: mode,
+				},
+			},
+		);
+		let acted = false;
+		const act = () => {
+			if (acted) return;
+			acted = true;
+			clearInterval(watcher);
+			let killed = false;
+			try {
+				killed = readFileSync(join(leaf, "cgroup.kill"), "utf8").trim() === "1";
+			} catch {}
+			if (killed && mode === "recreate-leaf") {
+				rmSync(leaf, { recursive: true, force: true });
+				mkdirSync(leaf, { recursive: true });
+				writeFileSync(join(leaf, "cgroup.kill"), "");
+			}
+			if (mode === "moved-leaf") {
+				// Pathname gone but generation alive elsewhere (moved, not
+				// removed) with malformed events: ambiguous, must not drain.
+				try {
+					writeFileSync(
+						join(leaf, "cgroup.events"),
+						"populated 0\npopulated 1\n",
+					);
+				} catch {}
+				renameSync(leaf, `${leaf}-moved`);
+				return;
+			}
+			if (mode === "vanish-leaf") {
+				// Simulate crun removing the cgroup on exit: events become
+				// unreadable (dup lines) and the pathname disappears.
+				try {
+					writeFileSync(
+						join(leaf, "cgroup.events"),
+						"populated 0\npopulated 1\n",
+					);
+				} catch {}
+				rmSync(leaf, { recursive: true, force: true });
+				return;
+			}
+			try {
+				const events =
+					mode === "dup-populated"
+						? "populated 0\npopulated 1\nfrozen 0\n"
+						: mode === "bad-populated"
+							? "populated 2\nfrozen 0\n"
+							: mode === "missing-populated"
+								? "frozen 0\n"
+								: "populated 0\nfrozen 0\n";
+				writeFileSync(join(leaf, "cgroup.events"), events);
+			} catch {}
+		};
+		const watcher = setInterval(() => {
+			try {
+				if (readFileSync(join(leaf, "cgroup.kill"), "utf8").trim() === "1") {
+					proc.kill("SIGKILL");
+					act();
+				}
+			} catch {}
+		}, 20);
+		void proc.exited.then(act);
+		return proc as unknown as DirectProcess;
+	};
+	const readyReal = (dbPath?: string) => {
+		const now = Date.now();
+		const realCtx = { ...ctx, nowMs: now };
+		const db = dbPath ? s.openDb(dbPath) : s.openDb();
+		s.initSchema(db);
+		s.acquireWorkspaceLease(db, {
+			runId: ctx.runId,
+			workspace: ctx.workspace,
+			owner: ctx.owner,
+			ttlMs: 60000,
+			nowMs: now,
+		});
+		s.initRun(
+			db,
+			{
+				runId: ctx.runId,
+				runbook: "fixture",
+				goal: "Synthetic direct domain",
+				scale: "small",
+				frameworkCommit: "a".repeat(40),
+				frameworkVersion: "2.1.0",
+				frameworkLockSha256: "b".repeat(64),
+			},
+			realCtx,
+		);
+		s.setBudgetLimit(db, { runId: ctx.runId, kind: "tool-calls", limit: 10 });
+		return { db, realCtx };
+	};
+	const run = (mode: string, extra: Record<string, unknown> = {}) => {
+		const { db, realCtx } = readyReal();
+		return runDirectDomain(db, realCtx, input, policy, {
+			artifactRootfs,
+			cgroupParent,
+			seccompProfile: seccomp,
+			seccompSha256: canonicalJsonSha256(seccomp),
+			hostUid: 1000,
+			subuidBase: 100000,
+			stateRoot,
+			spawnProcess: fakeSpawn(mode),
+			timeouts: {
+				readyTimeoutMs: 1500,
+				stopGraceMs: 800,
+				leafEmptyTimeoutMs: 400,
+			},
+			...extra,
+		}).finally(() => {
+			db.close();
+		});
+	};
+	const runPersistent = async (mode: string) => {
+		const dbPath = join(base, "persist.sqlite");
+		const { db, realCtx } = readyReal(dbPath);
+		try {
+			const result = await runDirectDomain(db, realCtx, input, policy, {
+				artifactRootfs,
+				cgroupParent,
+				seccompProfile: seccomp,
+				seccompSha256: canonicalJsonSha256(seccomp),
+				hostUid: 1000,
+				subuidBase: 100000,
+				stateRoot,
+				spawnProcess: fakeSpawn(mode),
+				timeouts: {
+					readyTimeoutMs: 1500,
+					stopGraceMs: 800,
+					leafEmptyTimeoutMs: 400,
+				},
+			});
+			return { result, dbPath };
+		} finally {
+			db.close();
+		}
+	};
+	const cleanup = () => rmSync(base, { recursive: true, force: true });
+	return {
+		base,
+		workspaceRoot,
+		input,
+		run,
+		runPersistent,
+		cleanup,
+		spawnState,
+	};
+}
+
+test("direct driver happy path: candidate, stopped, unqualified unknown recorded", async () => {
+	const f = directFixture();
+	const result = await f.run("happy");
+	expect(result.failure).toBeNull();
+	expect(result.stopped).toBe(true);
+	expect(result.candidate?.sha256).toBe(
+		createHash("sha256")
+			.update(readFileSync(join(f.workspaceRoot, "candidate.txt")))
+			.digest("hex"),
+	);
+	expect(result.domain!.events.map((e) => e.kind)).toEqual([
+		"admitted",
+		"created",
+		"started",
+		"stop-requested",
+		"stop-requested",
+		"unknown",
+	]);
+	expect(
+		readFileSync(join(f.base, "sysfs/loom-direct-leaf/cgroup.events"), "utf8"),
+	).toContain("populated 0");
+	f.cleanup();
+});
+
+test("direct driver recreated leaf never counts as stopped", async () => {
+	const f = directFixture();
+	const result = await f.run("recreate-leaf");
+	expect(result.stopped).toBe(false);
+	expect(result.failure).toBe("cleanup");
+	f.cleanup();
+});
+
+test("direct driver missing leaf never counts as stopped (anchor mandatory)", async () => {
+	const f = directFixture();
+	const result = await f.run("no-leaf");
+	expect(result.stopped).toBe(false);
+	expect(result.failure).toBe("cleanup");
+	expect(result.candidate).toBeNull();
+	f.cleanup();
+});
+
+test("direct driver pre-existing leaf fails closed before spawn", async () => {
+	const f = directFixture();
+	mkdirSync(join(f.base, "sysfs/loom-direct-leaf"), { recursive: true });
+	writeFileSync(
+		join(f.base, "sysfs/loom-direct-leaf/cgroup.events"),
+		"populated 1\nfrozen 0\n",
+	);
+	const result = await f.run("happy");
+	expect(result.stopped).toBe(false);
+	expect(result.failure).toBe("cleanup");
+	expect(result.candidate).toBeNull();
+	expect(f.spawnState.called).toBe(false);
+	expect(
+		readFileSync(join(f.base, "sysfs/loom-direct-leaf/cgroup.events"), "utf8"),
+	).toBe("populated 1\nfrozen 0\n");
+	expect(existsSync(join(f.base, "sysfs/loom-direct-leaf/cgroup.kill"))).toBe(
+		false,
+	);
+	f.cleanup();
+});
+
+test("direct driver duplicate populated lines never read as empty", async () => {
+	const f = directFixture();
+	const result = await f.run("dup-populated");
+	expect(result.stopped).toBe(false);
+	expect(result.failure).toBe("cleanup");
+	f.cleanup();
+});
+
+test("direct driver malformed populated value never reads as empty", async () => {
+	const f = directFixture();
+	const result = await f.run("bad-populated");
+	expect(result.stopped).toBe(false);
+	expect(result.failure).toBe("cleanup");
+	f.cleanup();
+});
+
+test("direct driver missing populated line never reads as empty", async () => {
+	const f = directFixture();
+	const result = await f.run("missing-populated");
+	expect(result.stopped).toBe(false);
+	expect(result.failure).toBe("cleanup");
+	f.cleanup();
+});
+
+test("direct driver persists leaf identity in started evidence", async () => {
+	const f = directFixture();
+	const { result } = await f.runPersistent("happy");
+	const started = result.domain!.events.find((e) => e.kind === "started")!;
+	expect(started.evidenceRef).toMatch(/^trace:direct-started:leaf:\d+:\d+$/);
+	f.cleanup();
+});
+
+test("direct recovery drains populated leaf only on identity match", async () => {
+	const f = directFixture();
+	const { result, dbPath } = await f.runPersistent("happy");
+	const leaf = join(f.base, "sysfs/loom-direct-leaf");
+	writeFileSync(join(leaf, "cgroup.events"), "populated 1\nfrozen 0\n");
+	writeFileSync(join(leaf, "cgroup.kill"), "");
+	const watcher = setInterval(() => {
+		try {
+			if (readFileSync(join(leaf, "cgroup.kill"), "utf8").trim() === "1") {
+				writeFileSync(join(leaf, "cgroup.events"), "populated 0\nfrozen 0\n");
+				clearInterval(watcher);
+			}
+		} catch {}
+	}, 20);
+	const db = s.openDb(dbPath);
+	try {
+		const recovered = await recoverDirectDomain(db, result.domain!.domainId, {
+			cgroupParent: join(f.base, "sysfs"),
+			allowFakeParent: true,
+			timeoutMs: 2000,
+			controllerGone: true,
+		});
+		expect(recovered.stopped).toBe(true);
+		expect(recovered.failure).toBeNull();
+		expect(recovered.domain!.unresolved).toBe(true);
+		const startedRef = recovered.domain!.events.find(
+			(e) => e.kind === "started",
+		)!.evidenceRef!;
+		const leafId = startedRef.replace("trace:direct-started:", "");
+		expect(recovered.domain!.events.at(-1)!.evidenceRef).toBe(
+			`trace:direct-recovered-stopped:${leafId}`,
+		);
+	} finally {
+		clearInterval(watcher);
+		db.close();
+	}
+	f.cleanup();
+});
+
+test("direct recovery accepts anchored generation removed after kill", async () => {
+	const f = directFixture();
+	const { result, dbPath } = await f.runPersistent("happy");
+	const leaf = join(f.base, "sysfs/loom-direct-leaf");
+	writeFileSync(join(leaf, "cgroup.events"), "populated 1\nfrozen 0\n");
+	writeFileSync(join(leaf, "cgroup.kill"), "");
+	const watcher = setInterval(() => {
+		try {
+			if (readFileSync(join(leaf, "cgroup.kill"), "utf8").trim() === "1") {
+				writeFileSync(
+					join(leaf, "cgroup.events"),
+					"populated 0\npopulated 1\n",
+				);
+				rmSync(leaf, { recursive: true, force: true });
+				clearInterval(watcher);
+			}
+		} catch {}
+	}, 20);
+	const db = s.openDb(dbPath);
+	try {
+		const recovered = await recoverDirectDomain(db, result.domain!.domainId, {
+			cgroupParent: join(f.base, "sysfs"),
+			allowFakeParent: true,
+			timeoutMs: 2000,
+			controllerGone: true,
+		});
+		expect(recovered.stopped).toBe(true);
+		expect(recovered.failure).toBeNull();
+	} finally {
+		clearInterval(watcher);
+		db.close();
+	}
+	f.cleanup();
+});
+
+test("direct recovery refuses mismatched or missing leaf without touching it", async () => {
+	const f = directFixture();
+	const { result, dbPath } = await f.runPersistent("happy");
+	const leaf = join(f.base, "sysfs/loom-direct-leaf");
+	rmSync(leaf, { recursive: true, force: true });
+	mkdirSync(leaf, { recursive: true });
+	writeFileSync(join(leaf, "cgroup.events"), "populated 1\nfrozen 0\n");
+	writeFileSync(join(leaf, "cgroup.kill"), "");
+	const db = s.openDb(dbPath);
+	try {
+		const refused = await recoverDirectDomain(db, result.domain!.domainId, {
+			cgroupParent: join(f.base, "sysfs"),
+			allowFakeParent: true,
+			timeoutMs: 400,
+			controllerGone: true,
+		});
+		expect(refused.stopped).toBe(false);
+		expect(refused.failure).toBe("cleanup");
+		expect(readFileSync(join(leaf, "cgroup.kill"), "utf8")).toBe("");
+		rmSync(leaf, { recursive: true, force: true });
+		const missing = await recoverDirectDomain(db, result.domain!.domainId, {
+			cgroupParent: join(f.base, "sysfs"),
+			allowFakeParent: true,
+			timeoutMs: 400,
+			controllerGone: true,
+		});
+		expect(missing.stopped).toBe(false);
+		expect(missing.failure).toBe("cleanup");
+	} finally {
+		db.close();
+	}
+	f.cleanup();
+});
+
+test("direct driver moved leaf never counts as drained", async () => {
+	const f = directFixture();
+	const result = await f.run("moved-leaf");
+	expect(result.stopped).toBe(false);
+	expect(result.failure).toBe("cleanup");
+	f.cleanup();
+});
+
+test("direct recovery refuses while controller may be live", async () => {
+	const f = directFixture();
+	const { result, dbPath } = await f.runPersistent("happy");
+	const leaf = join(f.base, "sysfs/loom-direct-leaf");
+	writeFileSync(join(leaf, "cgroup.kill"), "");
+	const db = s.openDb(dbPath);
+	try {
+		const refused = await recoverDirectDomain(db, result.domain!.domainId, {
+			cgroupParent: join(f.base, "sysfs"),
+			allowFakeParent: true,
+			timeoutMs: 400,
+		});
+		expect(refused.stopped).toBe(false);
+		expect(refused.failure).toBe("interrupted");
+		expect(readFileSync(join(leaf, "cgroup.kill"), "utf8")).toBe("");
+	} finally {
+		db.close();
+	}
+	f.cleanup();
+});
+
+test("direct recovery refuses non-sysfs parent without the fake seam", async () => {
+	const f = directFixture();
+	const { result, dbPath } = await f.runPersistent("happy");
+	const leaf = join(f.base, "sysfs/loom-direct-leaf");
+	writeFileSync(join(leaf, "cgroup.kill"), "");
+	const db = s.openDb(dbPath);
+	try {
+		const refused = await recoverDirectDomain(db, result.domain!.domainId, {
+			cgroupParent: join(f.base, "sysfs"),
+			timeoutMs: 400,
+			controllerGone: true,
+		});
+		expect(refused.stopped).toBe(false);
+		expect(refused.failure).toBe("backend");
+		expect(readFileSync(join(leaf, "cgroup.kill"), "utf8")).toBe("");
+	} finally {
+		db.close();
+	}
+	f.cleanup();
+});
+
+test("direct driver anchored leaf removed by runtime counts as drained", async () => {
+	const f = directFixture();
+	const result = await f.run("vanish-leaf");
+	expect(result.stopped).toBe(true);
+	expect(result.failure).toBeNull();
+	f.cleanup();
+});
+
+test("direct driver worker early exit is a worker failure, still stopped", async () => {
+	const f = directFixture();
+	const result = await f.run("exit64");
+	expect(result.failure).toBe("worker");
+	expect(result.candidate).toBeNull();
+	expect(result.stopped).toBe(true);
+});
+
+test("direct driver ready timeout kills the process and leaf", async () => {
+	const f = directFixture();
+	const result = await f.run("never-ready");
+	expect(result.failure).toBe("ready");
+	expect(result.stopped).toBe(true);
+});
+
+test("direct driver rejects v1 input and bad preflight before admission", async () => {
+	const f = directFixture();
+	const db = ready();
+	try {
+		await expect(
+			runDirectDomain(
+				db,
+				ctx,
+				{
+					domainId: "00000000-0000-4000-8000-000000000053",
+					endpoint: "unix:///fixture/docker.sock",
+					config: f.input.config,
+					deadlineMs: Date.now() + 60000,
+					authority: { kind: "root" },
+				},
+				policy,
+				{
+					artifactRootfs: join(f.base, "rootfs"),
+					cgroupParent: join(f.base, "sysfs"),
+					seccompProfile: seccomp,
+					hostUid: 1000,
+					subuidBase: 100000,
+					stateRoot: join(f.base, "state"),
+				},
+			),
+		).rejects.toThrow("backend");
+		expect(s.listDomains(db)).toEqual([]);
+	} finally {
+		db.close();
+	}
+	const db2 = ready();
+	try {
+		await expect(
+			runDirectDomain(db2, ctx, f.input, policy, {
+				artifactRootfs: join(f.base, "missing-rootfs"),
+				cgroupParent: join(f.base, "sysfs"),
+				seccompProfile: seccomp,
+				hostUid: 1000,
+				subuidBase: 100000,
+				stateRoot: join(f.base, "state"),
+			}),
+		).rejects.toThrow("preflight");
+		expect(s.listDomains(db2)).toEqual([]);
+	} finally {
+		db2.close();
+		f.cleanup();
+	}
+});
+
+test("direct driver real mode requires ext4 workspace proof before admission", async () => {
+	const f = directFixture();
+	const uid = process.getuid?.() ?? 1000;
+	const base = {
+		artifactRootfs: join(f.base, "rootfs"),
+		cgroupParent: `/sys/fs/cgroup/user.slice/user-${uid}.slice/user@${uid}.service/app.slice`,
+		seccompProfile: seccomp,
+		hostUid: 1000,
+		subuidBase: 100000,
+		stateRoot: join(f.base, "state"),
+	};
+	const db = ready();
+	try {
+		await expect(
+			runDirectDomain(db, ctx, f.input, policy, base),
+		).rejects.toThrow("preflight");
+		expect(s.listDomains(db)).toEqual([]);
+	} finally {
+		db.close();
+	}
+	const db2 = ready();
+	try {
+		await expect(
+			runDirectDomain(db2, ctx, f.input, policy, {
+				...base,
+				workspaceMount: join(f.base, "sysfs"),
+				workspaceImage: join(f.base, "rootfs"),
+			}),
+		).rejects.toThrow("preflight");
+		expect(s.listDomains(db2)).toEqual([]);
+	} finally {
+		db2.close();
+		f.cleanup();
+	}
+});
+
+test("direct driver rejects tampered rootfs and wrong seccomp pin preflight", async () => {
+	const f = directFixture();
+	writeFileSync(join(f.base, "rootfs", "evil"), "x");
+	await expect(f.run("happy")).rejects.toThrow("preflight");
+	f.cleanup();
+	const g = directFixture();
+	await expect(
+		g.run("happy", { seccompSha256: "0".repeat(64) }),
+	).rejects.toThrow("preflight");
+	g.cleanup();
+});
+
+test("direct driver bad protocol fails closed", async () => {
+	const f = directFixture();
+	const result = await f.run("bad-protocol");
+	expect(result.failure).toBe("protocol");
+	expect(result.stopped).toBe(true);
+});

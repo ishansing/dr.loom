@@ -1,5 +1,6 @@
 import { Database } from "bun:sqlite";
 import { createHash, randomUUID } from "node:crypto";
+import { isAbsolute, normalize } from "node:path";
 import type {
 	ActionClass,
 	PolicyConfig,
@@ -431,6 +432,95 @@ const runsSql = `
   END;
 `;
 
+const domainsSql = `
+  CREATE TABLE domains (
+    domain_id TEXT PRIMARY KEY NOT NULL CHECK (length(domain_id) = 36),
+    run_id TEXT NOT NULL REFERENCES runs(run_id),
+    thread_id TEXT NOT NULL,
+    workspace TEXT NOT NULL,
+    owner TEXT NOT NULL,
+    epoch INTEGER NOT NULL CHECK (typeof(epoch) = 'integer' AND epoch BETWEEN 1 AND 9007199254740991),
+    profile_version INTEGER NOT NULL CHECK (profile_version = 1),
+    policy_action_id TEXT NOT NULL,
+    endpoint TEXT NOT NULL,
+    config TEXT NOT NULL CHECK (length(CAST(config AS BLOB)) BETWEEN 1 AND 16384),
+    config_hash TEXT NOT NULL CHECK (length(config_hash) = 64),
+    deadline_ms INTEGER NOT NULL CHECK (typeof(deadline_ms) = 'integer' AND deadline_ms BETWEEN 0 AND 8640000000000000),
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+  );
+  CREATE TABLE domain_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    domain_id TEXT NOT NULL REFERENCES domains(domain_id),
+    kind TEXT NOT NULL CHECK (kind IN ('admitted','created','started','stop-requested','quiescent','unknown','not-created')),
+    container_id TEXT,
+    evidence_ref TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+    CHECK ((kind = 'created' AND container_id IS NOT NULL AND length(container_id) = 64) OR (kind != 'created' AND container_id IS NULL)),
+    UNIQUE (domain_id, kind, evidence_ref)
+  );
+  CREATE INDEX idx_domains_workspace ON domains(workspace, domain_id);
+  CREATE INDEX idx_domain_events ON domain_events(domain_id, id);
+  CREATE UNIQUE INDEX idx_domain_binding ON domain_events(domain_id) WHERE kind = 'created';
+  CREATE UNIQUE INDEX idx_domain_container ON domain_events(container_id) WHERE kind = 'created';
+  ${["domains", "domain_events"]
+		.map(
+			(table) => `
+    CREATE TRIGGER ${table}_no_update BEFORE UPDATE ON ${table} BEGIN
+      SELECT RAISE(ABORT, 'domain history is append-only');
+    END;
+    CREATE TRIGGER ${table}_no_delete BEFORE DELETE ON ${table} BEGIN
+      SELECT RAISE(ABORT, 'domain history is append-only');
+    END;
+  `,
+		)
+		.join("")}
+  CREATE TRIGGER domains_no_replace BEFORE INSERT ON domains
+  WHEN EXISTS (SELECT 1 FROM domains WHERE domain_id = NEW.domain_id) BEGIN
+    SELECT RAISE(ABORT, 'domain history is append-only');
+  END;
+  CREATE TRIGGER domain_events_no_replace BEFORE INSERT ON domain_events
+  WHEN NEW.id != -1 AND EXISTS (SELECT 1 FROM domain_events WHERE id = NEW.id) BEGIN
+    SELECT RAISE(ABORT, 'domain history is append-only');
+  END;
+`;
+
+const domainsV2Sql = `
+  CREATE TABLE domains_new (
+    domain_id TEXT PRIMARY KEY NOT NULL CHECK (length(domain_id) = 36),
+    run_id TEXT NOT NULL REFERENCES runs(run_id),
+    thread_id TEXT NOT NULL,
+    workspace TEXT NOT NULL,
+    owner TEXT NOT NULL,
+    epoch INTEGER NOT NULL CHECK (typeof(epoch) = 'integer' AND epoch BETWEEN 1 AND 9007199254740991),
+    profile_version INTEGER NOT NULL CHECK (profile_version IN (1, 2)),
+    backend TEXT,
+    artifact_digest TEXT,
+    cgroup_leaf TEXT,
+    policy_action_id TEXT NOT NULL,
+    endpoint TEXT NOT NULL,
+    config TEXT NOT NULL CHECK (length(CAST(config AS BLOB)) BETWEEN 1 AND 16384),
+    config_hash TEXT NOT NULL CHECK (length(config_hash) = 64),
+    deadline_ms INTEGER NOT NULL CHECK (typeof(deadline_ms) = 'integer' AND deadline_ms BETWEEN 0 AND 8640000000000000),
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+    CHECK ((profile_version = 1 AND backend IS NULL AND artifact_digest IS NULL AND cgroup_leaf IS NULL) OR (profile_version = 2 AND backend = 'crun' AND artifact_digest IS NOT NULL AND length(artifact_digest) = 71 AND cgroup_leaf IS NOT NULL AND length(cgroup_leaf) BETWEEN 1 AND 128))
+  );
+  INSERT INTO domains_new (domain_id,run_id,thread_id,workspace,owner,epoch,profile_version,backend,artifact_digest,cgroup_leaf,policy_action_id,endpoint,config,config_hash,deadline_ms,created_at)
+    SELECT domain_id,run_id,thread_id,workspace,owner,epoch,profile_version,NULL,NULL,NULL,policy_action_id,endpoint,config,config_hash,deadline_ms,created_at FROM domains;
+  DROP TABLE domains;
+  ALTER TABLE domains_new RENAME TO domains;
+  CREATE INDEX idx_domains_workspace ON domains(workspace, domain_id);
+  CREATE TRIGGER domains_no_update BEFORE UPDATE ON domains BEGIN
+    SELECT RAISE(ABORT, 'domain history is append-only');
+  END;
+  CREATE TRIGGER domains_no_delete BEFORE DELETE ON domains BEGIN
+    SELECT RAISE(ABORT, 'domain history is append-only');
+  END;
+  CREATE TRIGGER domains_no_replace BEFORE INSERT ON domains
+  WHEN EXISTS (SELECT 1 FROM domains WHERE domain_id = NEW.domain_id) BEGIN
+    SELECT RAISE(ABORT, 'domain history is append-only');
+  END;
+`;
+
 function schemaSignature(db: Database): string {
 	return JSON.stringify(
 		db
@@ -462,7 +552,11 @@ const supportedSchemas = (() => {
 		db.exec(killSql);
 		const v4 = schemaSignature(db);
 		db.exec(runsSql);
-		return { empty, legacy, v2, v3, v4, current: schemaSignature(db) };
+		const v5 = schemaSignature(db);
+		db.exec(domainsSql);
+		const v6 = schemaSignature(db);
+		db.exec(domainsV2Sql);
+		return { empty, legacy, v2, v3, v4, v5, v6, current: schemaSignature(db) };
 	} finally {
 		db.close();
 	}
@@ -470,7 +564,7 @@ const supportedSchemas = (() => {
 
 function schemaKind(
 	db: Database,
-): "empty" | "legacy" | "v2" | "v3" | "v4" | "current" {
+): "empty" | "legacy" | "v2" | "v3" | "v4" | "v5" | "v6" | "current" {
 	const version = db
 		.query<{ user_version: number }, []>("PRAGMA user_version")
 		.get()?.user_version;
@@ -481,7 +575,9 @@ function schemaKind(
 		(version === 2 && signature === supportedSchemas.v2) ||
 		(version === 3 && signature === supportedSchemas.v3) ||
 		(version === 4 && signature === supportedSchemas.v4) ||
-		(version === 5 && signature === supportedSchemas.current)
+		(version === 5 && signature === supportedSchemas.v5) ||
+		(version === 6 && signature === supportedSchemas.v6) ||
+		(version === 7 && signature === supportedSchemas.current)
 	) {
 		const rows = db
 			.query<{ version: number; applied_at: string }, []>(
@@ -503,7 +599,11 @@ function schemaKind(
 					? "v3"
 					: version === 4
 						? "v4"
-						: "current";
+						: version === 5
+							? "v5"
+							: version === 6
+								? "v6"
+								: "current";
 	}
 	throw new Error("Unsupported Loom schema; database left unchanged");
 }
@@ -539,32 +639,53 @@ function prepareDb(db: Database): void {
 
 export function initSchema(db: Database): void {
 	prepareDb(db);
-	db.transaction(() => {
-		const kind = schemaKind(db);
-		if (kind === "current") return;
-		if (kind === "empty") db.exec(legacySql);
-		if (kind === "empty" || kind === "legacy") {
-			db.exec(migrationSql);
-			db.exec(`INSERT INTO schema_migrations (version, applied_at)
+	// The v7 domains table rebuild drops a table referenced by domain_events;
+	// foreign keys must be off during the rebuild and checked before commit.
+	db.exec("PRAGMA foreign_keys = OFF");
+	try {
+		db.transaction(() => {
+			const kind = schemaKind(db);
+			if (kind === "current") return;
+			if (kind === "empty") db.exec(legacySql);
+			if (kind === "empty" || kind === "legacy") {
+				db.exec(migrationSql);
+				db.exec(`INSERT INTO schema_migrations (version, applied_at)
         VALUES (2, strftime('%Y-%m-%dT%H:%M:%fZ','now'));`);
-		}
-		if (kind !== "v3" && kind !== "v4") {
-			db.exec(outboxSql);
-			db.exec(`INSERT INTO schema_migrations (version, applied_at)
+			}
+			if (["empty", "legacy", "v2"].includes(kind)) {
+				db.exec(outboxSql);
+				db.exec(`INSERT INTO schema_migrations (version, applied_at)
         VALUES (3, strftime('%Y-%m-%dT%H:%M:%fZ','now'));`);
-		}
-		if (kind !== "v4") {
-			db.exec(killSql);
-			db.exec(`INSERT INTO schema_migrations (version, applied_at)
+			}
+			if (["empty", "legacy", "v2", "v3"].includes(kind)) {
+				db.exec(killSql);
+				db.exec(`INSERT INTO schema_migrations (version, applied_at)
         VALUES (4, strftime('%Y-%m-%dT%H:%M:%fZ','now'));`);
-		}
-		db.exec(runsSql);
-		db.exec(`
+			}
+			if (["empty", "legacy", "v2", "v3", "v4"].includes(kind)) {
+				db.exec(runsSql);
+				db.exec(
+					`INSERT INTO schema_migrations (version, applied_at) VALUES (5, strftime('%Y-%m-%dT%H:%M:%fZ','now'));`,
+				);
+			}
+			if (kind !== "v6") {
+				db.exec(domainsSql);
+				db.exec(`INSERT INTO schema_migrations (version, applied_at)
+        VALUES (6, strftime('%Y-%m-%dT%H:%M:%fZ','now'));`);
+			}
+			db.exec(domainsV2Sql);
+			db.exec(`
       INSERT INTO schema_migrations (version, applied_at)
-      VALUES (5, strftime('%Y-%m-%dT%H:%M:%fZ','now'));
-      PRAGMA user_version = 5;
+      VALUES (7, strftime('%Y-%m-%dT%H:%M:%fZ','now'));
+      PRAGMA user_version = 7;
     `);
-	}).immediate();
+			const violations = db.query("PRAGMA foreign_key_check").all();
+			if (violations.length > 0)
+				throw new Error("Migration foreign key check failed");
+		}).immediate();
+	} finally {
+		db.exec("PRAGMA foreign_keys = ON");
+	}
 }
 
 /** Trusted legacy fixtures/migrations only; never use for native admission. */
@@ -2485,6 +2606,7 @@ export function engageKill(
 			const actions = scopedKillActions(db, runId);
 			for (const row of scopedKillOutbox(db, runId))
 				requireOutbox(db, row.intentId);
+			listDomains(db, runId === null ? {} : { runId });
 			const leases = db
 				.query<{ epoch: number }, [string | null, string | null]>(
 					"SELECT epoch FROM leases WHERE ? IS NULL OR run_id = ?",
@@ -2512,7 +2634,7 @@ export function engageKill(
 			for (const action of actions) {
 				if (
 					action.outcome === "pending" &&
-					!hasOutboxEvent(db, action.runId, action.actionId)
+					!hasEffectAdmission(db, action.runId, action.actionId)
 				) {
 					insertActionRow(
 						db,
@@ -2542,7 +2664,7 @@ export function engageKill(
 }
 
 // Even an orphan observation refutes automatic non-execution; never filter to dispatch rows alone.
-function hasOutboxEvent(
+function hasEffectAdmission(
 	db: Database,
 	runId: string,
 	actionId: string,
@@ -2551,10 +2673,11 @@ function hasOutboxEvent(
 		db
 			.query<
 				{ id: number },
-				[string, string]
+				[string, string, string, string]
 			>(`SELECT e.id FROM outbox_events e JOIN outbox o ON o.intent_id = e.intent_id
-    WHERE o.run_id = ? AND o.action_id = ? LIMIT 1`)
-			.get(runId, actionId) !== null
+    WHERE o.run_id = ? AND o.action_id = ?
+    UNION ALL SELECT 1 FROM domains WHERE run_id=? AND domain_id=? LIMIT 1`)
+			.get(runId, actionId, runId, actionId) !== null
 	);
 }
 
@@ -2571,7 +2694,7 @@ function validateKillDenial(
 		action.evidenceRef !== `trace:kill-event-${event.id}` ||
 		action.decision !== "denied" ||
 		action.outcome !== "not-executed" ||
-		hasOutboxEvent(db, action.runId, action.actionId)
+		hasEffectAdmission(db, action.runId, action.actionId)
 	)
 		throw new Error("Invalid kill denial proof");
 }
@@ -2615,10 +2738,12 @@ export interface KillResetPlan {
 	leases: Lease[];
 	legacyAuditCount: number;
 	legacyTransitionCount: number;
+	domains: DomainRecord[];
 }
 
 function buildKillResetPlan(db: Database, scope: string): KillResetPlan {
 	const runId = killRun(scope);
+	const domains = listDomains(db, runId === null ? {} : { runId });
 	const latch = readKillLatch(db, scope);
 	if (!latch) throw new Error("Kill is not engaged");
 	if (latch.eventId === null)
@@ -2688,6 +2813,7 @@ function buildKillResetPlan(db: Database, scope: string): KillResetPlan {
 				transitions,
 				events,
 				cursors,
+				domains,
 				runs: db
 					.query<Record<string, unknown>, [string | null, string | null]>(
 						"SELECT * FROM runs WHERE ? IS NULL OR run_id=? ORDER BY run_id",
@@ -2702,6 +2828,7 @@ function buildKillResetPlan(db: Database, scope: string): KillResetPlan {
 		)
 		.digest("hex");
 	const blocked =
+		domains.some((domain) => domain.unresolved) ||
 		actions.some((action) => action.outcome === "pending") ||
 		outbox.some((row) =>
 			row.attempts.some(
@@ -2726,6 +2853,7 @@ function buildKillResetPlan(db: Database, scope: string): KillResetPlan {
 		).length,
 		legacyTransitionCount: transitions.filter((row) => row.thread_id === null)
 			.length,
+		domains,
 	};
 }
 
@@ -2781,6 +2909,665 @@ export function resetKill(
 			if (removed.changes !== 1)
 				throw new Error("Kill latch changed during reset");
 			return { scope: args.scope, eventId: event.id };
+		})
+		.immediate();
+}
+
+export const OFFLINE_DOMAIN_PROFILE = Object.freeze({
+	version: 1,
+	image:
+		"oven/bun@sha256:13b43f8bb2c63f5d89c56205c4279b85620363296a00ada33ff7ad568f3688e7",
+	uid: 65532,
+	gid: 65532,
+	cpus: 2,
+	memoryMiB: 4096,
+	pids: 256,
+	tmpMiB: 64,
+	shmMiB: 64,
+	maxWallMs: 1200000,
+	readyTimeoutMs: 10000,
+	stopGraceMs: 2000,
+	inspectTimeoutMs: 5000,
+	maxFrameBytes: 4096,
+	maxOutputBytes: 65536,
+	network: "none",
+	readOnly: true,
+	capabilities: "none",
+	noNewPrivileges: true,
+	logging: "none",
+	restart: "no",
+} as const);
+
+export const OFFLINE_DOMAIN_PROFILE_V2 = Object.freeze({
+	version: 2,
+	backend: "crun",
+	uid: 65532,
+	gid: 65532,
+	cpus: 2,
+	memoryMiB: 4096,
+	pids: 256,
+	tmpMiB: 64,
+	shmMiB: 64,
+	maxWallMs: 1200000,
+	readyTimeoutMs: 10000,
+	stopGraceMs: 2000,
+	inspectTimeoutMs: 5000,
+	maxFrameBytes: 4096,
+	maxOutputBytes: 65536,
+	network: "none",
+	readOnly: true,
+	capabilities: "none",
+	noNewPrivileges: true,
+	logging: "none",
+	restart: "no",
+} as const);
+
+export type DomainProfileV2 = typeof OFFLINE_DOMAIN_PROFILE_V2 & {
+	artifactDigest: string;
+};
+
+export interface DomainConfig {
+	inputRoot: string;
+	workspaceRoot: string;
+	workerSha256: string;
+}
+export interface DomainLaunchInput {
+	domainId: string;
+	endpoint: string;
+	config: DomainConfig;
+	deadlineMs: number;
+	authority: EffectAuthority;
+	profileVersion?: number;
+	backend?: string;
+	artifactDigest?: string;
+	cgroupLeaf?: string;
+}
+type DomainKind =
+	| "admitted"
+	| "created"
+	| "started"
+	| "stop-requested"
+	| "quiescent"
+	| "unknown"
+	| "not-created";
+export type DomainObservation =
+	| { kind: "created"; containerId: string; evidenceRef: string }
+	| { kind: Exclude<DomainKind, "admitted" | "created">; evidenceRef: string };
+export interface DomainEvent {
+	id: number;
+	domainId: string;
+	kind: DomainKind;
+	containerId: string | null;
+	evidenceRef: string;
+	createdAt: string;
+}
+interface DomainRow {
+	domainId: string;
+	runId: string;
+	threadId: string;
+	workspace: string;
+	owner: string;
+	epoch: number;
+	profileVersion: number;
+	backend: string | null;
+	artifactDigest: string | null;
+	cgroupLeaf: string | null;
+	policyActionId: string;
+	endpoint: string;
+	config: string;
+	configHash: string;
+	deadlineMs: number;
+	createdAt: string;
+}
+export interface DomainRecord extends Omit<DomainRow, "config"> {
+	config: DomainConfig;
+	profile: typeof OFFLINE_DOMAIN_PROFILE | DomainProfileV2;
+	events: DomainEvent[];
+	containerId: string | null;
+	unresolved: boolean;
+}
+const domainColumns = `domain_id AS domainId,run_id AS runId,thread_id AS threadId,workspace,owner,epoch,
+ profile_version AS profileVersion,backend,artifact_digest AS artifactDigest,cgroup_leaf AS cgroupLeaf,policy_action_id AS policyActionId,endpoint,config,config_hash AS configHash,deadline_ms AS deadlineMs,created_at AS createdAt`;
+
+function domainRootsOverlap(a: string, b: string): boolean {
+	return a === b || a.startsWith(`${b}/`) || b.startsWith(`${a}/`);
+}
+function domainConfig(config: DomainConfig): DomainConfig {
+	checkFields(config, ["inputRoot", "workspaceRoot", "workerSha256"]);
+	for (const path of [config.inputRoot, config.workspaceRoot]) {
+		checkedText(path, "domain path", 4096);
+		if (!isAbsolute(path) || normalize(path) !== path || path.endsWith("/"))
+			throw new Error("Invalid domain path");
+	}
+	if (domainRootsOverlap(config.inputRoot, config.workspaceRoot))
+		throw new Error("Domain input and writable roots overlap");
+	if (
+		typeof config.workerSha256 !== "string" ||
+		!/^[a-f0-9]{64}$/.test(config.workerSha256)
+	)
+		throw new Error("Invalid worker hash");
+	return {
+		inputRoot: config.inputRoot,
+		workspaceRoot: config.workspaceRoot,
+		workerSha256: config.workerSha256,
+	};
+}
+function domainEndpoint(endpoint: string, profileVersion = 1): void {
+	checkedText(endpoint, "domain endpoint", 4096);
+	const scheme = profileVersion === 2 ? "crun://" : "unix://";
+	if (profileVersion !== 1 && profileVersion !== 2)
+		throw new Error("Invalid domain endpoint");
+	const path = endpoint.slice(7);
+	if (
+		!endpoint.startsWith(scheme) ||
+		!isAbsolute(path) ||
+		normalize(path) !== path ||
+		path === "/"
+	)
+		throw new Error("Invalid domain endpoint");
+}
+function domainV2Fields(input: DomainLaunchInput): {
+	backend: string;
+	artifactDigest: string;
+	cgroupLeaf: string;
+} {
+	if (input.backend !== "crun") throw new Error("Invalid domain backend");
+	const artifactDigest = checkedText(
+		input.artifactDigest,
+		"domain artifact",
+		80,
+	);
+	if (!/^sha256:[a-f0-9]{64}$/.test(artifactDigest))
+		throw new Error("Invalid domain artifact");
+	const cgroupLeaf = checkedText(input.cgroupLeaf, "domain cgroup leaf", 64);
+	if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(cgroupLeaf))
+		throw new Error("Invalid domain cgroup leaf");
+	return { backend: "crun", artifactDigest, cgroupLeaf };
+}
+
+export {
+	domainConfig as validateDomainConfig,
+	domainEndpoint as validateDomainEndpoint,
+};
+
+function domainProfileFor(
+	row: Pick<DomainRow, "profileVersion" | "artifactDigest">,
+): DomainRecord["profile"] {
+	if (row.profileVersion === 1) return OFFLINE_DOMAIN_PROFILE;
+	if (row.profileVersion === 2 && typeof row.artifactDigest === "string")
+		return Object.freeze({
+			...OFFLINE_DOMAIN_PROFILE_V2,
+			artifactDigest: row.artifactDigest,
+		});
+	throw new Error("Invalid domain profile");
+}
+function domainHash(
+	row: Omit<DomainRow, "createdAt" | "configHash" | "policyActionId">,
+): string {
+	const profile = domainProfileFor(row);
+	// v1 hash inputs are frozen byte-for-byte so existing histories verify.
+	const fields =
+		row.profileVersion === 1
+			? [
+					OFFLINE_DOMAIN_PROFILE,
+					row.domainId,
+					row.runId,
+					row.threadId,
+					row.workspace,
+					row.owner,
+					row.epoch,
+					row.endpoint,
+					row.config,
+					row.deadlineMs,
+				]
+			: [
+					profile,
+					row.domainId,
+					row.runId,
+					row.threadId,
+					row.workspace,
+					row.owner,
+					row.epoch,
+					row.endpoint,
+					row.config,
+					row.deadlineMs,
+					row.backend,
+					row.artifactDigest,
+					row.cgroupLeaf,
+				];
+	return createHash("sha256").update(JSON.stringify(fields)).digest("hex");
+}
+function checkDomainStep(
+	events: readonly DomainEvent[],
+	event: Pick<DomainEvent, "kind" | "containerId" | "evidenceRef">,
+): void {
+	checkedEvidence(event.evidenceRef);
+	if (!events.length) {
+		if (event.kind !== "admitted" || event.containerId !== null)
+			throw new Error("Invalid domain admission history");
+		return;
+	}
+	if (
+		![
+			"created",
+			"started",
+			"stop-requested",
+			"quiescent",
+			"unknown",
+			"not-created",
+		].includes(event.kind)
+	)
+		throw new Error("Invalid domain observation");
+	const bound = events.find((e) => e.kind === "created");
+	if (event.kind === "created") {
+		if (
+			bound ||
+			typeof event.containerId !== "string" ||
+			!/^[a-f0-9]{64}$/.test(event.containerId)
+		)
+			throw new Error("Invalid domain container binding");
+	} else if (event.containerId !== null)
+		throw new Error("Invalid domain container binding");
+	if (
+		(["started", "quiescent"].includes(event.kind) && !bound) ||
+		(event.kind === "not-created" && bound)
+	)
+		throw new Error("Invalid domain observation order");
+	if (
+		["quiescent", "not-created"].includes(events.at(-1)!.kind) &&
+		!["created", "started", "unknown"].includes(event.kind)
+	)
+		throw new Error("Domain already quiescent");
+}
+function insertDomainEvent(
+	db: Database,
+	domainId: string,
+	kind: DomainKind,
+	containerId: string | null,
+	evidenceRef: string,
+): void {
+	const result = db
+		.query(
+			"INSERT INTO domain_events(domain_id,kind,container_id,evidence_ref) VALUES (?,?,?,?)",
+		)
+		.run(domainId, kind, containerId, evidenceRef);
+	if (result.changes !== 1)
+		throw new Error("Failed to persist domain observation");
+}
+function readDomain(db: Database, domainId: string): DomainRecord | null {
+	checkKey({ runId: "domain", threadId: "domain", actionId: domainId });
+	const row = db
+		.query<DomainRow, [string]>(
+			`SELECT ${domainColumns} FROM domains WHERE domain_id=?`,
+		)
+		.get(domainId);
+	if (!row) return null;
+	checkWriteContext({
+		runId: row.runId,
+		threadId: row.threadId,
+		workspace: row.workspace,
+		owner: row.owner,
+		epoch: row.epoch,
+		nowMs: 0,
+	});
+	if (!db.query("SELECT 1 FROM runs WHERE run_id=?").get(row.runId))
+		throw new Error("Missing domain registered run");
+	if (row.profileVersion !== 1 && row.profileVersion !== 2)
+		throw new Error("Invalid domain history");
+	domainEndpoint(row.endpoint, row.profileVersion);
+	checkedTime(row.deadlineMs);
+	let config: DomainConfig;
+	try {
+		config = domainConfig(JSON.parse(row.config));
+	} catch {
+		throw new Error("Invalid domain configuration history");
+	}
+	if (row.profileVersion === 1) {
+		if (
+			row.backend !== null ||
+			row.artifactDigest !== null ||
+			row.cgroupLeaf !== null
+		)
+			throw new Error("Invalid domain history");
+	} else {
+		try {
+			domainV2Fields({
+				backend: row.backend ?? undefined,
+				artifactDigest: row.artifactDigest ?? undefined,
+				cgroupLeaf: row.cgroupLeaf ?? undefined,
+			} as DomainLaunchInput);
+		} catch {
+			throw new Error("Invalid domain history");
+		}
+	}
+	if (
+		JSON.stringify(config) !== row.config ||
+		domainHash(row) !== row.configHash ||
+		!Number.isFinite(Date.parse(row.createdAt))
+	)
+		throw new Error("Invalid domain history");
+	const key = { runId: row.runId, threadId: row.threadId };
+	const action = getAction(db, { ...key, actionId: row.domainId });
+	const policy = getAction(db, { ...key, actionId: row.policyActionId });
+	const policyDigest = createHash("sha256")
+		.update(JSON.stringify(["runner.launch", "opaque", [row.configHash]]))
+		.digest("hex");
+	if (
+		!action ||
+		action.action !== `runner.launch:${row.configHash}` ||
+		action.decision !== "allowed" ||
+		action.tier !== "high-risk" ||
+		!policy ||
+		policy.action !== `policy:${policyDigest}` ||
+		policy.decision !== "allowed" ||
+		policy.outcome !== "completed"
+	)
+		throw new Error("Invalid domain admission audit");
+	const admission = db
+		.query<ActionAuditEntry, [string, string]>(
+			`SELECT ${actionColumns} FROM audit WHERE run_id=? AND action_id=? ORDER BY id LIMIT 2`,
+		)
+		.all(row.runId, row.domainId);
+	if (
+		admission.length !== 2 ||
+		admission[0]!.actor !== "system:supervisor" ||
+		admission[0]!.evidenceRef !== `trace:domain-config:${row.configHash}` ||
+		admission[1]!.actor !== "system:policy" ||
+		admission[1]!.decision !== "allowed" ||
+		admission[1]!.evidenceRef !== `trace:policy-audit:${row.policyActionId}` ||
+		policy.id >= admission[0]!.id
+	)
+		throw new Error("Invalid domain admission audit");
+	const events = db
+		.query<DomainEvent, [string]>(
+			"SELECT id,domain_id AS domainId,kind,container_id AS containerId,evidence_ref AS evidenceRef,created_at AS createdAt FROM domain_events WHERE domain_id=? ORDER BY id",
+		)
+		.all(domainId);
+	const seen: DomainEvent[] = [];
+	for (const event of events) {
+		if (
+			!Number.isSafeInteger(event.id) ||
+			event.id <= 0 ||
+			!Number.isFinite(Date.parse(event.createdAt))
+		)
+			throw new Error("Invalid domain event history");
+		checkDomainStep(seen, event);
+		seen.push(event);
+	}
+	if (!events.length) throw new Error("Missing domain admission history");
+	if (events[0]!.evidenceRef !== `trace:domain-config:${row.configHash}`)
+		throw new Error("Invalid domain admission evidence");
+	return {
+		...row,
+		config,
+		profile: domainProfileFor(row),
+		events,
+		containerId: events.find((e) => e.kind === "created")?.containerId ?? null,
+		unresolved: !["quiescent", "not-created"].includes(events.at(-1)!.kind),
+	};
+}
+
+/** Trusted host metadata, not proof of Docker preflight or a reusable execution grant. */
+export function admitDomain(
+	db: Database,
+	context: WriteContext,
+	input: DomainLaunchInput,
+	policy: PolicyConfig,
+): { decision: EffectDecision; domain: DomainRecord | null } {
+	checkFields(input, [
+		"domainId",
+		"endpoint",
+		"config",
+		"deadlineMs",
+		"authority",
+		"profileVersion",
+		"backend",
+		"artifactDigest",
+		"cgroupLeaf",
+	]);
+	checkWriteContext(context);
+	checkKey({
+		runId: context.runId,
+		threadId: context.threadId,
+		actionId: input.domainId,
+	});
+	const profileVersion = input.profileVersion ?? 1;
+	if (profileVersion !== 1 && profileVersion !== 2)
+		throw new Error("Invalid domain profile version");
+	let backend: string | null = null;
+	let artifactDigest: string | null = null;
+	let cgroupLeaf: string | null = null;
+	if (profileVersion === 1) {
+		if (
+			input.backend !== undefined ||
+			input.artifactDigest !== undefined ||
+			input.cgroupLeaf !== undefined
+		)
+			throw new Error("Invalid domain profile fields");
+	} else {
+		({ backend, artifactDigest, cgroupLeaf } = domainV2Fields(input));
+	}
+	domainEndpoint(input.endpoint, profileVersion);
+	const config = JSON.stringify(domainConfig(input.config));
+	checkedTime(input.deadlineMs);
+	return db
+		.transaction(() => {
+			const liveContext = { ...context, nowMs: checkWriteContext(context) };
+			if (!db.query("SELECT 1 FROM runs WHERE run_id=?").get(context.runId))
+				throw new Error("No such registered run; init first");
+			if (
+				getDomain(db, input.domainId) ||
+				getAction(db, {
+					runId: context.runId,
+					threadId: context.threadId,
+					actionId: input.domainId,
+				})
+			)
+				throw new Error("Domain already exists");
+			if (
+				listDomains(db).some(
+					(d) =>
+						d.unresolved &&
+						(d.workspace === context.workspace ||
+							domainRootsOverlap(
+								d.config.workspaceRoot,
+								input.config.workspaceRoot,
+							)),
+				)
+			)
+				throw new Error("Workspace has unresolved domain cleanup");
+			const row = {
+				domainId: input.domainId,
+				runId: context.runId,
+				threadId: context.threadId,
+				workspace: context.workspace,
+				owner: context.owner,
+				epoch: context.epoch,
+				profileVersion,
+				backend,
+				artifactDigest,
+				cgroupLeaf,
+				endpoint: input.endpoint,
+				config,
+				deadlineMs: input.deadlineMs,
+			};
+			const hash = domainHash(row);
+			const decision = authorize(
+				db,
+				{
+					context: liveContext,
+					tool: "runner.launch",
+					targets: [hash],
+					targetType: "opaque",
+					deadlineMs: input.deadlineMs,
+					parentDeadlineMs: Math.min(
+						8640000000000000,
+						liveContext.nowMs +
+							(profileVersion === 2
+								? OFFLINE_DOMAIN_PROFILE_V2.maxWallMs
+								: OFFLINE_DOMAIN_PROFILE.maxWallMs),
+					),
+					authority: input.authority,
+					tier: "high-risk",
+					actionClass: "mutation",
+					production: false,
+					dataEgress: false,
+				},
+				policy,
+			);
+			if (decision.decision !== "allow") return { decision, domain: null };
+			openAction(db, {
+				runId: row.runId,
+				threadId: row.threadId,
+				actionId: row.domainId,
+				action: `runner.launch:${hash}`,
+				actor: "system:supervisor",
+				tier: "high-risk",
+				evidenceRef: `trace:domain-config:${hash}`,
+			});
+			recordVerdict(db, {
+				runId: row.runId,
+				threadId: row.threadId,
+				actionId: row.domainId,
+				actor: "system:policy",
+				decision: "allowed",
+				evidenceRef: `trace:policy-audit:${decision.auditActionId}`,
+			});
+			const inserted = db
+				.query(
+					"INSERT INTO domains(domain_id,run_id,thread_id,workspace,owner,epoch,profile_version,backend,artifact_digest,cgroup_leaf,policy_action_id,endpoint,config,config_hash,deadline_ms) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+				)
+				.run(
+					row.domainId,
+					row.runId,
+					row.threadId,
+					row.workspace,
+					row.owner,
+					row.epoch,
+					row.profileVersion,
+					row.backend,
+					row.artifactDigest,
+					row.cgroupLeaf,
+					decision.auditActionId,
+					row.endpoint,
+					row.config,
+					hash,
+					row.deadlineMs,
+				);
+			if (inserted.changes !== 1)
+				throw new Error("Failed to persist domain admission");
+			insertDomainEvent(
+				db,
+				row.domainId,
+				"admitted",
+				null,
+				`trace:domain-config:${hash}`,
+			);
+			const domain = readDomain(db, row.domainId);
+			if (!domain) throw new Error("Failed to persist domain admission");
+			return { decision, domain };
+		})
+		.immediate();
+}
+
+export function getDomain(db: Database, domainId: string): DomainRecord | null {
+	return db.transaction(() => readDomain(db, domainId))();
+}
+export function listDomains(
+	db: Database,
+	scope: { runId?: string; workspace?: string } = {},
+): DomainRecord[] {
+	checkFields(scope, ["runId", "workspace"]);
+	if (scope.runId !== undefined) checkScope(scope.runId);
+	if (scope.workspace !== undefined)
+		checkedText(scope.workspace, "workspace", 4096);
+	return db.transaction(() =>
+		db
+			.query<
+				{ domainId: string },
+				[string | null, string | null, string | null, string | null]
+			>(
+				"SELECT domain_id AS domainId FROM domains WHERE (? IS NULL OR run_id=?) AND (? IS NULL OR workspace=?) ORDER BY domain_id",
+			)
+			.all(
+				scope.runId ?? null,
+				scope.runId ?? null,
+				scope.workspace ?? null,
+				scope.workspace ?? null,
+			)
+			.map((row) => {
+				const domain = readDomain(db, row.domainId);
+				if (!domain) throw new Error("Missing domain history");
+				return domain;
+			}),
+	)();
+}
+
+export interface DomainAuditEntry {
+	domainId: string;
+	runId: string;
+	threadId: string;
+	containerId: string | null;
+	lastKind: DomainKind;
+	deadlineMs: number;
+}
+export interface DomainAudit {
+	domains: DomainAuditEntry[];
+	fenced: boolean;
+}
+
+/** Read-only startup audit: unresolved inventory projection, no writes or dispatch. */
+export function auditUnresolvedDomains(db: Database): DomainAudit {
+	const domains = listDomains(db)
+		.filter((domain) => domain.unresolved)
+		.map((domain) => ({
+			domainId: domain.domainId,
+			runId: domain.runId,
+			threadId: domain.threadId,
+			containerId: domain.containerId,
+			lastKind: domain.events.at(-1)!.kind,
+			deadlineMs: domain.deadlineMs,
+		}));
+	return { domains, fenced: domains.length > 0 };
+}
+
+/** Observations from a trusted supervisor remain recordable after kill/lease loss. */
+export function recordDomainObservation(
+	db: Database,
+	domainId: string,
+	input: DomainObservation,
+): DomainRecord {
+	checkFields(
+		input,
+		input?.kind === "created"
+			? ["kind", "containerId", "evidenceRef"]
+			: ["kind", "evidenceRef"],
+	);
+	const containerId = input.kind === "created" ? input.containerId : null;
+	return db
+		.transaction(() => {
+			const current = readDomain(db, domainId);
+			if (!current) throw new Error("No such domain");
+			const previous = current.events.find(
+				(e) => e.kind === input.kind && e.evidenceRef === input.evidenceRef,
+			);
+			if (previous) {
+				if (previous.containerId !== containerId)
+					throw new Error("Domain observation identity changed");
+				return current;
+			}
+			checkDomainStep(current.events, { ...input, containerId });
+			insertDomainEvent(
+				db,
+				domainId,
+				input.kind,
+				containerId,
+				input.evidenceRef,
+			);
+			const recorded = readDomain(db, domainId);
+			if (!recorded || recorded.events.length !== current.events.length + 1)
+				throw new Error("Failed to persist domain observation");
+			return recorded;
 		})
 		.immediate();
 }

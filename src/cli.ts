@@ -3,8 +3,10 @@ import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { checkFrameworkInstallation } from "./framework.ts";
+import { recoverDirectDomain } from "./runner-direct.ts";
 import { getRunStatus, initRun, recordRunTransition } from "./runs.ts";
 import {
+	auditUnresolvedDomains,
 	engageKill,
 	getKillStatus,
 	type KillInput,
@@ -21,6 +23,7 @@ const safeErrors = new Set([
 	"Unsupported Loom schema; database left unchanged",
 	"Store requires explicit host migration to current schema",
 	"No such run; init first",
+	"No such database; recovery requires an existing store",
 	"No such registered run; init first",
 	"Run already exists; start a new run ID",
 	"A phase is still running; close it first",
@@ -40,7 +43,7 @@ const safeErrors = new Set([
 	"Trusted human synthetic control required",
 ]);
 
-function main(): void {
+async function main(): Promise<void> {
 	let parsed;
 	try {
 		parsed = parseArgs({
@@ -72,6 +75,9 @@ function main(): void {
 				synthetic: { type: "boolean" },
 				snapshot: { type: "string" },
 				"cleanup-evidence": { type: "string" },
+				domain: { type: "string" },
+				"cgroup-parent": { type: "string" },
+				"controller-gone": { type: "boolean" },
 			},
 		});
 	} catch {
@@ -81,9 +87,16 @@ function main(): void {
 	json = values.json === true;
 	const cmd = values.help ? "help" : (positionals[0] ?? "help");
 	if (
-		!["init", "record", "status", "check-framework", "help", "kill"].includes(
-			cmd,
-		) ||
+		![
+			"init",
+			"record",
+			"status",
+			"check-framework",
+			"help",
+			"kill",
+			"audit",
+			"recover",
+		].includes(cmd) ||
 		positionals.length > (cmd === "kill" ? 2 : 1)
 	)
 		throw new CliError("Unknown command; run loom help");
@@ -124,6 +137,8 @@ function main(): void {
 			"json",
 		],
 		status: ["db", "run", "json"],
+		audit: ["db", "json"],
+		recover: ["db", "domain", "cgroup-parent", "controller-gone", "json"],
 		"check-framework": ["framework-root", "skills-root", "json"],
 		kill: [
 			"db",
@@ -186,10 +201,18 @@ function main(): void {
 	if (cmd === "help") {
 		emit(
 			{
-				commands: ["init", "record", "status", "check-framework", "kill"],
+				commands: [
+					"init",
+					"record",
+					"status",
+					"check-framework",
+					"kill",
+					"audit",
+					"recover",
+				],
 				syntheticOnly: true,
 			},
-			"usage: loom <init|record|status|check-framework|kill> [--json]\ninit/record require --db --run --thread --workspace --owner --epoch and a host-prepared live lease.\ninit: --runbook NAME --goal TEXT --skills-root PATH [--framework-root PATH] [--scale small|standard|greenfield|e2e]\nrecord: --phase NAME --status running|committed|failed|interrupted --resume POINT [--evidence REF ...]\nstatus: --db PATH --run ID (read-only); check-framework: --skills-root PATH [--framework-root PATH]\nkill <status|plan-reset|engage|reset>: --db PATH --scope global|run:ID\nengage/reset require --synthetic --actor human:ID --reason TEXT --evidence REF; reset also --snapshot HASH --cleanup-evidence REF",
+			"usage: loom <init|record|status|check-framework|kill|audit|recover> [--json]\ninit/record require --db --run --thread --workspace --owner --epoch and a host-prepared live lease.\ninit: --runbook NAME --goal TEXT --skills-root PATH [--framework-root PATH] [--scale small|standard|greenfield|e2e]\nrecord: --phase NAME --status running|committed|failed|interrupted --resume POINT [--evidence REF ...]\nstatus: --db PATH --run ID (read-only); audit: --db PATH (read-only unresolved-domain audit); check-framework: --skills-root PATH [--framework-root PATH]\nkill <status|plan-reset|engage|reset>: --db PATH --scope global|run:ID\nengage/reset require --synthetic --actor human:ID --reason TEXT --evidence REF; reset also --snapshot HASH --cleanup-evidence REF\nrecover: --db PATH --domain ID --cgroup-parent PATH [--controller-gone] (stop-only direct-domain recovery; supervisor-attested)",
 		);
 		return;
 	}
@@ -202,6 +225,57 @@ function main(): void {
 		return;
 	}
 	const dbPath = required("db");
+	if (cmd === "audit") {
+		if (!existsSync(dbPath)) {
+			emit(
+				{ domains: [], fenced: false },
+				"Audit: 0 unresolved domains (database absent; no store created)",
+			);
+			return;
+		}
+		const db = openExistingDb(dbPath, true);
+		try {
+			const result = auditUnresolvedDomains(db);
+			const lines = [
+				`Audit: ${result.domains.length} unresolved domain(s)${result.fenced ? " — admission fenced" : ""}`,
+			];
+			for (const domain of result.domains)
+				lines.push(
+					`Domain ${label(domain.domainId)}: ${domain.lastKind}${domain.containerId ? "" : " (unbound)"}`,
+				);
+			emit(result, lines.join("\n"));
+		} finally {
+			db.close();
+		}
+		return;
+	}
+	if (cmd === "recover") {
+		const domainId = required("domain");
+		const cgroupParent = required("cgroup-parent");
+		if (!existsSync(dbPath))
+			throw new CliError(
+				"No such database; recovery requires an existing store",
+			);
+		const db = openExistingDb(dbPath);
+		try {
+			const result = await recoverDirectDomain(db, domainId, {
+				cgroupParent,
+				...(values["controller-gone"] ? { controllerGone: true } : {}),
+			});
+			emit(
+				{
+					domainId,
+					stopped: result.stopped,
+					failure: result.failure,
+					unresolved: result.domain.unresolved,
+				},
+				`Recovery ${label(domainId)}: stopped=${result.stopped} failure=${result.failure ?? "none"} unresolved=${result.domain.unresolved}`,
+			);
+		} finally {
+			db.close();
+		}
+		return;
+	}
 	if (cmd === "kill") {
 		const scope = required("scope");
 		if (scope !== "global" && !/^run:\S+$/.test(scope))
@@ -278,7 +352,7 @@ function main(): void {
 					`Thread ${label(thread.threadId ?? "unknown (legacy)")}: committed ${label(thread.lastCommitted?.phase ?? "none")}; current ${label(thread.latest.phase)}/${label(thread.latest.status)}; resume ${label(thread.latest.resumePoint)}`,
 				);
 			lines.push(
-				`Awaiting human: ${result.openActions.filter((action) => ["pending", "escalated"].includes(action.decision)).length}; interrupted actions: ${result.interruptedActions.length}; unresolved outbox: ${result.outbox.length}`,
+				`Awaiting human: ${result.openActions.filter((action) => ["pending", "escalated"].includes(action.decision)).length}; interrupted actions: ${result.interruptedActions.length}; unresolved outbox: ${result.outbox.length}; unresolved domains: ${result.domains.filter((domain) => domain.unresolved).length}`,
 			);
 			for (const lease of result.leases)
 				lines.push(
@@ -366,7 +440,7 @@ function main(): void {
 }
 
 try {
-	main();
+	await main();
 } catch (error) {
 	const reason =
 		error instanceof CliError ||

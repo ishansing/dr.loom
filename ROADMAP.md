@@ -548,6 +548,11 @@ while unresolved. Production headless provisioning (linger/second host) is
 a P3/staging gate, not a G2 exit criterion. Until G2 exit is recorded,
 only trusted synthetic code runs outside the completed boundary.
 
+**Closure recorded 2026-12-12** (owner disposition, decisions.md): the
+criteria above are met at synthetic/lab scale on the named sessionless
+target (packet58 evidence as updated through owner decisions). G2 is
+closed for the offline direct-crun profile only.
+
 ### P3 — Complete Idea → verified candidate workflow
 
 **Outcome:** repeatable framework execution, not just a safe standalone worker.

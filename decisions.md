@@ -2966,6 +2966,21 @@ the canonical-JSON hash; mismatch fails `preflight` before admission.
 Test-first (tamper/wrong-pin red → green); lab eval updated to compute real
 pins (pass-path still mount-blocked). No schema change.
 
+**G2 CLOSED (offline direct-crun profile) — 2026-12-12:** owner verdict
+APPROVES REV-50801a3-G2preclosure and the R-010/R-011 fixes in `58b1c86`,
+accepts prior reports (`d888c73`, `b2b9e01`, `d7017c2`) via signed
+disposition fields recorded by agent on owner's explicit instruction,
+and records **G2 closed** under the revised (Option 2) exit criteria:
+offline direct-crun slice with kill/restart at synthetic/lab scale on
+the named sessionless target — pinned lab pass, anchored stop proof,
+stop-only recovery lab, sessionless representative workload (reports57/59),
+gitleaks clean, CI green. Scan DB (`d6256f91…`) valid at recording
+(NextUpdate 2026-12-13T07:06:32Z). Scope limits unchanged: synthetic/lab
+scale, single named host profile, providers/egress disabled and
+unauthorized, linger/second-host + provider runs + rows 4–5 remainders
+at the P3 entry gate. This closes G2 only; no phase advancement beyond
+the recorded gate, deployment, or provider effect is authorized.
+
 **Owner G2 decisions (report60 option 2) — 2026-12-12:** owner directed the
 recommended path: (1) G2 gate revised to the offline direct profile —
 ROADMAP step 8 moved to the P3 entry gate, G2 exit now the offline

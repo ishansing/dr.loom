@@ -288,6 +288,12 @@ selects consolidating WP-0/WP-1/WP-2 evidence into an owner decision brief
 (ADR-031 acceptance + scan acceptance policy options). Advisory only: no
 ADR/policy adoption, code, probe or status change.
 
+**G2 CLOSED (offline direct-crun profile) — 2026-12-12:** owner approved
+REV-50801a3 + `58b1c86` fixes, signed dispositions on all packet reviews
+(agent-recorded per instruction), and recorded G2 closure under the
+revised Option-2 exit criteria (decisions.md). P3 entry gate carries
+provider runs, egress, linger/second-host, rows 4–5 remainders.
+
 **WP-2b-10 CLI recovery wiring — 2026-12-12:** owner human-review verdict
 accepts `5240dce` as accurate offline milestone, G2 held open pending
 owner decisions + secret scan/CLI wiring. Wire `recoverDirectDomain` into
@@ -4964,6 +4970,20 @@ path-part ordering fixed it, recorded). Lab eval updated to compute real
 pins; pass-path still mount-blocked. Verification: targeted runner-direct
 9 pass; lint exit 0 (43 files); typecheck exit 0; full suite **217 pass/0
 fail**, coverage 94.74%/91.15%; drill/audit/diff-check exit 0. Committed as 5eca0d2.
+
+#### G2 closure recording — 2026-12-12
+
+Owner verdict: APPROVE REV-50801a3-G2preclosure + R-010/R-011 fixes in
+`58b1c86`; sign on behalf ISHAN. Disposition fields signed (agent-recorded
+per explicit owner instruction, 2026-12-12T14:22Z) on all four packet
+reviews (`d888c73`, `b2b9e01`, `d7017c2`, `50801a3`); R-009 discharged.
+**G2 CLOSED for the offline direct-crun profile** under revised Option-2
+exit criteria (decisions.md closure entry; ROADMAP closure note): lab
+pass, recovery lab, sessionless workload, gitleaks clean, scan DB valid
+at recording (NextUpdate 2026-12-13T07:06:32Z). Limits unchanged:
+synthetic/lab scale, named host profile; providers/egress disabled;
+P3 entry gate carries step-8, linger/second-host, rows 4–5 remainders.
+Docs only.
 
 #### 50801a3 re-review persistence + R-010/R-011 execution — 2026-12-12
 

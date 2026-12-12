@@ -125,3 +125,11 @@ re-proof with a real provider worker assigned to P3. Row 5 — accepted at
 lab scale (bounded frames/output, candidate withheld on any failure,
 host-side hash verification); Pi output-path redactor/exception paths
 assigned to P3 integration.
+
+**G2 CLOSED — 2026-12-12** (owner recording in decisions.md; disposition
+fields signed on all four packet reviews). Closure scope: offline
+direct-crun profile at synthetic/lab scale on the named sessionless
+target, under the revised Option-2 exit criteria. Scan DB valid at
+recording (NextUpdate 2026-12-13T07:06:32Z). P3 entry gate carries
+provider runs, egress/metering, linger/second-host provisioning, and
+rows 4–5 remainders. No provider/egress/deployment authorization.

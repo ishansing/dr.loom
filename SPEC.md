@@ -315,6 +315,12 @@ high-risk taxonomy and audit retention (`research/phase-1/06-r11-audit-vocabular
 
 #### First offline golden — execution packet for approval
 
+Owner approved the bounded offline slice. First command:
+`bun tests/evals/p3-offline-golden.ts`, a portable fixture using the existing
+outbox and an independent host-side artifact check. The interruption variant
+models a lost acknowledgement and reopens the database; physical worker crash
+and direct-crun qualification remain separate evidence.
+
 - **Baseline:** `f98b3bc` on `chore/p3-gate-prep` (based on merged PR #8).
   Keep the first proof portable and use disposable SQLite state. A portable
   golden does not substitute for the headless or provider entry checks.
@@ -339,6 +345,15 @@ high-risk taxonomy and audit retention (`research/phase-1/06-r11-audit-vocabular
 - **Owner handoff:** Approve activation of the bounded offline slice.
   Headless provisioning and provider fixture runs require separate scope
   and authorization.
+- **Result (2026-12-12):** `bun tests/evals/p3-offline-golden.ts` →
+  `{"outcome":"verified-fixture",...}` exit 0, including a tampered-artifact
+  self-check that fails verification before any completion is recorded.
+  `bun tests/evals/p3-offline-golden.ts --lost-ack` →
+  `{"outcome":"fenced","dispatches":1}` exit 0: intent stays `unknown`
+  across store reopen, relay refuses replay pending reconciliation, and
+  no second dispatch occurs. Lint/typecheck/232-test suite/drill/audit pass.
+  This is portable fixture evidence only; it does not qualify a headless
+  target, provider behavior, or physical worker crash/restart.
 
 ### 1. Phase Objective & Scope
 

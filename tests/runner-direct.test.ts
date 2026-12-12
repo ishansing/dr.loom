@@ -273,6 +273,18 @@ function directFixture() {
 				mkdirSync(leaf, { recursive: true });
 				writeFileSync(join(leaf, "cgroup.kill"), "");
 			}
+			if (mode === "vanish-leaf") {
+				// Simulate crun removing the cgroup on exit: events become
+				// unreadable (dup lines) and the pathname disappears.
+				try {
+					writeFileSync(
+						join(leaf, "cgroup.events"),
+						"populated 0\npopulated 1\n",
+					);
+				} catch {}
+				rmSync(leaf, { recursive: true, force: true });
+				return;
+			}
 			try {
 				const events =
 					mode === "dup-populated"
@@ -512,6 +524,39 @@ test("direct recovery drains populated leaf only on identity match", async () =>
 	f.cleanup();
 });
 
+test("direct recovery accepts anchored generation removed after kill", async () => {
+	const f = directFixture();
+	const { result, dbPath } = await f.runPersistent("happy");
+	const leaf = join(f.base, "sysfs/loom-direct-leaf");
+	writeFileSync(join(leaf, "cgroup.events"), "populated 1\nfrozen 0\n");
+	writeFileSync(join(leaf, "cgroup.kill"), "");
+	const watcher = setInterval(() => {
+		try {
+			if (readFileSync(join(leaf, "cgroup.kill"), "utf8").trim() === "1") {
+				writeFileSync(
+					join(leaf, "cgroup.events"),
+					"populated 0\npopulated 1\n",
+				);
+				rmSync(leaf, { recursive: true, force: true });
+				clearInterval(watcher);
+			}
+		} catch {}
+	}, 20);
+	const db = s.openDb(dbPath);
+	try {
+		const recovered = await recoverDirectDomain(db, result.domain!.domainId, {
+			cgroupParent: join(f.base, "sysfs"),
+			timeoutMs: 2000,
+		});
+		expect(recovered.stopped).toBe(true);
+		expect(recovered.failure).toBeNull();
+	} finally {
+		clearInterval(watcher);
+		db.close();
+	}
+	f.cleanup();
+});
+
 test("direct recovery refuses mismatched or missing leaf without touching it", async () => {
 	const f = directFixture();
 	const { result, dbPath } = await f.runPersistent("happy");
@@ -539,6 +584,14 @@ test("direct recovery refuses mismatched or missing leaf without touching it", a
 	} finally {
 		db.close();
 	}
+	f.cleanup();
+});
+
+test("direct driver anchored leaf removed by runtime counts as drained", async () => {
+	const f = directFixture();
+	const result = await f.run("vanish-leaf");
+	expect(result.stopped).toBe(true);
+	expect(result.failure).toBeNull();
 	f.cleanup();
 });
 

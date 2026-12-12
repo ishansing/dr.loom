@@ -82,6 +82,23 @@ Findings:
   this-subtree-has-no-live-tasks at observation time; migration/repopulation
   are not excluded. No pidfd witness is used — the leaf is the generation.
 
+## Lab regression + fix addendum — 2026-12-12 (blocker 1 discharged)
+
+First pinned lab eval at the WP-2b-7/8 revision **failed honestly**:
+`failure:"cleanup", stopped:false` with anchor persisted
+(`leaf:36:9609`) and candidate written. Cause: the live crun client
+removes the cgroup on init exit (spike runs 1–2 variant) before the
+anchored fd read sees `populated 0`; fd reads then stay null. Fix:
+disappearance of the anchored generation (fd unreadable + pathname gone)
+counts as drained — a cgroup can only be removed when empty. Same rule in
+`recoverDirectDomain`. Test-first `vanish-leaf` fake (red→green) for both
+driver wait and recovery. Re-run with owner passwordless sudo (loop mount
+established by agent, detached afterward): eval exit 0,
+`failure:null, stopped:true, candidateShaOk:true`, candidate
+165531:165531, no leftover leaf. **Blocker 1 discharged for this host
+profile at this revision** (mount re-established per run; state kept only
+under `/tmp/opencode/wp1h/lab`).
+
 ## Headless-sessionless addendum — 2026-12-12 (blocker 3 partial)
 
 Same spike under `setsid env -i` (minimal PATH/USER/HOME + SPIKE_* only, no

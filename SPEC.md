@@ -4908,6 +4908,21 @@ pins; pass-path still mount-blocked. Verification: targeted runner-direct
 9 pass; lint exit 0 (43 files); typecheck exit 0; full suite **217 pass/0
 fail**, coverage 94.74%/91.15%; drill/audit/diff-check exit 0. Committed as 5eca0d2.
 
+#### Lab rerun + crun-removal drain fix execution — 2026-12-12
+
+Owner enabled passwordless sudo. Pinned lab eval first run at WP-2b-7/8
+revision failed `cleanup`/not-stopped (anchor persisted, candidate
+written): live crun client removes the cgroup on init exit before the
+anchored fd sees `populated 0` (spike runs 1–2 race). Fix: anchored
+generation disappearance (fd unreadable + pathname gone) counts as
+drained (cgroup removal only when empty), in driver wait and recovery;
+test-first `vanish-leaf` red→green both paths. Re-run: exit 0,
+`failure:null, stopped:true, candidateShaOk:true`, 165531-owned, no
+leftover leaf; run workspace dirs removed, mount/loop detached after.
+Targeted 20/20; lint/typecheck exit 0; full suite **228 pass/0 fail**,
+coverage 95.21%/91.34%; drill/audit/diff-check exit 0. Blocker 1
+discharged on this host; blockers 3–5 unchanged. Uncommitted at record time.
+
 #### Headless spike + scan refresh execution — 2026-12-12
 
 Owner “commit and continue” (tree was clean; `b1d42e0` already pushed).

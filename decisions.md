@@ -2966,6 +2966,14 @@ the canonical-JSON hash; mismatch fails `preflight` before admission.
 Test-first (tamper/wrong-pin red → green); lab eval updated to compute real
 pins (pass-path still mount-blocked). No schema change.
 
+**Lab rerun pass + drain fix — 2026-12-12:** owner passwordless sudo;
+pinned lab eval at current revision initially failed `cleanup`
+(crun removes cgroup on exit before anchored fd sees `populated 0`).
+Anchored-generation disappearance now counts as drained (removal only
+when empty) in driver + recovery, test-first. Re-run passes:
+`failure:null, stopped:true, candidateShaOk:true` (report57 lab
+addendum). Blocker 1 discharged on this host profile.
+
 **Scan refresh + headless spike — 2026-12-12:** fresh Trivy DB
 (`d6256f91…`, NextUpdate 2026-12-13T07:06:32Z) rescan of manifest
 `9f233466…`: 205 findings, 0 fixable, same 9 named exceptions (MEDIUM

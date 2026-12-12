@@ -577,14 +577,22 @@ export async function runDirectDomain(
 	};
 	const waitLeafEmpty = async (ms: number): Promise<boolean> => {
 		if (!leafAnchor) return false;
+		// Drained means: populated 0 on the anchored generation, or the
+		// anchored generation itself is gone (fd unreadable + pathname
+		// missing). A cgroup can only be removed when empty, so crun's
+		// teardown removal on container exit also proves drain; a
+		// replaced pathname (different generation) never counts.
+		const drained = (): boolean => {
+			const value = populated();
+			if (value === 0) return true;
+			return value === null && !existsSync(leafDir);
+		};
 		const deadline = Date.now() + ms;
 		while (Date.now() < deadline) {
-			// populated 0 on the anchored generation is the proof, whatever
-			// the pathname now holds; anything else stays inconclusive.
-			if (populated() === 0) return true;
+			if (drained()) return true;
 			await sleep(25);
 		}
-		return populated() === 0;
+		return drained();
 	};
 	const recordUnknown = (): DomainRecord => {
 		const recorded = recordDomainObservation(db, domain.domainId, {
@@ -973,10 +981,16 @@ export async function recoverDirectDomain(
 			writeFileSync(`/proc/self/fd/${fd}/cgroup.kill`, "1");
 		} catch {}
 		const deadline = Date.now() + (options.timeoutMs ?? 3000);
-		let empty = populatedFromFd(fd) === 0;
+		// Identity was verified at open; a generation that then disappears
+		// (fd unreadable + pathname gone) was removed only when empty.
+		const drained = (): boolean => {
+			const value = populatedFromFd(fd);
+			return value === 0 || (value === null && !existsSync(leafDir));
+		};
+		let empty = drained();
 		while (!empty && Date.now() < deadline) {
 			await sleep(25);
-			empty = populatedFromFd(fd) === 0;
+			empty = drained();
 		}
 		if (!empty) return refuse(domain, "cleanup");
 		const recorded = recordDomainObservation(db, domainId, {

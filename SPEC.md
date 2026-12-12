@@ -277,10 +277,28 @@ high-risk taxonomy and audit retention (`research/phase-1/06-r11-audit-vocabular
 
 ### 1. Phase Objective & Scope
 
+**Owner decisions execution — 2026-12-11:** owner Decision 1 (scan Option 2)
+and Decision 2 (accept ADR-031, amend ADR-006) recorded; mount attempt still
+blocked in agent session (polkit/no tty), so WP-2b-3 pass-path remains an
+explicit acceptance condition, not claimed. Typo + stale Uncommitted markers
+cleaned in the same docs slice.
+
 **Decision brief — 2026-12-11:** owner “commit and continue” after WP-2b-5
 selects consolidating WP-0/WP-1/WP-2 evidence into an owner decision brief
 (ADR-031 acceptance + scan acceptance policy options). Advisory only: no
 ADR/policy adoption, code, probe or status change.
+
+**WP-2b-7 anchored stop proof — 2026-12-12:** owner approved the G2-closure
+plan step 1: finish WP-2b-6 by removing the pathname fallback — anchoring is
+mandatory, all leaf reads/writes go through the held dirfd
+(`/proc/self/fd/<fd>/…`), and unanchorable launches fail closed
+(`cleanup`, never stopped). Supersedes the WP-2b-6 best-effort fallback note.
+
+**WP-2b-6 retained leaf identity — 2026-12-11:** owner “continue” after the
+WP-2b-3 lab pass selects hardening the driver stop proof: anchor the cgroup
+leaf (dev+ino via held dirfd) at creation; a recreated/mismatched leaf never
+counts as stopped and is never removed by the driver. Test-first; lab eval
+re-run with mounted workspace.
 
 **WP-2b-5 lab-eval pinning — 2026-12-11:** owner “commit and continue” after
 WP-1h selects hardening the lab eval caller: expected rootfs-manifest and
@@ -700,6 +718,11 @@ Decision brief uses existing report evidence/hashes and fresh public issue
 checks (Bun #50322 / Moby #54399 OPEN, no comments, 2026-12-11); no new
 host probes, installs or launches.
 
+WP-2b-7 touches only `src/runner-direct.ts` stop proof (+ pinned lab re-run).
+
+WP-2b-6 touches only `src/runner-direct.ts` stop proof (+ lab re-run via sudo
+mount the owner authorized). No schema/store change.
+
 WP-2b-5 changes only `tests/evals/runner-direct.ts` env contract; no driver,
 store or schema change. Expected hashes are operator-supplied pins, never
 derived from the artifacts under test.
@@ -1034,6 +1057,12 @@ WP-0a manifest: `research/pi/45-p2-direct-sandbox-feasibility.md`, `SPEC.md`, an
 
 Decision-brief files: add `research/pi/56-p2-adr031-decision-brief.md`;
 SPEC/decisions pointers only.
+
+WP-2b-7 files: `src/runner-direct.ts`, `tests/runner-direct.test.ts`,
+SPEC/decisions.
+
+WP-2b-6 files: `src/runner-direct.ts`, `tests/runner-direct.test.ts`,
+SPEC/decisions. Lab state only under the mounted workspace + pinned envs.
 
 WP-2b-5 files: `tests/evals/runner-direct.ts`, SPEC/decisions only.
 
@@ -1509,6 +1538,14 @@ Decision-brief validation: assert-based doc check (evidence matrix, options,
 recommendation, owner-only decisions enumerated; ADR-031 still Proposed; no
 adoption wording); links resolve; docs-only diff.
 
+WP-2b-7 tests (test-first): no-leaf fake must yield stopped=false/cleanup
+(anchor mandatory); recreated-leaf and happy paths unchanged green; pinned
+lab eval re-run on real crun must pass.
+
+WP-2b-6 tests (test-first): recreated-leaf fake must yield stopped=false/
+cleanup failure; existing happy/failure tests unchanged green; pinned lab
+eval re-run after remount must pass again.
+
 WP-2b-5 validation: lint/typecheck; eval without pins fails fast with the
 env contract; with pins it still blocks at the absent workspace mount
 (recorded). No portable test change (eval is lab-gated by design).
@@ -1893,6 +1930,18 @@ Decision-brief bounds: unfixed CRITICAL/HIGH findings are named, not
 averaged away; any proposed acceptance policy is a draft for owner approval
 and adopts nothing; mount-blocked evidence stays blocked.
 
+WP-2b-7 security: anchor acquisition polls briefly after creation (crun may
+create the leaf just after spawn returns); failure aborts to cleanup with
+no pathname kill/stop proof. Leaf events/kill I/O uses the held dirfd via
+`/proc/self/fd/<fd>/…`, so a recreated pathname is never read or signalled;
+only the identity-guarded `rmdir` still uses the pathname (cosmetic removal,
+never proof). Supersedes WP-2b-6 best-effort fallback.
+
+WP-2b-6 security: generation mismatch (dev/ino) or missing anchored leaf
+keeps the domain fenced as unknown; driver never rmdirs a mismatched leaf.
+Anchor is best-effort at creation (leaf may not exist yet with fake
+launchers) — absence then falls back to path checks, recorded.
+
 WP-2b-5 bounds: pins must be 64-hex (optional `sha256:` prefix stripped by
 driver); a mismatched rootfs/profile now fails driver preflight instead of
 being silently admitted under a self-computed digest.
@@ -2253,6 +2302,12 @@ WP-0a rollback: docs-only; revert report45 and SPEC/decision entries (host/runti
 Decision-brief blast radius: docs only; rollback removes report56 and these
 entries. No runtime/schema/inventory state exists to undo.
 
+WP-2b-7 blast radius: driver stop proof only; Docker path/store untouched.
+Rollback reverts the slice.
+
+WP-2b-6 blast radius: driver stop proof only; Docker path/store untouched.
+Rollback reverts the slice (admitted domains unaffected retroactively).
+
 WP-2b-5 blast radius: lab eval only; production driver/store untouched.
 Rollback restores self-computed digests in the eval.
 
@@ -2543,6 +2598,12 @@ WP-0a DoD: report45 records probes, WP-0b/fallback/perf gates, and stop conditio
 
 Decision-brief DoD: report56 complete with gate matrix + numbered owner
 decisions; lint/validator/diff-check pass with exact results recorded.
+
+WP-2b-7 DoD: red no-leaf test first; targeted+full gates; pinned lab eval
+re-run pass recorded; mount cleaned up afterward.
+
+WP-2b-6 DoD: red recreated-leaf test first; targeted+full gates; pinned lab
+eval re-run pass recorded; mount cleaned up afterward.
 
 WP-2b-5 DoD: eval requires both pin envs, admits only the pinned digest,
 passes lint/typecheck; blocked-at-mount outcome recorded verbatim.
@@ -4814,7 +4875,75 @@ admission. JS manifest verified byte-equal to WP-1g evidence hash
 path-part ordering fixed it, recorded). Lab eval updated to compute real
 pins; pass-path still mount-blocked. Verification: targeted runner-direct
 9 pass; lint exit 0 (43 files); typecheck exit 0; full suite **217 pass/0
-fail**, coverage 94.74%/91.15%; drill/audit/diff-check exit 0. Uncommitted.
+fail**, coverage 94.74%/91.15%; drill/audit/diff-check exit 0. Committed as 5eca0d2.
+
+#### G2 packet + spike + rescan execution — 2026-12-12
+
+Reports [57](research/pi/57-p2-wp2b7-controller-loss-spike.md) (WP-2b-7 +
+controller-loss spike runs 1–3: cross-process dev+ino identity, anchored
+drain to `populated 0` after driver+client `-9`; crun self-cleanup variant
+recorded; store persistence of dev+ino = next slice) and
+[58](research/pi/58-p2-g2-closure-packet.md) (roadmap P2 work/proof mapped
+to evidence vs blockers; step-8 provider runs + gate text = owner decision).
+Fresh Trivy rescan (pinned 0.77.0, DB `128919c3…`, NextUpdate
+2026-12-13T01:13Z): 205 findings, 0 fixable, same 9 named exceptions —
+Decision 1 policy holds until DB NextUpdate. Spike harness preserved at
+`research/pi/probes/p2-direct-controller-loss/`. Docs/lab only; G2 unchanged.
+
+#### WP-2b-7 anchored-stop execution — 2026-12-12
+
+Owner approved G2-closure plan steps 1–2 (recommended solutions approved).
+Removed WP-2b-6 pathname fallback: anchor mandatory (poll ≤1 s after
+creation; failure → `cleanup`, never stopped), all leaf I/O via held dirfd
+(`/proc/self/fd/<fd>/…`), identity-guarded rmdir only. Test-first no-leaf
+red→green; recreated-leaf/happy unchanged. Gates: targeted 11/11;
+lint/typecheck exit 0; full suite **219 pass/0 fail**, coverage
+95.02%/91.27%; drill/audit/diff-check exit 0 (local Bun 1.4.5). Lab eval
+re-run **BLOCKED**: workspace mount needs interactive polkit/passwordless
+sudo, absent in this session (sudoers grant from 2026-12-11 not present;
+udisksctl NotAuthorizedCanObtain; unshare losetup denied) — exact owner
+commands in report57; no pass claimed. Rootfs rebuilt byte-identical
+(manifest `9f233466…`); seccomp profiles regenerated hash-exact
+(`ecae3b49…`/`4d3230dc…`). Uncommitted at record time.
+
+#### WP-2b-6 retained-identity execution — 2026-12-11
+
+Test-first recreated-leaf fake failed (stopped=true), then anchored the leaf:
+dirfd held from creation (`O_DIRECTORY|O_NOFOLLOW`, dev+ino via bigint
+fstat); stop proof requires identity intact — recreated/missing leaf yields
+`cleanup` failure and is never killed/rmdir'd by the driver; fd closed in
+cleanup. Fake watcher race (exit handler clearing kill watcher) fixed in
+test. Verification: targeted runner-direct 10 pass; lint/typecheck exit 0;
+full suite **218 pass/0 fail**, coverage 94.78%/91.11%; drill/audit/
+diff-check exit 0. Pinned lab eval re-run on real crun (sudo loop mount,
+wp1h rootfs + minimized profile) passes identically, no leftover leaf;
+mount/loop detached after. Uncommitted.
+
+#### WP-2b-3 lab-pass execution — 2026-12-11
+
+Owner enabled passwordless sudo. Agent mounted the existing 2 GiB workspace
+image (`sudo losetup` → `/dev/loop0`, ext4 `rw,nosuid,nodev` at
+`/run/media/zeref/loom-workspace`) and ran the pinned lab eval
+(WP-1h rootfs `9f233466…` + WP-1f profile `4d3230dc…`): exit 0,
+`failure:null, stopped:true, candidateShaOk:true`, candidate owned
+165531:165531, events admitted/created/started/stop-requested×2/unknown,
+no leftover leaf. This run's workspace dir removed (pre-existing lab
+`domain-*` dirs untouched); mount + loop cleanly detached afterward.
+report52 addendum + decisions entry record the pass; ADR-031 acceptance
+condition discharged on this host. Docs only this slice; lint/diff-check pass.
+
+#### Owner-decisions execution — 2026-12-11
+
+Mount re-attempted (udisksctl, incl. pty+pkttyagent): still
+`NotAuthorizedCanObtain` — no controlling terminal/password in agent session;
+lab eval therefore not run to completion and no pass claimed. Recorded owner
+Decision 1 scan policy (Option 2: zero-fixable rule, 9 named unfixed
+exceptions across 6 CVE IDs tied to manifest `9f233466…`, NextUpdate
+freshness + review date 2027-01-11, synthetic/offline-only boundary, Bun key
+re-pin note) in decisions.md. Accepted ADR-031 with ADR-006 amended for the
+direct-crun P2 profile (Docker fallback retained), conditions recorded
+(WP-2b-3 pass-path open, G2 unchanged). Fixed `********` typo and stale
+`Uncommitted.` markers for committed slices. Docs only; lint/validator pass.
 
 #### Decision-brief execution — 2026-12-11
 
@@ -4825,7 +4954,7 @@ offline only), ADR-031 acceptance sequencing (recommended: decide policy +
 mount pass-path, then accept with ADR-006 amended for P2 profile), and the
 interactive mount step. Fresh `gh` checks: Bun #50322 / Moby #54399 OPEN,
 zero comments. Advisory only — ADR-031 stays Proposed, no policy adopted.
-Validator/lint/diff-check exit 0. Uncommitted.
+Validator/lint/diff-check exit 0. Committed as e3a2b29.
 
 #### WP-2b-5 lab-eval-pinning execution — 2026-12-11
 
@@ -4836,7 +4965,7 @@ not from hashing the supplied paths (previously self-consistent/tautological).
 Verification: lint exit 0 (44 files), typecheck exit 0; eval without pins
 fails fast with the env-contract error; with WP-1h/WP-1f pins
 (`9f233466…`/`4d3230dc…`) it blocks at ENOENT under the absent workspace
-mount (WP-2b-3 blocker unchanged). No driver/store change. Uncommitted.
+mount (WP-2b-3 blocker unchanged). No driver/store change. Committed as 1ac6552.
 
 #### WP-1h reproducible-build execution — 2026-12-11
 
@@ -4850,7 +4979,7 @@ Reproduction: manifest `9f233466…`; per-file diff vs WP-1g shows zero
 differing common files, only the two stripped volatiles absent by design.
 Rescan (frozen DB ~6 h): identical 205/0-fixable. Harness trial on
 script-built rootfs passes (clone3 ENOSYS, SHA ok, teardown 0.051 s); lab
-eval still mount-blocked. Lint/typecheck exit 0 (script included). Uncommitted.
+eval still mount-blocked. Lint/typecheck exit 0 (script included). Committed as 76bd4e2.
 
 #### WP-1g rootfs-hygiene execution — 2026-12-11
 
@@ -4860,7 +4989,7 @@ Manifest `6883facd…` (3275 files). Rescan frozen DB (age ~5 h): identical
 205 findings / 0 fixable vs WP-1e (scan sha `12b699bc…`). Harness trial with
 WP-1f minimized profile passes (clone3 ENOSYS, candidate SHA ok,
 165531-owned, teardown 0.05 s); lab eval not used (workspace mount blocked).
-Validator recomputes manifest/scan/trial. Lint exit 0. Uncommitted.
+Validator recomputes manifest/scan/trial. Lint exit 0. Committed as cd3f63d.
 
 #### WP-1f seccomp-minimization execution — 2026-12-11
 
@@ -4873,7 +5002,7 @@ netns-block in probe) — restored in recommended profile. Recommended
 canonical sha256 `4d3230dc…` (from `ecae3b49…`), re-trial clean
 (Seccomp 2, clone3 ENOSYS, candidate SHA ok). Empirical for synthetic flow
 only; report53 records limits. Validator recomputes hashes/counts. Lint
-exit 0. Uncommitted.
+exit 0. Committed as e763f0e.
 
 #### WP-2b-3 workspace-validation execution — 2026-12-11
 
@@ -4887,7 +5016,7 @@ typecheck exit 0; full suite **216 pass/0 fail**, coverage 94.78%/91.14%;
 drill/audit/diff-check exit 0. Lab pass-path BLOCKED: 2 GiB image present
 but unmounted; udisks loop-setup fails (no controlling terminal/polkit),
 sudo needs password — exact errors in report52; eval fails ENOENT at mount
-creation. No claim waived. Uncommitted.
+creation. No claim waived. Committed as d609685.
 
 #### WP-1e package-refresh execution — 2026-12-11
 
@@ -4900,7 +5029,7 @@ deb12u3, zlib deb12u1). New manifest `29fbdfc8…` (3286 files, apt state
 included — hygiene note). Rescan same frozen DB (age ~4 h): 256→205,
 CRITICAL 1/HIGH 8, **0 fixable** remaining. Driver lab eval on upgraded
 rootfs passes (SHA ok, 165531-owned, stopped). Validator recomputes
-manifest/scan/bun hashes. No policy adopted. Uncommitted.
+manifest/scan/bun hashes. No policy adopted. Committed as f766869.
 
 #### WP-1d package-base execution — 2026-12-11
 
@@ -4912,7 +5041,7 @@ host CA bundle. Rootfs manifest (3267 files) `e5a88746…`. Rescan with WP-1c
 frozen DB: Debian 12.15, 256 vulns (CRITICAL 1, HIGH 24, MEDIUM 115, LOW 99,
 UNKNOWN 17; 51 fixable) — full list in report50, no policy adopted. Driver lab
 eval on new rootfs passes (candidate SHA ok, 165531-owned, stopped, no leaf).
-Validator recomputes blob/rootfs/scan hashes. Uncommitted.
+Validator recomputes blob/rootfs/scan hashes. Committed as 3ed45c0.
 
 #### WP-1c vulnerability-scan execution — 2026-12-11
 
@@ -4924,7 +5053,7 @@ metadata v2 UpdatedAt 2026-12-11T07:12Z, DownloadedAt 11:21Z, db sha256
 config, full inventory): exit 0, `Results: []`, 0 language files — **zero
 coverage** (no package inventory/os-release in rootfs), recorded as such in
 report49; no clean-image claim, no acceptance policy adopted. Validator
-recomputes binary/DB/scan hashes and counts. Lint exit 0. Uncommitted.
+recomputes binary/DB/scan hashes and counts. Lint exit 0. Committed as ccc72c4.
 
 #### WP-2b-2 direct driver execution — 2026-12-11
 
@@ -4942,7 +5071,7 @@ Verification: targeted runner-direct+domains 36 pass; lint exit 0 (43 files);
 typecheck exit 0; full suite **215 pass/0 fail** (was 210), coverage
 94.78%/91.06% (driver lab-only branches uncovered portably — recorded, not
 waived); drill/audit exit 0. Ext4 workspace-mount validation
-not ported (recorded gap). Uncommitted.
+not ported (recorded gap). Committed as 4e9c05a.
 
 #### WP-2b-1 bundle builder execution — 2026-12-11
 
@@ -4955,7 +5084,7 @@ bundle writes, store/schema/index changes. Verification: targeted
 runner-direct+domains 31 pass; lint exit 0 (41 files); typecheck exit 0;
 full suite **210 pass/0 fail** (was 208), coverage 96.26%/92.27%; drill and
 `bun audit` exit 0; diff-check exit 0. Gitleaks absent — none claimed.
-Uncommitted.
+Committed as 9367e34.
 
 #### WP-2a store profile-v2 execution — 2026-12-11
 
@@ -4970,7 +5099,7 @@ Verification: targeted domains 29 pass; `bun run lint` exit 0; `tsc --noEmit`
 exit 0; full `bun test --coverage` **208 pass/0 fail** (was 203; +5 tests),
 coverage 95.88% funcs / 91.76% lines; drill exit 0; `bun audit` exit 0 (14
 packages); `git diff --check` exit 0. Gitleaks absent — none claimed. No
-driver/lab/host contact; ADR-031 stays Proposed. Uncommitted.
+driver/lab/host contact; ADR-031 stays Proposed. Committed as e2dfa67.
 
 #### WP-1b seccomp execution — 2026-12-11
 
@@ -4982,7 +5111,7 @@ WP-1a rootfs, UID 65532: control Seccomp 0 clone3 EINVAL(22); profiled
 Seccomp 2 clone3 ENOSYS(38); normal flow, candidate SHA, heartbeat, teardown
 0.050 s identical. `ptrace` is allowed by this profile (first probe result,
 replaced). No scanner/code/schema/host change. Validator/lint/diff-check
-exit 0. Uncommitted.
+exit 0. Committed as a46c367.
 
 #### WP-1a provenance/rootfs execution — 2026-12-11
 
@@ -5001,7 +5130,7 @@ bundle). UID-65532 crun trial: exact uid/gid_map readback
 (`0→1000, 65532→165531`), candidate host-owned 165531 mode640 SHA-verified
 via default ACL, tmpfs needs `mode=1777`, teardown 0.051 s. No scanner/
 seccomp/WP-2 work; no host keyring/package changes. Validator/lint/
-diff-check exit 0 (see below). Uncommitted.
+diff-check exit 0 (see below). Committed as 956a227.
 
 #### WP-0b spike execution — 2026-12-11
 
@@ -5016,7 +5145,7 @@ Not proven: 65532 ACL mapping (worker UID 0), seccomp profile (none set),
 `--systemd-cgroup`, observer generation identity, DB fence, WP-1 artifact.
 Verification: validator exit 0 against retained `results.json`; lint and
 `git diff --check` exit 0; no leftover leaves/repo spike files. App gates
-N/A (no repo code); Gitleaks absent, none claimed. Uncommitted.
+N/A (no repo code); Gitleaks absent, none claimed. Committed as 6e0fb70.
 
 #### Readiness-concerns execution — 2026-12-11
 
@@ -5032,7 +5161,7 @@ disk writes); deferred allowlisted egress. Verification:
 `bun run lint` exit 0; `python3 -I -B /tmp/opencode/loom-readiness/validate.py`
 exit 0; `git diff --check` exit 0. Typecheck/tests/drill/audit N/A (docs);
 Gitleaks absent, none claimed. No spike/code/schema/install/launch or status
-change. Uncommitted.
+change. Committed as 6a9ef2d.
 
 #### WP-0a feasibility-check execution — 2026-12-11
 

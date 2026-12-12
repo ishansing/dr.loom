@@ -234,9 +234,11 @@ function directFixture() {
 		},
 	};
 	const fakeSpawn = (mode: string) => () => {
-		mkdirSync(leaf, { recursive: true });
-		writeFileSync(join(leaf, "cgroup.events"), "populated 1\nfrozen 0\n");
-		writeFileSync(join(leaf, "cgroup.kill"), "");
+		if (mode !== "no-leaf") {
+			mkdirSync(leaf, { recursive: true });
+			writeFileSync(join(leaf, "cgroup.events"), "populated 1\nfrozen 0\n");
+			writeFileSync(join(leaf, "cgroup.kill"), "");
+		}
 		const proc = Bun.spawn(
 			[
 				process.execPath,
@@ -253,21 +255,33 @@ function directFixture() {
 				},
 			},
 		);
+		let acted = false;
+		const act = () => {
+			if (acted) return;
+			acted = true;
+			clearInterval(watcher);
+			let killed = false;
+			try {
+				killed = readFileSync(join(leaf, "cgroup.kill"), "utf8").trim() === "1";
+			} catch {}
+			if (killed && mode === "recreate-leaf") {
+				rmSync(leaf, { recursive: true, force: true });
+				mkdirSync(leaf, { recursive: true });
+				writeFileSync(join(leaf, "cgroup.kill"), "");
+			}
+			try {
+				writeFileSync(join(leaf, "cgroup.events"), "populated 0\nfrozen 0\n");
+			} catch {}
+		};
 		const watcher = setInterval(() => {
 			try {
 				if (readFileSync(join(leaf, "cgroup.kill"), "utf8").trim() === "1") {
 					proc.kill("SIGKILL");
-					writeFileSync(join(leaf, "cgroup.events"), "populated 0\nfrozen 0\n");
-					clearInterval(watcher);
+					act();
 				}
 			} catch {}
 		}, 20);
-		void proc.exited.then(() => {
-			clearInterval(watcher);
-			try {
-				writeFileSync(join(leaf, "cgroup.events"), "populated 0\nfrozen 0\n");
-			} catch {}
-		});
+		void proc.exited.then(act);
 		return proc as unknown as DirectProcess;
 	};
 	const readyReal = () => {
@@ -340,6 +354,23 @@ test("direct driver happy path: candidate, stopped, unqualified unknown recorded
 	expect(
 		readFileSync(join(f.base, "sysfs/loom-direct-leaf/cgroup.events"), "utf8"),
 	).toContain("populated 0");
+	f.cleanup();
+});
+
+test("direct driver recreated leaf never counts as stopped", async () => {
+	const f = directFixture();
+	const result = await f.run("recreate-leaf");
+	expect(result.stopped).toBe(false);
+	expect(result.failure).toBe("cleanup");
+	f.cleanup();
+});
+
+test("direct driver missing leaf never counts as stopped (anchor mandatory)", async () => {
+	const f = directFixture();
+	const result = await f.run("no-leaf");
+	expect(result.stopped).toBe(false);
+	expect(result.failure).toBe("cleanup");
+	expect(result.candidate).toBeNull();
 	f.cleanup();
 });
 

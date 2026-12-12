@@ -1,0 +1,87 @@
+# P2 — WP-2b-7 anchored stop proof + controller-loss spike
+
+Slice **2026-12-12**, executing owner-approved G2-closure plan steps 1–2.
+Artifacts rebuilt from recorded pins after `/tmp/opencode` loss:
+
+- Rootfs: `scripts/build-direct-rootfs.ts` with Bun 1.4.4 binary
+  SHA-256 `10702245766b225e70bbf6235fd6b47214fd94b4760d00ffaed8ab0df57ac235`
+  (re-downloaded; hash matches WP-1a pin). Rebuilt manifest
+  `9f233466951cdfc0f2ed25326a1c71e1c579386a0a262adbd4246dd5132f61e9`
+  — byte-identical to WP-1h across days.
+- Seccomp: regenerated from Docker v24.0.7 `default.json` (pinned commit,
+  SHA-256 `5e799429…` verified), WP-1b cap-resolution adaptation reproduced
+  canonical hash `ecae3b49…` (17 groups), WP-1f removals reproduced
+  `4d3230dc…` (5 groups). Generator preserved at
+  `research/pi/probes/p2-direct-controller-loss/regen-seccomp.py`.
+
+## Step 1 — WP-2b-7 anchored stop proof (code)
+
+`src/runner-direct.ts`: leaf anchoring is now mandatory for every spawn
+(no pathname fallback). Anchor acquisition polls briefly after creation
+(crun may create the leaf just after spawn returns); failure aborts to
+`cleanup` with no stop proof. All leaf I/O (`cgroup.events` reads,
+`cgroup.kill` writes) goes through the held dirfd via
+`/proc/self/fd/<fd>/…`; only the identity-guarded `rmdir` uses the
+pathname, and `rmdir` is cosmetic cleanup, never proof. Test-first:
+`no-leaf` fake red (`stopped=true`) → green; recreated-leaf and happy
+paths unchanged. Targeted 11/11; full gates in SPEC execution record.
+
+**Lab eval re-run BLOCKED in this session:** the 2 GiB workspace image
+mount needs interactive polkit or passwordless sudo; neither is available
+here (`sudo -n` → password required, `udisksctl` →
+`NotAuthorizedCanObtain`, user-namespace `losetup` → permission denied).
+No pass claimed for the WP-2b-7 revision. Owner terminal commands:
+
+```bash
+sudo losetup -f --show ~/.local/share/loom-lab/workspace-2g.img
+sudo mount -o rw,nosuid,nodev /dev/loop0 /run/media/$USER/loom-workspace
+LOOM_LAB_DIRECT_ROOTFS=/tmp/opencode/wp1h/rootfs \
+LOOM_LAB_DIRECT_SECCOMP=/tmp/opencode/seccomp/profile-rec.json \
+LOOM_LAB_DIRECT_STATE=/tmp/opencode/wp1h/lab \
+LOOM_LAB_WORKSPACE_MOUNT=/run/media/$USER/loom-workspace \
+LOOM_LAB_WORKSPACE_IMAGE=$HOME/.local/share/loom-lab/workspace-2g.img \
+LOOM_LAB_DIRECT_ROOTFS_SHA256=9f233466951cdfc0f2ed25326a1c71e1c579386a0a262adbd4246dd5132f61e9 \
+LOOM_LAB_DIRECT_SECCOMP_SHA256=4d3230dc6a11ce195e6659118816b236a66d2775ec1616b79a4bb962b8cdaa7c \
+bun tests/evals/runner-direct.ts
+```
+
+## Step 2 — controller-loss spike (mechanism proof)
+
+Harness: `research/pi/probes/p2-direct-controller-loss/` (`driver-a.ts`
+admits/builds/spawns a real crun domain whose init ignores SIGTERM and
+spawns a detached descendant; records leaf dev+ino to a JSON file;
+`recover.py` reopens cross-process). Runs 2026-12-12, this host:
+
+| Run | Controller fate | Recovery observation |
+| --- | --- | --- |
+| 1 | driver `-9` | leaf still `populated 1`; recovery kill via fd drained it; crun (orphaned client) removed the leaf before the script's final stat (script error, evidence `leaf exists` after) |
+| 2 | driver `-9` | `{"identityMatch":true,"populatedBefore":1,"populatedAfter":null,"leafPathAfter":"missing (removed by crun on exit)"}` — orphaned crun client removed the leaf before a `0` poll landed |
+| 3 | driver **and** crun client `-9` | `{"identityMatch":true,"populatedBefore":1,"populatedAfter":0,"pathStillSameGeneration":true,"rmdir":"ok"}` — drain to `populated 0` directly observed on the anchored fd; `crun delete --force` rc 0; no leftover leaf |
+
+Findings:
+
+- Generation identity (dev+ino) survives controller death and can be
+  re-established cross-process; kill + empty-proof then operate on the
+  anchored generation only. This is the mechanism a persisted-identity
+  recovery path needs.
+- When the crun client survives, it removes the cgroup on container exit;
+  an anchored reader then sees the events file vanish, not `populated 0`.
+  Recovery must treat "leaf gone + client known-exited" separately from
+  "anchored populated 0" — both observed here.
+- **Gap (next slice, not this spike):** dev+ino is not yet persisted in
+  the Loom store (driver holds it only in memory; the spike persisted it
+  in a side file). A direct-profile recovery verb must record identity at
+  `started`, refuse on mismatch/absence, and never reuse the workspace
+  while generation state is unresolved. Startup audit already fences
+  unknown domains; no fence release is claimed here.
+- Contract limits carry over (observer contract §4): `populated 0` is
+  this-subtree-has-no-live-tasks at observation time; migration/repopulation
+  are not excluded. No pidfd witness is used — the leaf is the generation.
+
+## Disposition
+
+Step 1 code complete and portable-green; real-crun lab pass for this
+revision remains blocked on the interactive mount (above), not waived.
+Step 2 mechanism proven at spike level on this host; store persistence +
+recovery verb, headless/production-host qualification, and the roadmap's
+provider steps remain open. G2 unchanged.

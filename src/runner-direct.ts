@@ -1,7 +1,10 @@
 import { createHash } from "node:crypto";
 import {
 	closeSync,
+	constants,
 	existsSync,
+	fstatSync,
+	lstatSync,
 	mkdirSync,
 	openSync,
 	readdirSync,
@@ -525,35 +528,51 @@ export async function runDirectDomain(
 	let exitCode: number | null = null;
 	let exitPromise: Promise<number> | null = null;
 	let createdRecorded = false;
+	let leafAnchor: { fd: number; dev: bigint; ino: bigint } | null = null;
 	let candidate: DirectCandidate | null = null;
 	let failure: string | null = null;
 	let stopped = false;
 
+	// All leaf I/O goes through the held dirfd, never the pathname: a
+	// recreated leaf is a different generation and must not be read/killed.
+	const leafPath = (name: string): string | null =>
+		leafAnchor ? `/proc/self/fd/${leafAnchor.fd}/${name}` : null;
 	const populated = (): number | null => {
+		const path = leafPath("cgroup.events");
+		if (!path) return null;
 		try {
-			for (const row of readFileSync(
-				join(leafDir, "cgroup.events"),
-				"utf8",
-			).split("\n")) {
+			for (const row of readFileSync(path, "utf8").split("\n")) {
 				if (row.startsWith("populated")) return Number(row.split(/\s+/)[1]);
 			}
 		} catch {}
 		return null;
 	};
-	const killLeaf = (): void => {
+	const leafIdentityIntact = (): boolean => {
+		if (!leafAnchor) return false;
 		try {
-			writeFileSync(join(leafDir, "cgroup.kill"), "1");
+			const now = lstatSync(leafDir, { bigint: true });
+			return now.dev === leafAnchor.dev && now.ino === leafAnchor.ino;
+		} catch {
+			return false;
+		}
+	};
+	const killLeaf = (): void => {
+		const path = leafPath("cgroup.kill");
+		if (!path) return;
+		try {
+			writeFileSync(path, "1");
 		} catch {}
 	};
 	const waitLeafEmpty = async (ms: number): Promise<boolean> => {
+		if (!leafAnchor) return false;
 		const deadline = Date.now() + ms;
 		while (Date.now() < deadline) {
-			if (!existsSync(leafDir)) return true;
-			const value = populated();
-			if (value === 0) return true;
+			// populated 0 on the anchored generation is the proof, whatever
+			// the pathname now holds; anything else stays inconclusive.
+			if (populated() === 0) return true;
 			await sleep(25);
 		}
-		return !existsSync(leafDir) || populated() === 0;
+		return populated() === 0;
 	};
 	const recordUnknown = (): DomainRecord => {
 		const recorded = recordDomainObservation(db, domain.domainId, {
@@ -616,6 +635,21 @@ export async function runDirectDomain(
 			evidenceRef: "trace:direct-created",
 		});
 		createdRecorded = true;
+		// Anchor is mandatory: crun may create the leaf just after spawn
+		// returns, so poll briefly; no anchor means no stop proof, ever.
+		for (let attempt = 0; attempt < 50 && !leafAnchor; attempt++) {
+			try {
+				const fd = openSync(
+					leafDir,
+					constants.O_RDONLY | constants.O_DIRECTORY | constants.O_NOFOLLOW,
+				);
+				const st = fstatSync(fd, { bigint: true });
+				leafAnchor = { fd, dev: st.dev, ino: st.ino };
+			} catch {
+				await sleep(20);
+			}
+		}
+		if (!leafAnchor) throw new DirectLaunchError("cleanup");
 		recordDomainObservation(db, domain.domainId, {
 			kind: "started",
 			evidenceRef: "trace:direct-started",
@@ -809,11 +843,8 @@ export async function runDirectDomain(
 					proc.kill("SIGKILL");
 					await Promise.race([exitPromise, sleep(1000)]);
 				}
-				let empty = !existsSync(leafDir);
-				if (!empty) {
-					killLeaf();
-					empty = await waitLeafEmpty(3000);
-				}
+				killLeaf();
+				const empty = await waitLeafEmpty(3000);
 				stopped = exited && empty;
 				if (!failure && !stopped) failure = "cleanup";
 				else if (!failure && stopped && !candidate && exitCode !== 0)
@@ -833,12 +864,20 @@ export async function runDirectDomain(
 						);
 					} catch {}
 				}
-				try {
-					rmdirSync(leafDir);
-				} catch {}
+				if (leafIdentityIntact()) {
+					try {
+						rmdirSync(leafDir);
+					} catch {}
+				}
 			} catch {
 				failure ??= "cleanup";
 				stopped = false;
+			}
+			if (leafAnchor) {
+				try {
+					closeSync(leafAnchor.fd);
+				} catch {}
+				leafAnchor = null;
 			}
 		}
 		try {

@@ -302,6 +302,15 @@ modified. Rollback is the rootless setuptool uninstall plus removal of only the
 user-level unit/binaries/context and the workspace image/loop mount; never touch
 the rootful daemon.
 
+**Amendment — 2026-12-11 (direct-crun P2 profile):** Owner accepted ADR-031
+and amends this profile: rootless Docker remains the fallback/legacy adapter,
+and direct rootless `crun` + cgroup v2 (offline profile, network none) is the
+primary P2 direct-domain profile, subject to the WP-2b-3 lab pass-path and
+the scan acceptance policy recorded in ADR-031's acceptance record. This
+amendment does not qualify any production host, waive the workspace-cap /
+mount-preflight requirements above (now enforced for direct spawns too), or
+close G2.
+
 ## [ADR-007] - 2026-10-22 (P0 framework baseline proposal)
 
 **Title:** Retain and revalidate the existing framework pin for the first small fix.
@@ -2949,7 +2958,7 @@ headless CI, `65532 -> 165531` ACLs, `bwrap` seccomp/swap parity, pre-unpacked
 rootfs, and 100 ms heartbeat latency under disk I/O. ADR-006/031 statuses, code,
 installs and G2 unchanged; spike needs separate owner approval.
 
-****************************WP-2b-4 artifact pinning — 2026-12-11:** driver preflight now binds launch
+**WP-2b-4 artifact pinning — 2026-12-11:** driver preflight now binds launch
 to admitted bytes: `directRootfsManifest` (regular files only, path-part
 order — verified byte-equal to WP-1g evidence hash `6883facd…` on the real
 rootfs) must equal `artifactDigest`, and optional `seccompSha256` must equal
@@ -2957,7 +2966,53 @@ the canonical-JSON hash; mismatch fails `preflight` before admission.
 Test-first (tamper/wrong-pin red → green); lab eval updated to compute real
 pins (pass-path still mount-blocked). No schema change.
 
-********Decision brief — 2026-12-11:** consolidated WP-0/WP-1/WP-2 evidence into
+****WP-2b-7 anchored stop proof + G2 packet — 2026-12-12:** owner approved the
+G2-closure plan (steps 1–4). WP-2b-6 pathname fallback removed: anchoring
+mandatory, leaf I/O only via held dirfd, unanchorable → `cleanup`/never
+stopped, identity-guarded rmdir only (report57). Controller-loss spike
+(run 3): after driver+crun-client `-9`, cross-process recovery verified
+dev+ino, killed via anchored fd, observed `populated 0`, rmdir ok; runs 1–2
+record the orphaned-crunk self-cleanup variant. Gap: dev+ino not yet
+persisted in store (next slice). Fresh rescan 2026-12-12 (DB valid to
+2026-12-13T01:13Z): 205 findings, 0 fixable, same 9 named exceptions —
+Decision 1 policy holds until NextUpdate. Lab eval re-run BLOCKED
+(interactive mount unavailable in agent session; commands in report57).
+Report58 maps roadmap P2 to evidence/blockers; G2 unchanged, step-8
+provider runs need separate authorization or gate-text revision.
+
+**WP-2b-6 retained leaf identity — 2026-12-11:** driver stop proof now anchors
+the cgroup leaf at creation (held dirfd, dev+ino via `fstat`); a recreated or
+missing anchored leaf never counts as stopped and is never `rmdir`'d/killed
+by the driver (mismatch → `cleanup` failure, domain stays fenced unknown).
+Test-first recreated-leaf fake (red: stopped=true → green), full suite 218
+pass; pinned lab eval re-run on real crun passes identically (mount via sudo
+losetup, cleaned up after). Observer-contract pidfd generation proof remains
+the fuller form for production profiles.
+
+**WP-2b-3 lab pass — 2026-12-11:** owner enabled passwordless sudo; agent
+mounted the 2 GiB workspace image (`/dev/loop0`, ext4 rw/nosuid/nodev) and ran
+the pinned lab eval to completion: `failure:null, stopped:true,
+candidateShaOk:true`, candidate owned 165531:165531, events mirror Docker
+semantics, no leftover leaf (report52 pass addendum). Eval workspace dir
+removed; mount/loop cleanly detached afterward. The WP-2b-3 condition on
+ADR-031 acceptance below is therefore discharged on this host profile.
+
+**Scan acceptance policy (owner Decision 1, Option 2) — 2026-12-11:** Owner
+adopts Option 2 from report56 for the WP-1h artifact (rootfs manifest
+`9f233466…`): (a) zero-fixable rule — any fixable CRITICAL/HIGH in the current
+frozen-DB scan blocks qualification; (b) named unfixed exceptions tied to
+that manifest: CRITICAL CVE-2023-45853 (zlib1g) and HIGH CVE-2026-41992
+(gzip), CVE-2026-54369 (libacl1), CVE-2026-16742 (libsystemd0, libudev1),
+CVE-2025-69720 (libtinfo6, ncurses-base, ncurses-bin), CVE-2026-9538
+(perl-base) — 9 findings across 6 CVE IDs; (c) freshness — evidence is valid
+only while the DB is within its NextUpdate at use time; mandatory rescan at
+review date **2027-01-11** or earlier when any named CVE gains a fix or the
+base is refreshed; (d) boundary — synthetic/offline P2 qualification only,
+not untrusted production runtime; (e) future Bun upgrades require a
+re-pinned GPG fingerprint corroborated in official sources (Robobun key
+`F3DCC08A…` expired 2026-12-11). No clean-image claim.
+
+**Decision brief — 2026-12-11:** consolidated WP-0/WP-1/WP-2 evidence into
 [report56](research/pi/56-p2-adr031-decision-brief.md) for the two remaining
 owner decisions (scan acceptance policy for the 205-finding/0-fixable
 artifact; ADR-031 acceptance sequencing) plus the interactive workspace-mount
@@ -3166,9 +3221,11 @@ unavailable) and are limitations, not passes. Local verification used Bun
 
 **Title:** Bypass upstream Docker/Bun blockers via direct-child R-15 sandbox and GPG-signed Bun artifact.
 
-**Status:** Proposed — documented for implementation planning; owner approval
-and WP-0 spike evidence required before superseding/amending ADR-006 or editing code.
-(Rationale corrected 2026-12-11 per WP-0a/report45; still Proposed.)
+**Status:** Accepted — owner accepted 2026-12-11 (Decision 2; see acceptance
+record below) with ADR-006 amended for the direct-crun P2 profile (Docker
+kept as fallback). Acceptance records WP-0/WP-1/WP-2 implementation evidence;
+it does not by itself qualify any host profile or close G2 (WP-2b-3 lab
+pass-path discharged separately, see acceptance record).
 
 **Context & Problem Statement:** P2 native admission and `G2` remain blocked
 across three external dependencies: [Bun #50322](https://github.com/oven-sh/bun/issues/50322)
@@ -3200,9 +3257,10 @@ deployment policy mandates `dockerd`. Direct-child spawning removes the Docker
 HTTP/upgrade transport (`Bun #50322`) and the `dockerd -> containerd` hop
 (`Moby #54399`) by construction. WP-0a found no pidfd-from-birth in Bun's public
 spawn API, so supervision identity is a cgroup leaf placed before exec — a
-locator only, requiring retained-handle/subtree proof (report45). Quiescence,
-GPG key pinning and artifact provenance remain to be proven by WP-0b/WP-1;
-this Proposed record claims neither.
+locator only, requiring retained-handle/subtree proof (report45). WP-0b/WP-1
+subsequently proved spike mechanics, GPG pinning (WP-1a) and pinned-artifact
+provenance; driver quiescence rests on proc-exit + subtree-populated proof
+(WP-2b-2), with retained-generation identity as recorded remaining work.
 
 **Consequences & Tech Debt:** Existing `src/runner.ts` / `src/runner-launch.ts`
 rootless Docker tests remain preserved behind the `DomainBackend` seam until
@@ -3211,3 +3269,14 @@ cgroup v2 delegation, `firecracker`/`crun`) and a passing spike are prerequisite
 before `src/` refactoring. No runtime, schema, dependency, or `G2` state is
 changed by this Proposed record; performance/latency impact is not measured.
 Owner: project owner decides WP-0 authorization; developer owns spike/implementation.
+
+**Acceptance record — 2026-12-11:** Owner accepted this ADR (Decision 2) and
+amended ADR-006 for the direct-crun P2 profile (Docker retained as fallback).
+Evidence: reports45–55 (feasibility, spike, provenance, seccomp, scans,
+refresh, hygiene, reproducible build) and WP-2a/2b implementation (store v2,
+builder, driver, artifact + lab-eval pinning). WP-2b-3 lab pass-path PASSED
+2026-12-11 later same day (report52 addendum: mounted ext4 workspace,
+pinned lab eval green, candidate 165531-owned); scan acceptance per the
+owner Decision 1 policy recorded above. G2 remains open; retained-generation
+identity, real-workload seccomp validation, and headless/production-host
+qualification are subsequent slices.

@@ -55,3 +55,23 @@ Validation port **implemented and fail-closed**; pass-path evidence waits on
 an interactive session that can authorize the loop mount (or a pre-mounted
 workspace). Until then the direct driver cannot launch real domains in this
 environment — by design, not by omission. ADR-031 stays Proposed.
+
+## Pass addendum — 2026-12-11 (later same day)
+
+Owner enabled passwordless sudo in the agent session. Mount established by
+the agent: `sudo losetup -f --show workspace-2g.img` → `/dev/loop0`;
+`sudo mount -o rw,nosuid,nodev /dev/loop0 /run/media/zeref/loom-workspace`
+(ext4, verified via findmnt). Pinned lab eval then run with
+`LOOM_LAB_DIRECT_ROOTFS=/tmp/opencode/wp1h/rootfs`,
+`LOOM_LAB_DIRECT_SECCOMP=/tmp/opencode/wp1f/profile-rec.json`, workspace
+envs, and pins `9f233466…` / `4d3230dc…`. Result verbatim:
+
+```json
+{"failure":null,"stopped":true,"candidateShaOk":true,"candidateUid":165531,"candidateGid":165531,"events":["admitted","created","started","stop-requested","stop-requested","unknown"]}
+```
+
+Exit 0, no leftover cgroup leaf. This run's workspace dir
+(`work-lFa4vE`, candidate owned 165531:165531 mode 640 via ACL) was removed;
+pre-existing `domain-*` lab dirs on the image were not touched. Mount and
+loop device were then cleanly unmounted/detached, restoring the prior
+unmounted state. **WP-2b-3 pass-path: PASS recorded.**

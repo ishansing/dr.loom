@@ -63,6 +63,11 @@ satisfied **until 2026-12-13T01:13Z**, after which any new qualification
 claim needs a rescan. Synthetic/offline qualification only — explicitly
 not untrusted production runtime.
 
+*Refresh 2026-12-12 (later):* DB `d6256f91…`, NextUpdate
+`2026-12-13T07:06:32Z` — 205 findings, 0 fixable, same 9 named exceptions
+(MEDIUM 93, UNKNOWN 14). Decision 1 validity extended to the new
+NextUpdate; scan JSON SHA-256 `b4413837…`.
+
 ## Open blockers to G2 closure (in dependency order)
 
 1. Lab eval re-run for the WP-2b-7 revision (interactive workspace mount;

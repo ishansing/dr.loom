@@ -82,6 +82,17 @@ Findings:
   this-subtree-has-no-live-tasks at observation time; migration/repopulation
   are not excluded. No pidfd witness is used — the leaf is the generation.
 
+## Headless-sessionless addendum — 2026-12-12 (blocker 3 partial)
+
+Same spike under `setsid env -i` (minimal PATH/USER/HOME + SPIKE_* only, no
+controlling terminal, driver tty `?`): launch, driver+client `-9`,
+cross-process recovery all reproduced run 3 exactly
+(`identityMatch:true, populated 1→0`, rmdir ok, crun delete rc 0, leaf
+`loom-spike-68e7ae96` dev 36 ino 9512). Boundary: still relies on the
+running user systemd manager's delegated `app.slice`; a true headless
+target needs linger/user-service provisioning and a second host —
+blocker 3 remains open beyond this sessionless evidence.
+
 ## Disposition
 
 Step 1 code complete and portable-green; real-crun lab pass for this

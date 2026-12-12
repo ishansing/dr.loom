@@ -4908,6 +4908,16 @@ pins; pass-path still mount-blocked. Verification: targeted runner-direct
 9 pass; lint exit 0 (43 files); typecheck exit 0; full suite **217 pass/0
 fail**, coverage 94.74%/91.15%; drill/audit/diff-check exit 0. Committed as 5eca0d2.
 
+#### Headless spike + scan refresh execution — 2026-12-12
+
+Owner “commit and continue” (tree was clean; `b1d42e0` already pushed).
+Blocker 3 partial: controller-loss spike reproduced run 3 under
+`setsid env -i` with no controlling terminal (report57 addendum; still
+needs user-manager linger + second host). Scan refresh: DB `d6256f91…`
+NextUpdate 2026-12-13T07:06:32Z; 205 findings, 0 fixable, same 9 named
+exceptions (MEDIUM 93/UNKNOWN 14); Decision 1 validity extended. Docs/lab
+only; blockers 1, 3–5 unchanged.
+
 #### WP-2b-8 identity-persistence/recovery execution — 2026-12-12
 
 Owner reported human review complete, directed push + continue (`dab72bf`

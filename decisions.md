@@ -2966,6 +2966,13 @@ the canonical-JSON hash; mismatch fails `preflight` before admission.
 Test-first (tamper/wrong-pin red → green); lab eval updated to compute real
 pins (pass-path still mount-blocked). No schema change.
 
+**Scan refresh + headless spike — 2026-12-12:** fresh Trivy DB
+(`d6256f91…`, NextUpdate 2026-12-13T07:06:32Z) rescan of manifest
+`9f233466…`: 205 findings, 0 fixable, same 9 named exceptions (MEDIUM
+93/UNKNOWN 14) — Decision 1 validity extended to new NextUpdate.
+Controller-loss spike also passes sessionless (`setsid env -i`, no tty);
+linger/second-host qualification remains blocker 3.
+
 **WP-2b-8 leaf identity persistence + stop-only recovery — 2026-12-12:**
 owner reported human review complete (`d888c73`/`b2b9e01` packets) and
 directed push + continue. `started` evidenceRef persists leaf dev+ino;

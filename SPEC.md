@@ -4936,6 +4936,17 @@ pins; pass-path still mount-blocked. Verification: targeted runner-direct
 9 pass; lint exit 0 (43 files); typecheck exit 0; full suite **217 pass/0
 fail**, coverage 94.74%/91.15%; drill/audit/diff-check exit 0. Committed as 5eca0d2.
 
+#### Headless workload qualification execution — 2026-12-12
+
+Report [59](research/pi/59-p2-headless-workload-qualification.md): named
+sessionless target (setsid `env -i`, no tty; Linger=no boundary recorded)
++ representative offline workload through the normal driver: exit 0,
+`failure:null, stopped:true, candidateShaOk:true`, checks
+inputWriteDenied/rootfsWriteDenied/networkDenied (ECONNREFUSED) all true,
+heartbeat descendant cleaned, no leftover leaf. Scan DB still valid to
+2026-12-13T07:06:32Z (earlier “expired” summary wording corrected).
+Blockers 3 (linger/second host), 4, 5 unchanged.
+
 #### WP-2b-9 drain-tightening + recovery-lab execution — 2026-12-12
 
 Committed `1520fe7` (230 pass). Drain-by-disappearance now requires

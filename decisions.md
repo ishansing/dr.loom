@@ -2966,6 +2966,12 @@ the canonical-JSON hash; mismatch fails `preflight` before admission.
 Test-first (tamper/wrong-pin red → green); lab eval updated to compute real
 pins (pass-path still mount-blocked). No schema change.
 
+**Headless-sessionless workload qualification — 2026-12-12:** representative
+offline workload on the named sessionless target (report59): confinement
+probes denied (input/rootfs writes, network), candidate hash-verified,
+descendant cleaned via anchored stop. Linger/second-host provisioning
+remains blocker 3; scan DB valid to 2026-12-13T07:06:32Z.
+
 **WP-2b-9 drain tightening + Loom recovery lab — 2026-12-12:** disappearance
 counts as drained only with fd-level removal evidence (ENOENT/ENODEV +
 pathname ENOENT + `(deleted)` symlink); recovery requires

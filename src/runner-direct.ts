@@ -541,9 +541,15 @@ export async function runDirectDomain(
 		const path = leafPath("cgroup.events");
 		if (!path) return null;
 		try {
-			for (const row of readFileSync(path, "utf8").split("\n")) {
-				if (row.startsWith("populated")) return Number(row.split(/\s+/)[1]);
-			}
+			// Exactly one well-formed populated line (observer contract §4);
+			// duplicates or malformed data are inconclusive, never empty.
+			const rows = readFileSync(path, "utf8")
+				.split("\n")
+				.map((r) => r.trim())
+				.filter((r) => r.startsWith("populated"));
+			if (rows.length !== 1) return null;
+			const m = /^populated ([01])$/.exec(rows[0]!);
+			return m ? Number(m[1]) : null;
 		} catch {}
 		return null;
 	};
@@ -603,6 +609,9 @@ export async function runDirectDomain(
 			containerId,
 		];
 		const env = { PATH: "/usr/local/bin:/usr/bin:/bin" };
+		// The leaf must not pre-exist: anchoring a stale generation would
+		// prove stop for the wrong domain (review R-001).
+		if (existsSync(leafDir)) throw new DirectLaunchError("cleanup");
 		try {
 			proc = options.spawnProcess
 				? options.spawnProcess(argv, { cwd: bundleDir, env })

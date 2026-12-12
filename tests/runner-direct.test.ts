@@ -270,7 +270,12 @@ function directFixture() {
 				writeFileSync(join(leaf, "cgroup.kill"), "");
 			}
 			try {
-				writeFileSync(join(leaf, "cgroup.events"), "populated 0\nfrozen 0\n");
+				writeFileSync(
+					join(leaf, "cgroup.events"),
+					mode === "dup-populated"
+						? "populated 0\npopulated 1\nfrozen 0\n"
+						: "populated 0\nfrozen 0\n",
+				);
 			} catch {}
 		};
 		const watcher = setInterval(() => {
@@ -371,6 +376,28 @@ test("direct driver missing leaf never counts as stopped (anchor mandatory)", as
 	expect(result.stopped).toBe(false);
 	expect(result.failure).toBe("cleanup");
 	expect(result.candidate).toBeNull();
+	f.cleanup();
+});
+
+test("direct driver pre-existing leaf fails closed before spawn", async () => {
+	const f = directFixture();
+	mkdirSync(join(f.base, "sysfs/loom-direct-leaf"), { recursive: true });
+	writeFileSync(
+		join(f.base, "sysfs/loom-direct-leaf/cgroup.events"),
+		"populated 1\nfrozen 0\n",
+	);
+	const result = await f.run("happy");
+	expect(result.stopped).toBe(false);
+	expect(result.failure).toBe("cleanup");
+	expect(result.candidate).toBeNull();
+	f.cleanup();
+});
+
+test("direct driver duplicate populated lines never read as empty", async () => {
+	const f = directFixture();
+	const result = await f.run("dup-populated");
+	expect(result.stopped).toBe(false);
+	expect(result.failure).toBe("cleanup");
 	f.cleanup();
 });
 

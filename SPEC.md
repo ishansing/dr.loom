@@ -1934,8 +1934,10 @@ WP-2b-7 security: anchor acquisition polls briefly after creation (crun may
 create the leaf just after spawn returns); failure aborts to cleanup with
 no pathname kill/stop proof. Leaf events/kill I/O uses the held dirfd via
 `/proc/self/fd/<fd>/…`, so a recreated pathname is never read or signalled;
-only the identity-guarded `rmdir` still uses the pathname (cosmetic removal,
-never proof). Supersedes WP-2b-6 best-effort fallback.
+only an identity-checked (non-atomic check-then-remove) `rmdir` still uses
+the pathname — cosmetic cleanup, never proof (review R-002). A pre-existing
+leaf before spawn fails closed (review R-001, post-review remediation).
+Supersedes WP-2b-6 best-effort fallback.
 
 WP-2b-6 security: generation mismatch (dev/ino) or missing anchored leaf
 keeps the domain fenced as unknown; driver never rmdirs a mismatched leaf.
@@ -4877,6 +4879,18 @@ pins; pass-path still mount-blocked. Verification: targeted runner-direct
 9 pass; lint exit 0 (43 files); typecheck exit 0; full suite **217 pass/0
 fail**, coverage 94.74%/91.15%; drill/audit/diff-check exit 0. Committed as 5eca0d2.
 
+#### G2 packet review + remediation execution — 2026-12-12
+
+Ishan-reviewer report on `d888c73f8ca533b2768c655a4afd88809033be93` (CI run
+48947839254 success) persisted at
+`research/reviews/2026-12-12-p2-g2-packet-d888c73.md` (+ parent pinning
+record, R-005): **READY FOR HUMAN REVIEW**, human disposition PENDING, no
+Critical/High. Post-review remediation in this follow-up (unreviewed,
+awaiting Ishan): R-001 pre-spawn leaf-absence fail-closed, R-003 strict
+exactly-one `populated` parsing (both test-first red→green), R-002
+non-atomic-rmdir wording, R-004 observer §§1–3 disposition row in report58,
+R-005 row-7 revision qualifier. Blockers 1–6 unchanged.
+
 #### G2 packet + spike + rescan execution — 2026-12-12
 
 Reports [57](research/pi/57-p2-wp2b7-controller-loss-spike.md) (WP-2b-7 +
@@ -4904,7 +4918,7 @@ sudo, absent in this session (sudoers grant from 2026-12-11 not present;
 udisksctl NotAuthorizedCanObtain; unshare losetup denied) — exact owner
 commands in report57; no pass claimed. Rootfs rebuilt byte-identical
 (manifest `9f233466…`); seccomp profiles regenerated hash-exact
-(`ecae3b49…`/`4d3230dc…`). Uncommitted at record time.
+(`ecae3b49…`/`4d3230dc…`). Committed as `d888c73`; CI run 48947839254 success.
 
 #### WP-2b-6 retained-identity execution — 2026-12-11
 

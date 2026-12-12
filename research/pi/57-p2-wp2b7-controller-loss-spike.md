@@ -21,8 +21,9 @@ Artifacts rebuilt from recorded pins after `/tmp/opencode` loss:
 (crun may create the leaf just after spawn returns); failure aborts to
 `cleanup` with no stop proof. All leaf I/O (`cgroup.events` reads,
 `cgroup.kill` writes) goes through the held dirfd via
-`/proc/self/fd/<fd>/…`; only the identity-guarded `rmdir` uses the
-pathname, and `rmdir` is cosmetic cleanup, never proof. Test-first:
+`/proc/self/fd/<fd>/…`; only an identity-checked (non-atomic
+check-then-remove) `rmdir` uses the pathname — cosmetic cleanup, never
+proof (review R-002). Test-first:
 `no-leaf` fake red (`stopped=true`) → green; recreated-leaf and happy
 paths unchanged. Targeted 11/11; full gates in SPEC execution record.
 

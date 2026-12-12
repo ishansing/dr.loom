@@ -17,12 +17,12 @@ disabled; no credential, allowance, spend or production effect.
 | # | Requirement | Evidence | State |
 | --- | --- | --- | --- |
 | 1 | Remap T-08–T-11 to runtime decision | P2 kickoff + contracts; ADR-031 Accepted, ADR-006 amended (direct-crun primary, Docker fallback) | Done (governance) |
-| 2 | External supervisor, identity-bound IPC; no writable ledger/host state/credentials in domain | Store/leases outside container; ro rootfs+input mounts; capped ext4 workspace (2 GiB image, host-enforced); lab pass 2026-12-11 (pre-WP-2b-7 revision). **2026-12-12 re-run blocked: interactive mount unavailable in agent session** (report57) | Partial — re-run owed |
+| 2 | External supervisor, identity-bound IPC; no writable ledger/host state/credentials in domain | Store/leases outside container; ro rootfs+input mounts; capped ext4 workspace (2 GiB image, host-enforced); pinned lab eval passes at current revision on this host (report57 lab addendum) | Satisfied for named offline profile |
 | 3 | Default-deny egress; approved provider access; verified callable inventory | Direct profile: network-none namespace (offline). Allowlisted egress undecided (`pasta` present, `slirp4netns` absent locally). Provider access: none, by constraint | Partial — egress + provider steps open |
 | 4 | Owned semantic operations, final-payload checks every dispatch | Framework core (P1/G1 synthetic scope); direct driver speaks bounded ready/candidate/stop protocol only | Partial — not re-proven for direct profile |
 | 5 | Fail-closed output paths before exposure/persistence | Driver: bounded frames/output, strict protocol, candidate withheld on any failure; host-side hash verification in lab eval | Partial |
-| 6 | Cancellation, background-work inventory, domain cleanup; no workspace reuse with old writers | WP-2b-7 anchored stop proof (mandatory dirfd anchor, fd-only leaf I/O, fail-closed `cleanup`); controller-loss spike (report57 run 3: cross-process identity + drain to `populated 0`); startup audit fences unknown. **Gap:** leaf dev+ino not yet persisted in store; no direct-profile recovery verb | Partial — persistence slice owed |
-| 7 | Candidate artifacts + minimal outer verifier, hash-bound | Candidate SHA-256 proposed in-band, verified host-side against workspace file (lab eval `candidateShaOk`); model `done` cannot approve | Proven at synthetic/lab scale (lab evidence pre-WP-2b-7; current revision portable-only, blocker 1) |
+| 6 | Cancellation, background-work inventory, domain cleanup; no workspace reuse with old writers | WP-2b-7/9 anchored stop proof (mandatory dirfd anchor, fd-only leaf I/O, anchoredRemoval drain evidence, fail-closed `cleanup`); leaf dev+ino persisted at `started` (WP-2b-8); stop-only `recoverDirectDomain` exercised on real crun after driver kill (report57); startup audit fences unknown; recovery never releases fence (workspace non-reusable while unresolved) | Satisfied as mechanism on named profile |
+| 7 | Candidate artifacts + minimal outer verifier, hash-bound | Candidate SHA-256 proposed in-band, verified host-side against workspace file (lab eval `candidateShaOk`, current revision); model `done` cannot approve | Proven at synthetic/lab scale (current revision) |
 | — | Kernel observer contract (`docs/p2-kernel-observer-test-contract.md`) | §4 `populated` semantics adopted (anchored-fd reads; disappeared/replaced = inconclusive, never synthesized empty; migration/repopulation not excluded). §§1–3 native Docker admission (daemon/containerd association, pidfd/proc/starttime binding, `quiescenceQualified:false`, no `stopped` field) are **not applicable and not claimed** under the ADR-031 direct-crun profile; no pidfd witness is used (leaf is the generation); production quiescence is not claimed — domains always terminate `unknown` | Disposition recorded (review R-004) |
 | 8 | Declared provider vs isolated fixture, then representative repo | Not executed — live providers disabled in this workstream | **Open — blocks G2 under current roadmap text** |
 
@@ -52,31 +52,29 @@ disabled; no credential, allowance, spend or production effect.
 
 Rootfs manifest `9f233466…` (rebuilt 2026-12-12, byte-identical);
 seccomp `4d3230dc…` (regenerated, hash-verified). Fresh Trivy 0.77.0
-rescan 2026-12-12 (DB SHA-256 `128919c3…`, `NextUpdate
-2026-12-13T01:13:03Z`): **205 findings, 0 fixable** — CRITICAL 1
+rescan 2026-12-12 refreshed (DB SHA-256 `d6256f91…`, `NextUpdate
+2026-12-13T07:06:32Z`; supersedes the earlier same-day DB
+`128919c3…`/`01:13Z`): **205 findings, 0 fixable** — CRITICAL 1
 (`CVE-2023-45853` zlib1g), HIGH 8 (`CVE-2026-41992`, `CVE-2026-54369`,
 `CVE-2026-16742` ×2 pkgs, `CVE-2025-69720` ×3 pkgs, `CVE-2026-9538`),
-MEDIUM 90, LOW 89, UNKNOWN 17. Identical named-exception set to the
+MEDIUM 93, LOW 89, UNKNOWN 14. Identical named-exception set to the
 2026-12-11 scan; owner Decision 1 policy (zero-fixable rule + named
 exceptions + NextUpdate freshness + review by 2027-01-11) remains
-satisfied **until 2026-12-13T01:13Z**, after which any new qualification
-claim needs a rescan. Synthetic/offline qualification only — explicitly
+satisfied **until 2026-12-13T07:06:32Z**, after which any new qualification
+claim needs a rescan. Scan JSON SHA-256 `b4413837…`.
+Synthetic/offline qualification only — explicitly
 not untrusted production runtime.
-
-*Refresh 2026-12-12 (later):* DB `d6256f91…`, NextUpdate
-`2026-12-13T07:06:32Z` — 205 findings, 0 fixable, same 9 named exceptions
-(MEDIUM 93, UNKNOWN 14). Decision 1 validity extended to the new
-NextUpdate; scan JSON SHA-256 `b4413837…`.
 
 ## Open blockers to G2 closure (in dependency order)
 
-1. Lab eval re-run for the WP-2b-7 revision (interactive workspace mount;
-   exact commands in report57). Until then the current revision's
-   real-crun pass is unproven — portable tests + spike only.
-2. Persist leaf generation identity (dev+ino) in the store at `started`;
-   direct-profile stop-only recovery verb refusing on mismatch/absence.
+1. ~~Lab eval re-run~~ **Discharged on this host** (pinned lab pass at
+   current revision, report57 lab addendum).
+2. ~~Persist leaf identity + recovery verb~~ **Discharged as mechanism**
+   (WP-2b-8 persistence + stop-only recovery, WP-2b-9 hardening; real-crun
+   recovery lab passes, domain still unresolved by design).
 3. Headless CI / second-host (production profile) qualification:
    cgroup-manager mode, AppArmor userns restrictions, session assumptions.
+   Sessionless execution proven (report59); linger/second host open.
 4. Allowlisted egress decision + implementation, if a real workload needs it.
 5. Roadmap step 8: declared-provider fixture/repo runs — needs separate
    owner authorization (providers currently disabled); alternatively the
@@ -106,7 +104,8 @@ SPEC execution records):
 
 ## Recommendation
 
-Record step 1–2 evidence as above, run blocker 1 in an owner terminal,
-specify blocker 2 as the next slice, and decide blocker 5 explicitly
-(authorize provider fixture runs or amend the gate). ADR-031 / ADR-006
+Blockers 1–2 are discharged on this host (above). Next: owner disposition
+on blocker 5 / report60 (authorize provider fixture runs or amend the
+gate), blocker 3 remainder (linger/second host), and trusted secret scan
+before any phase-closure reliance. ADR-031 / ADR-006
 statuses and G2 remain unchanged by this packet.

@@ -25,10 +25,9 @@ Artifacts rebuilt from recorded pins after `/tmp/opencode` loss:
 check-then-remove) `rmdir` uses the pathname — cosmetic cleanup, never
 proof (review R-002). Test-first:
 `no-leaf` fake red (`stopped=true`) → green; recreated-leaf and happy
-paths unchanged. Targeted 11/11 at `d888c73`, 13/13 after the `b2b9e01`
-review remediation (pre-existing-leaf + duplicate-populated tests; 15/15
-after the malformed/missing-populated follow-up); full gates in SPEC
-execution record.
+paths unchanged. Targeted count grew 11/11 (`d888c73`) → 13/13 (`b2b9e01`)
+→ 15/15 (`dab72bf`) → 18/18 (WP-2b-8) → 20/20 (vanish) → 22/22 (WP-2b-9);
+full gates in SPEC execution record.
 
 **Lab eval re-run BLOCKED in this session:** the 2 GiB workspace image
 mount needs interactive polkit or passwordless sudo; neither is available
@@ -131,8 +130,9 @@ blocker 3 remains open beyond this sessionless evidence.
 
 ## Disposition
 
-Step 1 code complete and portable-green; real-crun lab pass for this
-revision remains blocked on the interactive mount (above), not waived.
-Step 2 mechanism proven at spike level on this host; store persistence +
-recovery verb, headless/production-host qualification, and the roadmap's
-provider steps remain open. G2 unchanged.
+Superseded by the addenda above: step-1 code complete and portable-green;
+real-crun lab pass discharged on this host (lab addendum); step-2
+mechanism proven and then implemented as persisted identity + Loom
+stop-only recovery (WP-2b-8/9 addenda). Remaining open: headless
+linger/second-host qualification (blocker 3), egress (blocker 4), and the
+roadmap provider steps (blocker 5, report60). G2 unchanged.

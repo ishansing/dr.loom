@@ -4936,6 +4936,17 @@ pins; pass-path still mount-blocked. Verification: targeted runner-direct
 9 pass; lint exit 0 (43 files); typecheck exit 0; full suite **217 pass/0
 fail**, coverage 94.74%/91.15%; drill/audit/diff-check exit 0. Committed as 5eca0d2.
 
+#### d7017c2 re-review persistence + R-008 execution — 2026-12-12
+
+Review `REV-d7017c2-G2postreview` persisted at
+`research/reviews/2026-12-12-p2-g2-packet-d7017c2.md` (+ pinning record):
+READY FOR HUMAN REVIEW, no Critical/High/Medium; blockers-as-updated
+accurate, WP-2b-9 sound within trusted-supervisor boundary, report60
+framing correct. R-008 (Low, packet main-table/blocker/recommendation +
+report57 disposition/count contradictions) remediated in place. R-009
+(prior human dispositions still PENDING fields) remains Ishan’s to record;
+not filled by agent. Docs only.
+
 #### Step-3 brief + packet update execution — 2026-12-12
 
 Report [60](research/pi/60-p2-g2-step8-decision-brief.md): step-8 options

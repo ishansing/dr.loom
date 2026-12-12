@@ -2966,6 +2966,14 @@ the canonical-JSON hash; mismatch fails `preflight` before admission.
 Test-first (tamper/wrong-pin red → green); lab eval updated to compute real
 pins (pass-path still mount-blocked). No schema change.
 
+**WP-2b-8 leaf identity persistence + stop-only recovery — 2026-12-12:**
+owner reported human review complete (`d888c73`/`b2b9e01` packets) and
+directed push + continue. `started` evidenceRef persists leaf dev+ino;
+`recoverDirectDomain` re-verifies generation cross-process, drains via
+anchored fd, records recovered-stopped `unknown` — no quiescence/fence
+release, workspace non-reusable while unresolved, mismatch/absence refuses
+(report57 addendum in SPEC record). G2 unchanged; blockers 1, 3–5 remain.
+
 **WP-2b-7 anchored stop proof + G2 packet — 2026-12-12:** owner approved the
 G2-closure plan (steps 1–4). WP-2b-6 pathname fallback removed: anchoring
 mandatory, leaf I/O only via held dirfd, unanchorable → `cleanup`/never

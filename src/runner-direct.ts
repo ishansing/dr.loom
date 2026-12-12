@@ -28,6 +28,7 @@ import {
 	type DomainLaunchInput,
 	type DomainRecord,
 	type EffectDecision,
+	getDomain,
 	listDomains,
 	recordDomainObservation,
 	type WriteContext,
@@ -378,6 +379,21 @@ function sleep(ms: number): Promise<void> {
 	return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+/** Strict populated read on an anchored leaf fd (observer contract §4):
+ * exactly one well-formed `populated 0|1` line; anything else is null. */
+function populatedFromFd(fd: number): number | null {
+	try {
+		const rows = readFileSync(`/proc/self/fd/${fd}/cgroup.events`, "utf8")
+			.split("\n")
+			.map((r) => r.trim())
+			.filter((r) => r.startsWith("populated"));
+		if (rows.length !== 1) return null;
+		const m = /^populated ([01])$/.exec(rows[0]!);
+		return m ? Number(m[1]) : null;
+	} catch {}
+	return null;
+}
+
 function live(
 	db: import("bun:sqlite").Database,
 	context: WriteContext,
@@ -541,22 +557,8 @@ export async function runDirectDomain(
 	// recreated leaf is a different generation and must not be read/killed.
 	const leafPath = (name: string): string | null =>
 		leafAnchor ? `/proc/self/fd/${leafAnchor.fd}/${name}` : null;
-	const populated = (): number | null => {
-		const path = leafPath("cgroup.events");
-		if (!path) return null;
-		try {
-			// Exactly one well-formed populated line (observer contract §4);
-			// duplicates or malformed data are inconclusive, never empty.
-			const rows = readFileSync(path, "utf8")
-				.split("\n")
-				.map((r) => r.trim())
-				.filter((r) => r.startsWith("populated"));
-			if (rows.length !== 1) return null;
-			const m = /^populated ([01])$/.exec(rows[0]!);
-			return m ? Number(m[1]) : null;
-		} catch {}
-		return null;
-	};
+	const populated = (): number | null =>
+		leafAnchor ? populatedFromFd(leafAnchor.fd) : null;
 	const leafIdentityIntact = (): boolean => {
 		if (!leafAnchor) return false;
 		try {
@@ -665,7 +667,9 @@ export async function runDirectDomain(
 		if (!leafAnchor) throw new DirectLaunchError("cleanup");
 		recordDomainObservation(db, domain.domainId, {
 			kind: "started",
-			evidenceRef: "trace:direct-started",
+			// Persist generation identity so a later stop-only recovery can
+			// re-verify it cross-process (WP-2b-8).
+			evidenceRef: `trace:direct-started:leaf:${leafAnchor.dev}:${leafAnchor.ino}`,
 		});
 		live(db, context, domain);
 
@@ -912,4 +916,79 @@ export async function runDirectDomain(
 		failure,
 		stopped,
 	};
+}
+
+export interface DirectRecoveryResult {
+	domain: DomainRecord;
+	stopped: boolean;
+	failure: string | null;
+}
+
+/**
+ * Stop-only recovery for a direct domain whose controller is gone
+ * (WP-2b-8). Re-verifies the persisted leaf generation (dev+ino from the
+ * `started` evidenceRef) cross-process, drains the anchored subtree via
+ * its dirfd, and records a recovered-stopped `unknown` observation.
+ * Never records quiescence, releases the fence, or touches a mismatched
+ * or missing generation; the domain stays unresolved (non-reusable).
+ */
+export async function recoverDirectDomain(
+	db: import("bun:sqlite").Database,
+	domainId: string,
+	options: { cgroupParent: string; timeoutMs?: number },
+): Promise<DirectRecoveryResult> {
+	const refuse = (domain: DomainRecord, failure: string) => ({
+		domain,
+		stopped: false,
+		failure,
+	});
+	const domain = getDomain(db, domainId);
+	if (!domain) throw new DirectLaunchError("backend");
+	if (
+		domain.profileVersion !== 2 ||
+		domain.backend !== "crun" ||
+		typeof domain.cgroupLeaf !== "string"
+	)
+		return refuse(domain, "backend");
+	const startedRef = domain.events.find(
+		(e) => e.kind === "started",
+	)?.evidenceRef;
+	const m = /^trace:direct-started:leaf:(\d+):(\d+)$/.exec(startedRef ?? "");
+	if (!m) return refuse(domain, "cleanup");
+	const leafDir = join(options.cgroupParent, domain.cgroupLeaf);
+	let fd: number;
+	try {
+		fd = openSync(
+			leafDir,
+			constants.O_RDONLY | constants.O_DIRECTORY | constants.O_NOFOLLOW,
+		);
+	} catch {
+		return refuse(domain, "cleanup");
+	}
+	try {
+		const st = fstatSync(fd, { bigint: true });
+		if (String(st.dev) !== m[1] || String(st.ino) !== m[2])
+			return refuse(domain, "cleanup");
+		try {
+			writeFileSync(`/proc/self/fd/${fd}/cgroup.kill`, "1");
+		} catch {}
+		const deadline = Date.now() + (options.timeoutMs ?? 3000);
+		let empty = populatedFromFd(fd) === 0;
+		while (!empty && Date.now() < deadline) {
+			await sleep(25);
+			empty = populatedFromFd(fd) === 0;
+		}
+		if (!empty) return refuse(domain, "cleanup");
+		const recorded = recordDomainObservation(db, domainId, {
+			kind: "unknown",
+			evidenceRef: `trace:direct-recovered-stopped:leaf:${m[1]}:${m[2]}`,
+		});
+		return { domain: recorded, stopped: true, failure: null };
+	} catch {
+		return refuse(domain, "cleanup");
+	} finally {
+		try {
+			closeSync(fd);
+		} catch {}
+	}
 }

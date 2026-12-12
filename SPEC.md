@@ -288,6 +288,13 @@ selects consolidating WP-0/WP-1/WP-2 evidence into an owner decision brief
 (ADR-031 acceptance + scan acceptance policy options). Advisory only: no
 ADR/policy adoption, code, probe or status change.
 
+**WP-2b-8 leaf identity persistence + recovery — 2026-12-12:** owner reported
+human review complete and directed push + continue. Step 1 (blocker 2):
+persist leaf dev+ino in the `started` evidenceRef; add stop-only
+`recoverDirectDomain` (identity-verified anchored drain, records `unknown`
+recovered-stopped observation; no quiescence/fence release, workspace stays
+non-reusable while unresolved).
+
 **WP-2b-7 anchored stop proof — 2026-12-12:** owner approved the G2-closure
 plan step 1: finish WP-2b-6 by removing the pathname fallback — anchoring is
 mandatory, all leaf reads/writes go through the held dirfd
@@ -718,6 +725,10 @@ Decision brief uses existing report evidence/hashes and fresh public issue
 checks (Bun #50322 / Moby #54399 OPEN, no comments, 2026-12-11); no new
 host probes, installs or launches.
 
+WP-2b-8 touches `src/runner-direct.ts` (started evidenceRef + recovery export)
+and `tests/runner-direct.test.ts`. No schema/store change (identity rides the
+existing evidenceRef text).
+
 WP-2b-7 touches only `src/runner-direct.ts` stop proof (+ pinned lab re-run).
 
 WP-2b-6 touches only `src/runner-direct.ts` stop proof (+ lab re-run via sudo
@@ -1057,6 +1068,9 @@ WP-0a manifest: `research/pi/45-p2-direct-sandbox-feasibility.md`, `SPEC.md`, an
 
 Decision-brief files: add `research/pi/56-p2-adr031-decision-brief.md`;
 SPEC/decisions pointers only.
+
+WP-2b-8 files: `src/runner-direct.ts`, `tests/runner-direct.test.ts`,
+SPEC/decisions.
 
 WP-2b-7 files: `src/runner-direct.ts`, `tests/runner-direct.test.ts`,
 SPEC/decisions.
@@ -1538,6 +1552,11 @@ Decision-brief validation: assert-based doc check (evidence matrix, options,
 recommendation, owner-only decisions enumerated; ADR-031 still Proposed; no
 adoption wording); links resolve; docs-only diff.
 
+WP-2b-8 tests (test-first): started evidenceRef carries `leaf:<dev>:<ino>`;
+recovery drains a populated fake leaf only on identity match (records
+recovered-stopped `unknown`, domain stays unresolved); mismatched/missing
+leaf refuses with no kill and no recovered observation.
+
 WP-2b-7 tests (test-first): no-leaf fake must yield stopped=false/cleanup
 (anchor mandatory); recreated-leaf and happy paths unchanged green; pinned
 lab eval re-run on real crun must pass.
@@ -1930,6 +1949,10 @@ Decision-brief bounds: unfixed CRITICAL/HIGH findings are named, not
 averaged away; any proposed acceptance policy is a draft for owner approval
 and adopts nothing; mount-blocked evidence stays blocked.
 
+WP-2b-8 security: recovery is stop-only — it never releases the fence,
+records quiescence, reuses the workspace, or touches a mismatched/missing
+generation; absence of persisted identity (pre-WP-2b-8 domains) refuses.
+
 WP-2b-7 security: anchor acquisition polls briefly after creation (crun may
 create the leaf just after spawn returns); failure aborts to cleanup with
 no pathname kill/stop proof. Leaf events/kill I/O uses the held dirfd via
@@ -2304,6 +2327,9 @@ WP-0a rollback: docs-only; revert report45 and SPEC/decision entries (host/runti
 Decision-brief blast radius: docs only; rollback removes report56 and these
 entries. No runtime/schema/inventory state exists to undo.
 
+WP-2b-8 blast radius: direct driver only; Docker path/store untouched.
+Rollback reverts the slice (persisted evidenceRefs remain valid history).
+
 WP-2b-7 blast radius: driver stop proof only; Docker path/store untouched.
 Rollback reverts the slice.
 
@@ -2600,6 +2626,9 @@ WP-0a DoD: report45 records probes, WP-0b/fallback/perf gates, and stop conditio
 
 Decision-brief DoD: report56 complete with gate matrix + numbered owner
 decisions; lint/validator/diff-check pass with exact results recorded.
+
+WP-2b-8 DoD: red persistence/recovery tests first; targeted+full gates;
+push + CI. Lab rerun remains blocker 1 (interactive mount).
 
 WP-2b-7 DoD: red no-leaf test first; targeted+full gates; pinned lab eval
 re-run pass recorded; mount cleaned up afterward.
@@ -4878,6 +4907,22 @@ path-part ordering fixed it, recorded). Lab eval updated to compute real
 pins; pass-path still mount-blocked. Verification: targeted runner-direct
 9 pass; lint exit 0 (43 files); typecheck exit 0; full suite **217 pass/0
 fail**, coverage 94.74%/91.15%; drill/audit/diff-check exit 0. Committed as 5eca0d2.
+
+#### WP-2b-8 identity-persistence/recovery execution — 2026-12-12
+
+Owner reported human review complete, directed push + continue (`dab72bf`
+already remote; tracking ref synced). Blocker 2 slice: `started`
+evidenceRef now `trace:direct-started:leaf:<dev>:<ino>`; new exported
+`recoverDirectDomain` — identity-verified (persisted dev+ino, O_NOFOLLOW
+reopen cross-process), drains via anchored fd (`cgroup.kill` + strict
+populated poll), records `trace:direct-recovered-stopped:leaf:<dev>:<ino>`
+as `unknown`. Stop-only: no quiescence, no fence release, domain stays
+unresolved/non-reusable; mismatched/missing/pre-WP-2b-8 identity refuses
+untouched. Test-first (missing export red → green): persistence assert,
+identity-match drain, mismatch/missing refusal with stale leaf untouched.
+Targeted 18/18; lint/typecheck exit 0; full suite **226 pass/0 fail**,
+coverage 95.16%/91.31%; drill/audit/diff-check exit 0. Uncommitted at
+record time. Blockers 1 (lab rerun), 3–5 unchanged.
 
 #### G2 packet review + remediation execution — 2026-12-12
 

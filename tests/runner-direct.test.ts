@@ -16,6 +16,7 @@ import {
 	canonicalJsonSha256,
 	type DirectProcess,
 	directRootfsManifest,
+	recoverDirectDomain,
 	runDirectDomain,
 } from "../src/runner-direct.ts";
 
@@ -295,10 +296,10 @@ function directFixture() {
 		void proc.exited.then(act);
 		return proc as unknown as DirectProcess;
 	};
-	const readyReal = () => {
+	const readyReal = (dbPath?: string) => {
 		const now = Date.now();
 		const realCtx = { ...ctx, nowMs: now };
-		const db = s.openDb();
+		const db = dbPath ? s.openDb(dbPath) : s.openDb();
 		s.initSchema(db);
 		s.acquireWorkspaceLease(db, {
 			runId: ctx.runId,
@@ -344,8 +345,40 @@ function directFixture() {
 			db.close();
 		});
 	};
+	const runPersistent = async (mode: string) => {
+		const dbPath = join(base, "persist.sqlite");
+		const { db, realCtx } = readyReal(dbPath);
+		try {
+			const result = await runDirectDomain(db, realCtx, input, policy, {
+				artifactRootfs,
+				cgroupParent,
+				seccompProfile: seccomp,
+				seccompSha256: canonicalJsonSha256(seccomp),
+				hostUid: 1000,
+				subuidBase: 100000,
+				stateRoot,
+				spawnProcess: fakeSpawn(mode),
+				timeouts: {
+					readyTimeoutMs: 1500,
+					stopGraceMs: 800,
+					leafEmptyTimeoutMs: 400,
+				},
+			});
+			return { result, dbPath };
+		} finally {
+			db.close();
+		}
+	};
 	const cleanup = () => rmSync(base, { recursive: true, force: true });
-	return { base, workspaceRoot, input, run, cleanup, spawnState };
+	return {
+		base,
+		workspaceRoot,
+		input,
+		run,
+		runPersistent,
+		cleanup,
+		spawnState,
+	};
 }
 
 test("direct driver happy path: candidate, stopped, unqualified unknown recorded", async () => {
@@ -431,6 +464,81 @@ test("direct driver missing populated line never reads as empty", async () => {
 	const result = await f.run("missing-populated");
 	expect(result.stopped).toBe(false);
 	expect(result.failure).toBe("cleanup");
+	f.cleanup();
+});
+
+test("direct driver persists leaf identity in started evidence", async () => {
+	const f = directFixture();
+	const { result } = await f.runPersistent("happy");
+	const started = result.domain!.events.find((e) => e.kind === "started")!;
+	expect(started.evidenceRef).toMatch(/^trace:direct-started:leaf:\d+:\d+$/);
+	f.cleanup();
+});
+
+test("direct recovery drains populated leaf only on identity match", async () => {
+	const f = directFixture();
+	const { result, dbPath } = await f.runPersistent("happy");
+	const leaf = join(f.base, "sysfs/loom-direct-leaf");
+	writeFileSync(join(leaf, "cgroup.events"), "populated 1\nfrozen 0\n");
+	writeFileSync(join(leaf, "cgroup.kill"), "");
+	const watcher = setInterval(() => {
+		try {
+			if (readFileSync(join(leaf, "cgroup.kill"), "utf8").trim() === "1") {
+				writeFileSync(join(leaf, "cgroup.events"), "populated 0\nfrozen 0\n");
+				clearInterval(watcher);
+			}
+		} catch {}
+	}, 20);
+	const db = s.openDb(dbPath);
+	try {
+		const recovered = await recoverDirectDomain(db, result.domain!.domainId, {
+			cgroupParent: join(f.base, "sysfs"),
+			timeoutMs: 2000,
+		});
+		expect(recovered.stopped).toBe(true);
+		expect(recovered.failure).toBeNull();
+		expect(recovered.domain!.unresolved).toBe(true);
+		const startedRef = recovered.domain!.events.find(
+			(e) => e.kind === "started",
+		)!.evidenceRef!;
+		const leafId = startedRef.replace("trace:direct-started:", "");
+		expect(recovered.domain!.events.at(-1)!.evidenceRef).toBe(
+			`trace:direct-recovered-stopped:${leafId}`,
+		);
+	} finally {
+		clearInterval(watcher);
+		db.close();
+	}
+	f.cleanup();
+});
+
+test("direct recovery refuses mismatched or missing leaf without touching it", async () => {
+	const f = directFixture();
+	const { result, dbPath } = await f.runPersistent("happy");
+	const leaf = join(f.base, "sysfs/loom-direct-leaf");
+	rmSync(leaf, { recursive: true, force: true });
+	mkdirSync(leaf, { recursive: true });
+	writeFileSync(join(leaf, "cgroup.events"), "populated 1\nfrozen 0\n");
+	writeFileSync(join(leaf, "cgroup.kill"), "");
+	const db = s.openDb(dbPath);
+	try {
+		const refused = await recoverDirectDomain(db, result.domain!.domainId, {
+			cgroupParent: join(f.base, "sysfs"),
+			timeoutMs: 400,
+		});
+		expect(refused.stopped).toBe(false);
+		expect(refused.failure).toBe("cleanup");
+		expect(readFileSync(join(leaf, "cgroup.kill"), "utf8")).toBe("");
+		rmSync(leaf, { recursive: true, force: true });
+		const missing = await recoverDirectDomain(db, result.domain!.domainId, {
+			cgroupParent: join(f.base, "sysfs"),
+			timeoutMs: 400,
+		});
+		expect(missing.stopped).toBe(false);
+		expect(missing.failure).toBe("cleanup");
+	} finally {
+		db.close();
+	}
 	f.cleanup();
 });
 

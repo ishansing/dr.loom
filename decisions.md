@@ -2966,6 +2966,17 @@ the canonical-JSON hash; mismatch fails `preflight` before admission.
 Test-first (tamper/wrong-pin red → green); lab eval updated to compute real
 pins (pass-path still mount-blocked). No schema change.
 
+**Owner G2 decisions (report60 option 2) — 2026-12-12:** owner directed the
+recommended path: (1) G2 gate revised to the offline direct profile —
+ROADMAP step 8 moved to the P3 entry gate, G2 exit now the offline
+direct-crun slice with kill/restart at synthetic/lab scale on the named
+sessionless target; (2) linger/second-host production provisioning
+deferred to P3/staging, not a G2 criterion; (3) WP-2b-8/9 recovery trust
+boundaries accepted as implemented (supervisor-attested `controllerGone`,
+sysfs-parent enforcement). Providers/egress remain disabled/unbuilt; no
+live effect authorized. Final G2 closure recording follows re-review of
+the amended revision.
+
 **Owner disposition + WP-2b-10 CLI recovery/gitleaks — 2026-12-12:** owner
 human-review verdict accepts `5240dce` as an accurate P2 offline-profile
 milestone and holds G2 open pending owner decisions (report60 option,

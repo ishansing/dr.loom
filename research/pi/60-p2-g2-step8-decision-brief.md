@@ -44,6 +44,15 @@ throwaway network path to review, while P3 must design provider access,
 metering, and cancellation anyway. Option 1 remains valid if the owner
 wants real-provider evidence sooner and accepts the egress scope.
 
+## Owner decision — 2026-12-12
+
+Owner chose **Option 2** (recommended path): ROADMAP amended so G2 closes
+on the offline direct profile and step-8 provider runs move to the P3
+entry gate. Companion decisions: linger/second-host provisioning deferred
+to P3/staging; recovery trust boundaries accepted as implemented. No
+provider/egress authorization granted. Final G2 closure recording follows
+re-review of the amended revision.
+
 ## Needed from owner
 
 Recorded disposition choosing 1, 2, or 3 (with allowance/egress bounds

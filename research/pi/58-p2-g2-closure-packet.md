@@ -24,7 +24,7 @@ disabled; no credential, allowance, spend or production effect.
 | 6 | Cancellation, background-work inventory, domain cleanup; no workspace reuse with old writers | WP-2b-7/9 anchored stop proof (mandatory dirfd anchor, fd-only leaf I/O, anchoredRemoval drain evidence, fail-closed `cleanup`); leaf dev+ino persisted at `started` (WP-2b-8); stop-only `recoverDirectDomain` exercised on real crun after driver kill (report57); startup audit fences unknown; recovery never releases fence (workspace non-reusable while unresolved) | Satisfied as mechanism on named profile |
 | 7 | Candidate artifacts + minimal outer verifier, hash-bound | Candidate SHA-256 proposed in-band, verified host-side against workspace file (lab eval `candidateShaOk`, current revision); model `done` cannot approve | Proven at synthetic/lab scale (current revision) |
 | — | Kernel observer contract (`docs/p2-kernel-observer-test-contract.md`) | §4 `populated` semantics adopted (anchored-fd reads; disappeared/replaced = inconclusive, never synthesized empty; migration/repopulation not excluded). §§1–3 native Docker admission (daemon/containerd association, pidfd/proc/starttime binding, `quiescenceQualified:false`, no `stopped` field) are **not applicable and not claimed** under the ADR-031 direct-crun profile; no pidfd witness is used (leaf is the generation); production quiescence is not claimed — domains always terminate `unknown` | Disposition recorded (review R-004) |
-| 8 | Declared provider vs isolated fixture, then representative repo | Not executed — live providers disabled in this workstream | **Open — blocks G2 under current roadmap text** |
+| 8 | Declared provider vs isolated fixture, then representative repo | Not executed — live providers disabled in this workstream | **Moved to P3 entry gate (owner Option 2, 2026-12-12)** |
 
 ## Required proof → evidence
 
@@ -46,7 +46,8 @@ disabled; no credential, allowance, spend or production effect.
   drained after controller+client `-9`). Migration/repopulation not
   excluded (observer contract §4).
 - Real-provider usage/cancellation without hard billing-ceiling claim:
-  **not executed.**
+  **not executed — P3 entry-gate requirement under revised G2 text
+  (owner Option 2, 2026-12-12).**
 
 ## Artifact & scan state (fresh)
 
@@ -74,12 +75,16 @@ not untrusted production runtime.
    recovery lab passes, domain still unresolved by design).
 3. Headless CI / second-host (production profile) qualification:
    cgroup-manager mode, AppArmor userns restrictions, session assumptions.
-   Sessionless execution proven (report59); linger/second host open.
-4. Allowlisted egress decision + implementation, if a real workload needs it.
-5. Roadmap step 8: declared-provider fixture/repo runs — needs separate
-   owner authorization (providers currently disabled); alternatively the
-   owner revises the G2 gate text. G2 does not close on packet evidence alone.
+   Sessionless execution proven (report59); linger/second host **deferred
+   to P3/staging by owner decision 2026-12-12** (not a G2 criterion).
+4. Allowlisted egress decision + implementation, if a real workload needs it
+   (P3 entry-gate scope under revised text).
+5. ~~Roadmap step 8 provider runs~~ **Discharged by owner Option 2**
+   (2026-12-12): gate revised to offline profile; step 8 moved to P3 entry
+   gate (report60). Providers remain disabled; no authorization granted.
 6. Human review disposition (Ishan) on this packet; AI review ≠ sign-off.
+   Owner verdict on `5240dce` recorded in SPEC/decisions; review-file
+   fields remain owner’s to sign.
 
 ## Post-review evidence update — 2026-12-12 (later same day)
 
@@ -104,8 +109,9 @@ SPEC execution records):
 
 ## Recommendation
 
-Blockers 1–2 are discharged on this host (above). Next: owner disposition
-on blocker 5 / report60 (authorize provider fixture runs or amend the
-gate), blocker 3 remainder (linger/second host), and trusted secret scan
-before any phase-closure reliance. ADR-031 / ADR-006
-statuses and G2 remain unchanged by this packet.
+Blockers 1–2 discharged on this host; blocker 5 discharged by the owner
+Option-2 gate revision (2026-12-12); blocker 3 remainder deferred to
+P3/staging by the same decision; trusted secret scan completed clean
+(WP-2b-10, gitleaks 8.30.1). Remaining before a G2 closure recording:
+re-review of the amended revision and Ishan’s disposition signature.
+ADR-031 / ADR-006 statuses unchanged by this packet.

@@ -523,8 +523,10 @@ the host control plane. T-15 is a prerequisite within this phase, not later poli
    remain. Track remote uncertainty separately from local quiescence.
 7. Implement candidate artifacts and the minimal outer verifier. Tie evidence
    to exact hashes; a model's `done`/settlement/terminate state cannot approve it.
-8. Run the declared provider against an isolated non-sensitive fixture, then a
-   disposable representative repository. No live protected merge/deploy yet.
+8. *(Moved to the P3 entry gate by owner decision 2026-12-12; see the revised
+   G2 exit below.)* Run the declared provider against an isolated
+   non-sensitive fixture, then a disposable representative repository. No
+   live protected merge/deploy yet.
 
 **Required proof:** compromised task input cannot access the host DB/credentials;
 startup and non-tool execution cannot escape the selected boundary; changed
@@ -532,16 +534,29 @@ payloads/replayed old authority fail at the owned operation; missing controls
 fail startup; redactor/verifier exceptions fail closed; escaped process groups,
 unawaited host work and post-abort spawn cases cannot outlive the controlled
 execution domain in the supported profile. Real-provider usage/cancellation
-is tested without claiming a hard billing ceiling for already-in-flight calls.
+testing (without claiming a hard billing ceiling for already-in-flight
+calls) is a P3 entry-gate requirement, not part of the revised G2 exit.
 
-**G2 exit / internal 0.1:** demonstrate the first usable slice from section 2,
-including kill/restart. Safety corpus passes on the actual supported backend.
-Until then, only trusted synthetic code runs outside the completed boundary.
+**G2 exit / internal 0.1 (revised 2026-12-12, owner decision — report60
+option 2):** demonstrate the first usable slice from section 2 on the
+offline direct-crun profile, including kill/restart (anchored stop proof
+plus stop-only recovery). The safety corpus passes on the actual supported
+backend at synthetic/lab scale on the named sessionless target profile:
+containment (read-only mounts, network-none, seccomp), hash-bound candidate
+accepted by the outer verifier, descendant cleanup, and workspace fencing
+while unresolved. Production headless provisioning (linger/second host) is
+a P3/staging gate, not a G2 exit criterion. Until G2 exit is recorded,
+only trusted synthetic code runs outside the completed boundary.
 
 ### P3 — Complete Idea → verified candidate workflow
 
 **Outcome:** repeatable framework execution, not just a safe standalone worker.
 This is the core product-value phase: T-12–T-14 with budgets/context/memory integration.
+
+**Entry gate (from P2 step 8, owner decision 2026-12-12):** declared-provider
+fixture/repository runs (with the egress and metering design they need) and
+production headless provisioning (linger/second host) land here before any
+provider-backed alpha claim.
 
 **Ordered work:**
 

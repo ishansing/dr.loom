@@ -4965,6 +4965,18 @@ pins; pass-path still mount-blocked. Verification: targeted runner-direct
 9 pass; lint exit 0 (43 files); typecheck exit 0; full suite **217 pass/0
 fail**, coverage 94.74%/91.15%; drill/audit/diff-check exit 0. Committed as 5eca0d2.
 
+#### G2 gate revision (Option 2) execution — 2026-12-12
+
+Owner directed the recommended path. ROADMAP amended: P2 step 8 moved to
+P3 entry gate; G2 exit revised to offline direct-profile slice
+(kill/restart, safety corpus at synthetic/lab scale, named sessionless
+target); real-provider proof + linger/second-host provisioning are
+P3/staging gates. Companion owner decisions recorded in decisions.md
+(recovery trust boundaries accepted as implemented). Packet58/report60
+updated. Scan DB still valid to 2026-12-13T07:06:32Z. Final closure
+recording follows re-review of this revision; G2 not yet recorded closed.
+Docs only; lint/diff-check pass.
+
 #### WP-2b-10 CLI recovery + gitleaks execution — 2026-12-12
 
 Owner verdict recorded: accepts `5240dce` as accurate P2 offline-profile

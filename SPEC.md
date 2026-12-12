@@ -313,6 +313,33 @@ high-risk taxonomy and audit retention (`research/phase-1/06-r11-audit-vocabular
    execution packet before those runs. G3 closure requires recorded evidence
    and owner disposition; this draft does not activate P3.
 
+#### First offline golden — execution packet for approval
+
+- **Baseline:** `f98b3bc` on `chore/p3-gate-prep` (based on merged PR #8).
+  Keep the first proof portable and use disposable SQLite state. A portable
+  golden does not substitute for the headless or provider entry checks.
+- **First implementation:** Extend `tests/evals/human-flow.ts` or add an
+  adjacent focused eval if keeping the existing drill intact requires it.
+  Reuse `initRun`, `recordRunTransition`, and `getRunStatus` from
+  `src/runs.ts`. For the first golden, use one fixed task and retain its
+  identity across reopening the store; exercise existing effect admission
+  and evidence records. Do not introduce a task-graph schema or enable a
+  provider to make this first proof pass.
+- **Acceptance:** The golden emits a candidate only after an independent
+  check binds it to the artifact bytes. A changed artifact or verifier
+  exception cannot advance the run. Interrupt after durable effect intent,
+  reopen the store as a fresh operator, and assert that ambiguous work
+  remains fenced and is not dispatched twice. Assert these outcomes outside
+  the simulated worker.
+- **Commands:** Use `bun run drill` for the existing baseline. Before
+  adding implementation, bind the first failing case to a specific
+  `bun test <file>` or `bun <eval-file>` command, then run the ordered
+  implementation checks above. Report portable and real-backend results
+  separately.
+- **Owner handoff:** Approve activation of the bounded offline slice.
+  Headless provisioning and provider fixture runs require separate scope
+  and authorization.
+
 ### 1. Phase Objective & Scope
 
 **Owner decisions execution — 2026-12-11:** owner Decision 1 (scan Option 2)

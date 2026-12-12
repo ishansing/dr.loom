@@ -2966,6 +2966,13 @@ the canonical-JSON hash; mismatch fails `preflight` before admission.
 Test-first (tamper/wrong-pin red → green); lab eval updated to compute real
 pins (pass-path still mount-blocked). No schema change.
 
+**WP-2b-9 drain tightening + Loom recovery lab — 2026-12-12:** disappearance
+counts as drained only with fd-level removal evidence (ENOENT/ENODEV +
+pathname ENOENT + `(deleted)` symlink); recovery requires
+`controllerGone:true`. Real-crun lab: driver `-9` at `populated 1`,
+second-process recovery drains and records recovered-stopped `unknown`
+(still unresolved). Plan step 1 complete; blockers 3–5 remain.
+
 **Lab rerun pass + drain fix — 2026-12-12:** owner passwordless sudo;
 pinned lab eval at current revision initially failed `cleanup`
 (crun removes cgroup on exit before anchored fd sees `populated 0`).

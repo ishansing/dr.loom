@@ -99,6 +99,25 @@ established by agent, detached afterward): eval exit 0,
 profile at this revision** (mount re-established per run; state kept only
 under `/tmp/opencode/wp1h/lab`).
 
+## WP-2b-9 tightening + Loom recovery lab — 2026-12-12
+
+Drain-by-disappearance hardened (review plan step 1): counts as drained
+only with anchoredRemoval evidence — events lookup ENOENT/ENODEV +
+pathname ENOENT + held-fd symlink ` (deleted)`; moved-leaf ambiguity
+refuses (test-first). `recoverDirectDomain` refuses without caller
+attestation `controllerGone:true` (`interrupted`, touches nothing).
+Normal pinned lab eval passes under the strict rule.
+
+Loom recovery lab (real crun, stubborn worker ignoring stop, descendant
+spawned): driver process killed `-9` while leaf `populated 1`; second
+process reopened the persisted DB and `recoverDirectDomain(...,
+controllerGone:true)` returned `stopped:true, failure:null,
+unresolved:true`, last event
+`trace:direct-recovered-stopped:leaf:36:10135`. `crun delete --force`
+rc 0, no leftover leaf. (Three prior attempts failed on lab-harness bugs
+— short stop grace, then JS template-literal `\n` corruption of the
+generated worker — diagnosed and fixed in the harness, not the driver.)
+
 ## Headless-sessionless addendum — 2026-12-12 (blocker 3 partial)
 
 Same spike under `setsid env -i` (minimal PATH/USER/HOME + SPIKE_* only, no

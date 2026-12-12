@@ -4936,6 +4936,19 @@ pins; pass-path still mount-blocked. Verification: targeted runner-direct
 9 pass; lint exit 0 (43 files); typecheck exit 0; full suite **217 pass/0
 fail**, coverage 94.74%/91.15%; drill/audit/diff-check exit 0. Committed as 5eca0d2.
 
+#### WP-2b-9 drain-tightening + recovery-lab execution — 2026-12-12
+
+Committed `1520fe7` (230 pass). Drain-by-disappearance now requires
+anchoredRemoval evidence (events ENOENT/ENODEV + pathname ENOENT +
+`(deleted)` fd symlink); moved-leaf refuses. Recovery requires
+`controllerGone:true` attestation (`interrupted` refusal otherwise,
+untouched). Lab: normal pinned eval passes strict rule; stubborn-worker
+driver killed `-9` at `populated 1`, second-process
+`recoverDirectDomain` drained it — `stopped:true`, recovered-stopped
+`unknown` (`leaf:36:10135`), still unresolved; crun delete rc 0 (report57
+WP-2b-9 addendum; three harness-bug attempts diagnosed en route). Mount
+detached after. Docs only this record; blockers 3–5 unchanged.
+
 #### Lab rerun + crun-removal drain fix execution — 2026-12-12
 
 Owner enabled passwordless sudo. Pinned lab eval first run at WP-2b-7/8

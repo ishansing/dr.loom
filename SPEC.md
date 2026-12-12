@@ -353,7 +353,11 @@ and direct-crun qualification remain separate evidence.
   across store reopen, relay refuses replay pending reconciliation, and
   no second dispatch occurs. Lint/typecheck/232-test suite/drill/audit pass.
   This is portable fixture evidence only; it does not qualify a headless
-  target, provider behavior, or physical worker crash/restart.
+  target, provider behavior, or physical worker crash/restart. Both
+  variants are wired into `bun run drill` (hence CI) from `97d0aa7`'s
+  follow-up; a real-`crun` golden variant remains blocked on the
+  interactive workspace mount in agent sessions (sudo password required
+  this session, 2026-12-12).
 
 ### 1. Phase Objective & Scope
 

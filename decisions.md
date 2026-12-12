@@ -2966,6 +2966,16 @@ the canonical-JSON hash; mismatch fails `preflight` before admission.
 Test-first (tamper/wrong-pin red → green); lab eval updated to compute real
 pins (pass-path still mount-blocked). No schema change.
 
+**Owner disposition + WP-2b-10 CLI recovery/gitleaks — 2026-12-12:** owner
+human-review verdict accepts `5240dce` as an accurate P2 offline-profile
+milestone and holds G2 open pending owner decisions (report60 option,
+linger scope) plus secret scan/CLI wiring (both done here). Review-file
+PENDING fields are not altered by agent; this entry + SPEC record are the
+attributable addendum. `loom recover` wires stop-only recovery with
+`/sys/fs/cgroup` parent enforcement and supervisor-attested
+`--controller-gone`. Gitleaks 8.30.1 (checksum-verified): 152 commits,
+no leaks found.
+
 **G2 step-8 decision brief — 2026-12-12:** report60 presents provider-run
 authorization (with egress scope) vs recommended offline-profile gate
 revision vs hold; advisory only, owner disposition pending, providers

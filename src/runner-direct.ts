@@ -976,6 +976,8 @@ export async function recoverDirectDomain(
 		cgroupParent: string;
 		timeoutMs?: number;
 		controllerGone?: boolean;
+		/** Test seam only (fake sysfs parents); production/CLI never set it. */
+		allowFakeParent?: boolean;
 	},
 ): Promise<DirectRecoveryResult> {
 	const refuse = (domain: DomainRecord, failure: string) => ({
@@ -989,6 +991,14 @@ export async function recoverDirectDomain(
 		domain.profileVersion !== 2 ||
 		domain.backend !== "crun" ||
 		typeof domain.cgroupLeaf !== "string"
+	)
+		return refuse(domain, "backend");
+	// Production recovery only ever targets the real cgroup mount
+	// (mirrors preflightDirect); fake parents stay behind the test seam.
+	if (
+		!options.allowFakeParent &&
+		options.cgroupParent !== CGROUP_MOUNT &&
+		!options.cgroupParent.startsWith(`${CGROUP_MOUNT}/`)
 	)
 		return refuse(domain, "backend");
 	// The store cannot prove controller death (no heartbeat); the trusted

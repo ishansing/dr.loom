@@ -518,6 +518,7 @@ test("direct recovery drains populated leaf only on identity match", async () =>
 	try {
 		const recovered = await recoverDirectDomain(db, result.domain!.domainId, {
 			cgroupParent: join(f.base, "sysfs"),
+			allowFakeParent: true,
 			timeoutMs: 2000,
 			controllerGone: true,
 		});
@@ -560,6 +561,7 @@ test("direct recovery accepts anchored generation removed after kill", async () 
 	try {
 		const recovered = await recoverDirectDomain(db, result.domain!.domainId, {
 			cgroupParent: join(f.base, "sysfs"),
+			allowFakeParent: true,
 			timeoutMs: 2000,
 			controllerGone: true,
 		});
@@ -584,6 +586,7 @@ test("direct recovery refuses mismatched or missing leaf without touching it", a
 	try {
 		const refused = await recoverDirectDomain(db, result.domain!.domainId, {
 			cgroupParent: join(f.base, "sysfs"),
+			allowFakeParent: true,
 			timeoutMs: 400,
 			controllerGone: true,
 		});
@@ -593,6 +596,7 @@ test("direct recovery refuses mismatched or missing leaf without touching it", a
 		rmSync(leaf, { recursive: true, force: true });
 		const missing = await recoverDirectDomain(db, result.domain!.domainId, {
 			cgroupParent: join(f.base, "sysfs"),
+			allowFakeParent: true,
 			timeoutMs: 400,
 			controllerGone: true,
 		});
@@ -621,10 +625,32 @@ test("direct recovery refuses while controller may be live", async () => {
 	try {
 		const refused = await recoverDirectDomain(db, result.domain!.domainId, {
 			cgroupParent: join(f.base, "sysfs"),
+			allowFakeParent: true,
 			timeoutMs: 400,
 		});
 		expect(refused.stopped).toBe(false);
 		expect(refused.failure).toBe("interrupted");
+		expect(readFileSync(join(leaf, "cgroup.kill"), "utf8")).toBe("");
+	} finally {
+		db.close();
+	}
+	f.cleanup();
+});
+
+test("direct recovery refuses non-sysfs parent without the fake seam", async () => {
+	const f = directFixture();
+	const { result, dbPath } = await f.runPersistent("happy");
+	const leaf = join(f.base, "sysfs/loom-direct-leaf");
+	writeFileSync(join(leaf, "cgroup.kill"), "");
+	const db = s.openDb(dbPath);
+	try {
+		const refused = await recoverDirectDomain(db, result.domain!.domainId, {
+			cgroupParent: join(f.base, "sysfs"),
+			timeoutMs: 400,
+			controllerGone: true,
+		});
+		expect(refused.stopped).toBe(false);
+		expect(refused.failure).toBe("backend");
 		expect(readFileSync(join(leaf, "cgroup.kill"), "utf8")).toBe("");
 	} finally {
 		db.close();

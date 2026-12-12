@@ -288,6 +288,14 @@ selects consolidating WP-0/WP-1/WP-2 evidence into an owner decision brief
 (ADR-031 acceptance + scan acceptance policy options). Advisory only: no
 ADR/policy adoption, code, probe or status change.
 
+**WP-2b-10 CLI recovery wiring — 2026-12-12:** owner human-review verdict
+accepts `5240dce` as accurate offline milestone, G2 held open pending
+owner decisions + secret scan/CLI wiring. Wire `recoverDirectDomain` into
+owned CLI `recover` command; enforce `/sys/fs/cgroup` parent in recovery
+(fake seam test-only); `controllerGone` supervisor-attested via CLI flag.
+Run pinned gitleaks. Step-8 choice (report60) and linger scope remain
+owner decisions, recorded pending — not decided by agent.
+
 **WP-2b-9 drain-proof tightening — 2026-12-12:** owner “start” on the G2
 plan step 1. Disappearance-as-drain now requires removal evidence on the
 anchored fd (events lookup ENOENT/ENODEV + pathname ENOENT + fd symlink
@@ -732,6 +740,9 @@ Decision brief uses existing report evidence/hashes and fresh public issue
 checks (Bun #50322 / Moby #54399 OPEN, no comments, 2026-12-11); no new
 host probes, installs or launches.
 
+WP-2b-10 touches `src/runner-direct.ts` (recovery parent enforcement),
+`src/cli.ts` (`recover` command), tests; gitleaks binary in /tmp only.
+
 WP-2b-9 touches `src/runner-direct.ts` (drain evidence + controllerGone gate)
 and `tests/runner-direct.test.ts`; lab scripts under /tmp only.
 
@@ -1078,6 +1089,9 @@ WP-0a manifest: `research/pi/45-p2-direct-sandbox-feasibility.md`, `SPEC.md`, an
 
 Decision-brief files: add `research/pi/56-p2-adr031-decision-brief.md`;
 SPEC/decisions pointers only.
+
+WP-2b-10 files: `src/runner-direct.ts`, `src/cli.ts`,
+`tests/runner-direct.test.ts`, `tests/cli.test.ts`, SPEC/decisions.
 
 WP-2b-9 files: `src/runner-direct.ts`, `tests/runner-direct.test.ts`,
 SPEC/decisions/report57. Lab state under mounted workspace + /tmp pins.
@@ -1565,6 +1579,10 @@ Decision-brief validation: assert-based doc check (evidence matrix, options,
 recommendation, owner-only decisions enumerated; ADR-031 still Proposed; no
 adoption wording); links resolve; docs-only diff.
 
+WP-2b-10 tests: recovery refuses non-sysfs parent without fake seam;
+CLI `recover` refuses without `--controller-gone` (`interrupted`) and with
+non-sysfs parent (`backend`), JSON result, no writes on refusal.
+
 WP-2b-9 tests (test-first): moved-leaf (pathname gone, generation alive,
 malformed events) never drains; recovery refuses without `controllerGone`
 and on ambiguous disappearance; existing vanish/drain/refusal tests green.
@@ -1966,6 +1984,10 @@ Decision-brief bounds: unfixed CRITICAL/HIGH findings are named, not
 averaged away; any proposed acceptance policy is a draft for owner approval
 and adopts nothing; mount-blocked evidence stays blocked.
 
+WP-2b-10 security: production recovery enforces cgroupParent under
+`/sys/fs/cgroup` (mirrors preflightDirect); fake-parent seam is test-only
+and never set by the CLI; `controllerGone` only via supervisor CLI flag.
+
 WP-2b-9 security: drain-by-removal needs fd-level removal evidence
 (ENOENT/ENODEV events lookup + ENOENT pathname + `(deleted)` fd symlink);
 recovery additionally requires caller-attested controller absence, since
@@ -2349,6 +2371,9 @@ WP-0a rollback: docs-only; revert report45 and SPEC/decision entries (host/runti
 Decision-brief blast radius: docs only; rollback removes report56 and these
 entries. No runtime/schema/inventory state exists to undo.
 
+WP-2b-10 blast radius: direct recovery + CLI surface; Docker path untouched.
+Rollback removes command + enforcement (recovery then test/lab-only again).
+
 WP-2b-9 blast radius: direct driver/recovery only; Docker path/store untouched.
 
 WP-2b-8 blast radius: direct driver only; Docker path/store untouched.
@@ -2650,6 +2675,10 @@ WP-0a DoD: report45 records probes, WP-0b/fallback/perf gates, and stop conditio
 
 Decision-brief DoD: report56 complete with gate matrix + numbered owner
 decisions; lint/validator/diff-check pass with exact results recorded.
+
+WP-2b-10 DoD: targeted+CLI+full gates; checksum-verified gitleaks run
+recorded verbatim; push + CI. Owner decisions (report60 option, linger
+scope, R-009 fields) remain pending — not agent-decided.
 
 WP-2b-9 DoD: red moved-leaf/controller-gone tests first; targeted+full
 gates; pinned lab eval pass + Loom recovery-after-driver-kill lab pass
@@ -4935,6 +4964,23 @@ path-part ordering fixed it, recorded). Lab eval updated to compute real
 pins; pass-path still mount-blocked. Verification: targeted runner-direct
 9 pass; lint exit 0 (43 files); typecheck exit 0; full suite **217 pass/0
 fail**, coverage 94.74%/91.15%; drill/audit/diff-check exit 0. Committed as 5eca0d2.
+
+#### WP-2b-10 CLI recovery + gitleaks execution — 2026-12-12
+
+Owner verdict recorded: accepts `5240dce` as accurate P2 offline-profile
+milestone; G2 held open pending owner decisions + secret scan/CLI wiring
+(this slice). Prior review files’ PENDING fields unchanged; this record +
+decisions entry are the attributable disposition addendum (R-009 partial:
+owner choice on report60 option and linger scope still pending).
+`recoverDirectDomain` production path enforces `/sys/fs/cgroup` parent
+(`allowFakeParent` test seam only, never CLI-set); new `loom recover
+--db --domain --cgroup-parent [--controller-gone]` supervisor command
+(JSON result; refusal writes nothing). Tests: non-sysfs refusal unit +
+CLI interrupted/backend/missing-arg cases. Gitleaks 8.30.1 (tarball
+SHA-256 `551f6fc8…` verified vs release checksums; binary `88f91962…`):
+152 commits, 3.28 MB, **no leaks found**, exit 0. Gates: lint/typecheck
+exit 0; **232 pass/0 fail**, coverage 95.23%/91.36%; drill/audit/diff-check
+exit 0. Uncommitted at record time.
 
 #### d7017c2 re-review persistence + R-008 execution — 2026-12-12
 

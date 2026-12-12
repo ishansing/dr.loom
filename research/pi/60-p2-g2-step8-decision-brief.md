@@ -53,8 +53,9 @@ to P3/staging; recovery trust boundaries accepted as implemented. No
 provider/egress authorization granted. Final G2 closure recording follows
 re-review of the amended revision.
 
-## Needed from owner
+## Needed from owner (satisfied 2026-12-12)
 
-Recorded disposition choosing 1, 2, or 3 (with allowance/egress bounds
-for option 1, or amendment text approval for option 2). Until then:
-blocker 5 open, G2 open, providers disabled, no egress work started.
+Owner recorded Option 2 above (amendment text approved and applied to
+ROADMAP in `50801a3`). Earlier pending state (“blocker 5 open”) is
+superseded by the owner-decision section above; providers remain
+disabled and no egress work is authorized.

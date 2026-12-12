@@ -4965,6 +4965,17 @@ pins; pass-path still mount-blocked. Verification: targeted runner-direct
 9 pass; lint exit 0 (43 files); typecheck exit 0; full suite **217 pass/0
 fail**, coverage 94.74%/91.15%; drill/audit/diff-check exit 0. Committed as 5eca0d2.
 
+#### 50801a3 re-review persistence + R-010/R-011 execution — 2026-12-12
+
+Review `REV-50801a3-G2preclosure` persisted at
+`research/reviews/2026-12-12-p2-g2-packet-50801a3.md` (+ pinning): READY
+FOR HUMAN REVIEW, no Critical/High; R-010 (Medium: rows 3–5 disposition)
+addressed with explicit per-row accepted-basis/P3-remainder text in
+packet58 Recommendation + ROADMAP P3 entry gate; R-011 (Low: stale
+temporal layers) reconciled in packet58/report60. Closure recording
+remains owner action after signature; scan check at recording time
+(valid to 2026-12-13T07:06:32Z). Docs only.
+
 #### G2 gate revision (Option 2) execution — 2026-12-12
 
 Owner directed the recommended path. ROADMAP amended: P2 step 8 moved to

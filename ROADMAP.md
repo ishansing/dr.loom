@@ -554,9 +554,10 @@ only trusted synthetic code runs outside the completed boundary.
 This is the core product-value phase: T-12–T-14 with budgets/context/memory integration.
 
 **Entry gate (from P2 step 8, owner decision 2026-12-12):** declared-provider
-fixture/repository runs (with the egress and metering design they need) and
-production headless provisioning (linger/second host) land here before any
-provider-backed alpha claim.
+fixture/repository runs (with the egress and metering design they need),
+production headless provisioning (linger/second host), and the P2 rows 4–5
+remainders (final-payload re-proof for the direct profile; Pi output-path
+redactor/exception paths) land here before any provider-backed alpha claim.
 
 **Ordered work:**
 

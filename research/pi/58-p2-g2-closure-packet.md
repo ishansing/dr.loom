@@ -99,13 +99,13 @@ SPEC execution records):
   `started`; `recoverDirectDomain` (controllerGone-attested, stop-only,
   still unresolved) exercised on real `crun` after driver `-9`
   (report57 WP-2b-9 addendum).
-- **Blocker 3 partial:** sessionless (`setsid env -i`, no tty)
+- **Blocker 3 partial → deferred:** sessionless (`setsid env -i`, no tty)
   representative-workload qualification passes (report59); linger/second
-  host still open.
+  host deferred to P3/staging by owner decision 2026-12-12 (above).
 - **Scan:** refreshed DB `d6256f91…`, NextUpdate `2026-12-13T07:06:32Z`:
   205 findings, 0 fixable, same 9 named exceptions.
-- **Blocker 5:** decision brief at report60 (provider authorization vs
-  gate revision) — owner disposition pending; providers still disabled.
+- **Blocker 5 discharged:** owner chose report60 Option 2 (gate revised);
+  providers still disabled, no authorization granted.
 
 ## Recommendation
 
@@ -115,3 +115,13 @@ P3/staging by the same decision; trusted secret scan completed clean
 (WP-2b-10, gitleaks 8.30.1). Remaining before a G2 closure recording:
 re-review of the amended revision and Ishan’s disposition signature.
 ADR-031 / ADR-006 statuses unchanged by this packet.
+
+**Rows 3–5 disposition (R-010, for the closure recording):** Row 3 —
+default-deny satisfied by the network-none profile; allowlisted
+egress/provider design deferred to the P3 entry gate. Row 4 — accepted at
+synthetic/lab scale on the P1 framework-core basis (owned-operation
+final-payload checks, G1 scope) plus the direct bounded protocol;
+re-proof with a real provider worker assigned to P3. Row 5 — accepted at
+lab scale (bounded frames/output, candidate withheld on any failure,
+host-side hash verification); Pi output-path redactor/exception paths
+assigned to P3 integration.

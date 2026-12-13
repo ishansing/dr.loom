@@ -5328,6 +5328,22 @@ crash-window fencing on real `crun` execution; the raw-adapter harness
 still bypasses `runDirectDomain`'s ext4 workspace proof (tmp work dir +
 ACLs), as with the earlier direct variant.
 
+#### Launch metering execution — 2026-12-13
+
+`runDirectDomain` draws one `tool-calls` unit (evidence
+`trace:direct-launch:<domainId>`) after preflight and before admission;
+over-limit or unconfigured budgets fail closed as `budget` with no domain
+admitted. Test-first in `tests/runner-direct.test.ts` (exhausted,
+unconfigured, and within-limit cases via `runBudget`). Relay admission
+draws in goldens are unchanged (separate path).
+
+#### Scan refresh (2026-12-13 later) execution
+
+Fresh DB `b21f25ee…`, NextUpdate `2026-12-14T13:00:50Z`; rescan of
+manifest `9f233466…`: 207 findings, 0 fixable, same 9 named exceptions
+(MEDIUM 93, LOW 89, UNKNOWN 16). Decision 1 validity extended to the new
+NextUpdate; scan JSON SHA-256 `189762ad…`.
+
 #### Scan refresh (2026-12-13) execution
 
 Artifacts rebuilt hash-identical after `/tmp` wipe (Bun `10702245…`,

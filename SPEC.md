@@ -5361,6 +5361,15 @@ unconfigured, within-limit launches delivering domain+candidate+stopped,
 time-ms actuals, metering-failure withholding). Relay admission draws in
 goldens are unchanged (separate path).
 
+#### Lab verify at metering revision — 2026-12-13
+
+Owner enabled passwordless sudo. Pinned lab eval re-run on real `crun`
+at the metering revision (admission draw + launch draw fit the eval's
+limit-10 budget): exit 0, `failure:null, stopped:true,
+candidateShaOk:true`, candidate 165531:165531, no leftover leaf. Run
+workspace dir removed; mount/loop detached after. This closes the
+metered-revision lab-compat item deferred in REV-641a9b8.
+
 #### Scan refresh (2026-12-13 later) execution
 
 Fresh DB `b21f25ee…`, NextUpdate `2026-12-14T13:00:50Z`; rescan of

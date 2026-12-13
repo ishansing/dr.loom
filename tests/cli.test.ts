@@ -351,7 +351,6 @@ test("published offline drill runs the operator trajectory without claiming huma
 	expect(JSON.parse(lines.at(-1)!).budgetExhausted).toBe(true);
 	expect(JSON.parse(lines.at(-2)!).tasksCompleted).toBe(3);
 	expect(JSON.parse(lines.at(-1)!).memoryRetrieved).toBe(true);
-	expect(JSON.parse(lines.at(-1)!).tasksCompleted).toBe(3);
 	expect(JSON.parse(lines[3]!).takeover).toBe(true);
 	expect(result.mode).toBe("synthetic");
 	expect(result.attestation).toBe("automated-fixture-only");

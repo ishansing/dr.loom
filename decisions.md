@@ -2966,6 +2966,11 @@ the canonical-JSON hash; mismatch fails `preflight` before admission.
 Test-first (tamper/wrong-pin red → green); lab eval updated to compute real
 pins (pass-path still mount-blocked). No schema change.
 
+**Scan refresh 2026-12-13:** fresh Trivy DB `bd37b426…` (NextUpdate
+2026-12-14T07:11:10Z) rescan of manifest `9f233466…`: 207 findings,
+0 fixable, same 9 named CRITICAL/HIGH exceptions (UNKNOWN 16). Decision 1
+validity extended to the new NextUpdate; review date 2027-01-11 unchanged.
+
 **G2 CLOSED (offline direct-crun profile) — 2026-12-12:** owner verdict
 APPROVES REV-50801a3-G2preclosure and the R-010/R-011 fixes in `58b1c86`,
 accepts prior reports (`d888c73`, `b2b9e01`, `d7017c2`) via signed

@@ -5067,6 +5067,17 @@ pins; pass-path still mount-blocked. Verification: targeted runner-direct
 9 pass; lint exit 0 (43 files); typecheck exit 0; full suite **217 pass/0
 fail**, coverage 94.74%/91.15%; drill/audit/diff-check exit 0. Committed as 5eca0d2.
 
+#### Scan refresh (2026-12-13) execution
+
+Artifacts rebuilt hash-identical after `/tmp` wipe (Bun `10702245…`,
+seccomp `ecae3b49…`/`4d3230dc…`, rootfs manifest `9f233466…`). Fresh
+Trivy 0.77.0 DB `bd37b426…`, NextUpdate `2026-12-14T07:11:10Z`; rescan of
+the same manifest: **207 findings, 0 fixable** — CRITICAL 1
+(`CVE-2023-45853`), HIGH 8 (same named set), MEDIUM 93, LOW 89,
+UNKNOWN 16. Decision 1 policy holds (zero-fixable rule; named exceptions
+unchanged); validity extended to the new NextUpdate. Scan JSON SHA-256
+`009c297b…`. Docs only.
+
 #### G2 closure recording — 2026-12-12
 
 Owner verdict: APPROVE REV-50801a3-G2preclosure + R-010/R-011 fixes in

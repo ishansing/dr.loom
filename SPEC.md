@@ -5223,8 +5223,9 @@ synthetic denial-test fixture. Scan DB validity unchanged (NextUpdate
 Schema v11 (`tasks.deadline_ms` nullable): `createTask` validates the
 bound; `claimTask` denies past-deadline claims; completion facts remain
 recordable. Test-first case in `tests/tasks.test.ts` (expired claim
-denied, invalid bounds rejected, view exposes deadlineMs). Existing
-schema-version expectations updated to v11.
+denied, invalid bounds rejected, view exposes deadlineMs); CLI
+`--deadline-ms` on `task create` covered incl. past-deadline claim denial.
+Existing schema-version expectations updated to v11.
 
 #### Roles/parallelism execution — 2026-12-13
 

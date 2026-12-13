@@ -1298,3 +1298,90 @@ test("task CLI gates completion on dependencies and claims within bounds", () =>
 		fixture.close();
 	}
 });
+
+test("gateway check CLI evaluates reserve bounds read-only", () => {
+	const fixture = frameworkFixture();
+	try {
+		const path = join(fixture.dir, "gateway-check.sqlite");
+		const db = s.openDb(path);
+		s.initSchema(db);
+		const now = Date.now();
+		const mk = (runId: string) => ({
+			runId,
+			threadId: "main",
+			workspace: `ws-${runId}`,
+			owner: "worker",
+			epoch: 1,
+			nowMs: now,
+		});
+		for (const runId of ["r1", "r2"]) {
+			const c = mk(runId);
+			expect(
+				s.acquireWorkspaceLease(db, {
+					runId,
+					workspace: c.workspace,
+					owner: "worker",
+					ttlMs: 600_000,
+					nowMs: now,
+				}),
+			).toEqual({ ok: true, epoch: 1 });
+			s.initRun(
+				db,
+				{
+					runId,
+					runbook: "gateway-check",
+					goal: "gateway check fixture",
+					scale: "small",
+					frameworkCommit: "a".repeat(40),
+					frameworkVersion: "2.1.0",
+					frameworkLockSha256: "b".repeat(64),
+				},
+				c,
+			);
+		}
+		s.setBudgetLimit(db, { runId: "r1", kind: "cost-tokens", limit: 100 });
+		db.close();
+		const run = (runId: string, extra: string[]) =>
+			Bun.spawnSync(
+				[
+					process.execPath,
+					cli,
+					"gateway",
+					"check",
+					"--db",
+					path,
+					"--run",
+					runId,
+					"--thread",
+					"main",
+					"--workspace",
+					`ws-${runId}`,
+					"--owner",
+					"worker",
+					"--epoch",
+					"1",
+					...extra,
+					"--json",
+				],
+				{ cwd: fixture.dir, env: fixtureEnv, stdout: "pipe", stderr: "pipe" },
+			);
+		const over = run("r1", ["--estimate", "150"]);
+		expect(over.exitCode).toBe(0);
+		expect(JSON.parse(over.stdout.toString())).toEqual({
+			ok: false,
+			used: 0,
+			limit: 100,
+			estimate: 150,
+			inFlightReserved: 0,
+		});
+		const withInflight = run("r1", ["--estimate", "50", "--inflight", "60"]);
+		expect(JSON.parse(withInflight.stdout.toString()).ok).toBe(false);
+		const within = run("r1", ["--estimate", "50"]);
+		expect(JSON.parse(within.stdout.toString()).ok).toBe(true);
+		const unconfigured = run("r2", ["--estimate", "1"]);
+		expect(unconfigured.exitCode).toBe(1);
+		expect(unconfigured.stderr.toString()).toContain("explicitly configured");
+	} finally {
+		fixture.close();
+	}
+});

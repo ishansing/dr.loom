@@ -5520,6 +5520,13 @@ Then verify sessionless operation via `systemd-run --user --wait` lab eval
 + `loom recover` smoke (no controlling terminal) and record results here.
 Second-host qualification remains a P4 entry item before any alpha claim.
 
+#### Gateway check CLI execution — 2026-12-13
+
+`loom gateway check` (read-only, ctx discipline): reserve/settle bound
+evaluation surfaced as JSON; unconfigured budgets fail with the explicit
+reason surfaced by prefix. Covered incl. in-flight reserve denial.
+No provider effect; allowance values still pending.
+
 #### Cost reserve-check execution — 2026-12-13
 
 `checkCostBudget` implemented in `src/store.ts` (ADR-033 reserve/settle):
@@ -5542,6 +5549,19 @@ transport factory (credentials via supervisor-side header factory only;
 streaming cap enforcement deferred, noted in code). Test-first
 (`tests/gateway.test.ts`, 5 cases incl. concurrent in-flight reserve
 denial). No allowance values recorded yet — first real call still gated.
+
+#### Gateway outbox adapter execution — 2026-12-13
+
+`gatewayOutboxAdapter` + `gatewayIntentPayload` in `src/gateway.ts`
+(synthetic identities `fixture:gateway-call` / `fixture:gateway:<op>` per
+store adapter validation): hash-bound payload (`requestHash` verified
+pre-transport), call-log idempotency, lost-ack reconciliation via
+`reconcileOutbox` (relay refuses `unknown` intents before dispatch —
+reconcile is the explicit step, as in the demo arc). Test-first
+(`tests/gateway-outbox.test.ts`, 3 cases): apply+settle once, lost-ack
+reconcile without redispatch/double-settle, hash-mismatch never reaches
+transport. No allowance values recorded yet; transport remains injected
+(fake in tests, HTTPS factory unwired to any provider).
 
 #### Scan refresh (2026-12-13 later) execution
 

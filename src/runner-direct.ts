@@ -538,7 +538,11 @@ export async function runDirectDomain(
 	if (input?.profileVersion !== 2) throw new DirectLaunchError("backend");
 	preflightDirect(input, options);
 	// Metering (P3 item 4): a direct launch draws one tool-call against the
-	// run budget before admission. Unconfigured or exhausted budgets fail
+	// run budget before admission. Charge-per-attempt semantics: a
+	// successful draw stays spent even if admission then denies (busy,
+	// lease, policy) — no refund; over-limit draws themselves do not
+	// increment but write a breach audit, unconfigured budgets throw
+	// before any audit row. Unconfigured or exhausted budgets fail
 	// closed here — unattended profiles must not masquerade as capped.
 	const launchedAt = Date.now();
 	try {

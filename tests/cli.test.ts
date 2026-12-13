@@ -343,9 +343,12 @@ test("published offline drill runs the operator trajectory without claiming huma
 		"roles-verified",
 		"demo-verified",
 		"demo-verified",
+		"demo-verified",
 	]);
-	expect(JSON.parse(lines.at(-6)!).memoryRetrieved).toBe(true);
-	expect(JSON.parse(lines.at(-5)!).budgetExhausted).toBe(true);
+	expect(JSON.parse(lines.at(-7)!).memoryRetrieved).toBe(true);
+	expect(JSON.parse(lines.at(-6)!).budgetExhausted).toBe(true);
+	expect(JSON.parse(lines.at(-1)!).memoryRetrieved).toBe(true);
+	expect(JSON.parse(lines.at(-1)!).budgetExhausted).toBe(true);
 	expect(JSON.parse(lines.at(-2)!).tasksCompleted).toBe(3);
 	expect(JSON.parse(lines.at(-1)!).memoryRetrieved).toBe(true);
 	expect(JSON.parse(lines.at(-1)!).tasksCompleted).toBe(3);

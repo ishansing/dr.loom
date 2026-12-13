@@ -2968,7 +2968,7 @@ pins (pass-path still mount-blocked). No schema change.
 
 **Scan refresh 2026-12-13 (later):** DB `b21f25ee…` (NextUpdate
 2026-12-14T13:00:50Z), 207 findings, 0 fixable, same 9 named exceptions;
-validity extended again. Review date 2027-01-11 unchanged.
+mechanical extension under unchanged Decision 1 policy (owner disposition via REV-641a9b8 review). Review date 2027-01-11 unchanged.
 
 **Scan refresh 2026-12-13:** fresh Trivy DB `bd37b426…` (NextUpdate
 2026-12-14T07:11:10Z) rescan of manifest `9f233466…`: 207 findings,

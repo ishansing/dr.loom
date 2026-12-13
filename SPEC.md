@@ -5100,6 +5100,16 @@ operator reopen + host byte verification → human reconciliation to
 (`demo-verified`, dispatches 2). Portable-fixture arc; physical-crash and
 real-`crun` evidence remain the separate lab harnesses recorded above.
 
+#### Demo physical-crash execution — 2026-12-13
+
+Lab harness `research/pi/probes/p3-crash-golden/demo-crash.ts` (not a CI
+gate): two-step demo on real `crun`; step-2 adapter SIGKILLed after the
+append landed (hash `783b9927…`, same final hash as the portable demo),
+container orphaned. Fresh-process phase 2: intent `dispatched` (1
+attempt), host-verified bytes, orphan leaf drained + `crun delete`,
+human reconciliation to `applied` with hash evidence, no leftover leaf.
+Raw-adapter harness still bypasses the ext4 workspace proof.
+
 #### Repeated-golden baseline execution — 2026-12-13
 
 `bun run baseline` (`tests/evals/p3-baseline.ts`, not a CI gate): 3 reps

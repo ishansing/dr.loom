@@ -5333,9 +5333,12 @@ ACLs), as with the earlier direct variant.
 `runDirectDomain` draws one `tool-calls` unit (evidence
 `trace:direct-launch:<domainId>`) after preflight and before admission;
 over-limit or unconfigured budgets fail closed as `budget` with no domain
-admitted. Test-first in `tests/runner-direct.test.ts` (exhausted,
-unconfigured, and within-limit cases via `runBudget`). Relay admission
-draws in goldens are unchanged (separate path).
+admitted. (Admission's own authorize draw adds a second unit per launch —
+budgets must cover both.) When a `time-ms` budget is configured, actual
+wall time is recorded post-stop via `recordUsage`. Test-first in
+`tests/runner-direct.test.ts` (exhausted, unconfigured, within-limit, and
+time-ms actuals cases). Relay admission draws in goldens are unchanged
+(separate path).
 
 #### Scan refresh (2026-12-13 later) execution
 

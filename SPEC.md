@@ -5171,6 +5171,14 @@ draw returns over-limit (`budgetExhausted:true`). Manual adapter draws
 were removed during development — relay's effect gate already draws, and
 double-drawing correctly denied step 2 at admission (caught by this lane).
 
+#### Consolidation-in-demo execution — 2026-12-13
+
+`p3-product-demo.ts --memory --consolidate` (17th drill lane → CI): a
+second approved run-scope record is merged by a consolidator-owned run
+(own lease/run) into the demo memory record — same scope, flags
+propagated — then re-approved and retrieved at step-2 dispatch
+(`consolidated:true`), all inside the crash/reconcile arc.
+
 #### Memory-in-demo execution — 2026-12-13
 
 `p3-product-demo.ts --memory` (10th drill lane → CI): after step-1 commit,

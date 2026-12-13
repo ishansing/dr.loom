@@ -4143,3 +4143,27 @@ export function consolidateMemory(
 	};
 	return db.inTransaction ? run() : db.transaction(run).immediate();
 }
+
+export interface MemoryBlastRadiusEntry {
+	readerRunId: string;
+	readerThreadId: string;
+	receiptCount: number;
+}
+
+/** Exposure trail for a record: every reader logged in read receipts
+ * (ADR-032/R-24 blast-radius review after quarantine). Read-only. */
+export function memoryBlastRadius(
+	db: Database,
+	recordId: string,
+): MemoryBlastRadiusEntry[] {
+	checkedText(recordId, "memory record ID", 128);
+	return db
+		.query<MemoryBlastRadiusEntry, [string]>(
+			`SELECT reader_run_id AS readerRunId, reader_thread_id AS readerThreadId,
+        count(*) AS receiptCount
+       FROM memory_read_receipts WHERE record_id=?
+       GROUP BY reader_run_id, reader_thread_id
+       ORDER BY reader_run_id, reader_thread_id`,
+		)
+		.all(recordId);
+}

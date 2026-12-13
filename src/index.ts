@@ -75,6 +75,7 @@ export {
 	listDomains,
 	listOpenActions,
 	listUnresolvedOutbox,
+	memoryBlastRadius,
 	OFFLINE_DOMAIN_PROFILE,
 	OFFLINE_DOMAIN_PROFILE_V2,
 	openAction,

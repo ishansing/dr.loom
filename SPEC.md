@@ -5182,7 +5182,10 @@ bodies denied with receipt. CLI surface added: `loom memory write|retrieve` supe
 (ctx/lease discipline as other commands), later completed with
 `approve|quarantine|de-flag|consolidate` subcommands (human-verdict and
 consolidator-lease discipline enforced in the store APIs; CLI consolidate
-covered incl. non-consolidator denial).
+covered incl. non-consolidator denial). Blast-radius follow-up:
+`memoryBlastRadius` lists reader runs/threads from read receipts;
+cross-run run-scope reads are grant-gated and receipt-logged (12 memory
+tests, suite 247 pass).
 schema v8 (`memory_records`/`memory_transitions`/`memory_read_receipts`/
 `memory_denials`, append-only triggers; v7→v8 migration in the existing
 chain, `user_version` 8) and store APIs `writeMemory`, `approveMemory`,

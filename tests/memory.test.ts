@@ -406,6 +406,71 @@ test("memory tables are append-only", () => {
 	}
 });
 
+test("cross-run run-scope read needs grant and leaves a receipt; blast radius lists readers", () => {
+	const { db, ctx } = setup("r1");
+	try {
+		const ctx2 = {
+			runId: "r2",
+			threadId: "main",
+			workspace: "ws-r2",
+			owner: "worker",
+			epoch: 1,
+			nowMs: T0,
+		};
+		expect(
+			s.acquireWorkspaceLease(db, {
+				runId: "r2",
+				workspace: ctx2.workspace,
+				owner: "worker",
+				ttlMs: 600_000,
+				nowMs: T0,
+			}),
+		).toEqual({ ok: true, epoch: 1 });
+		s.initRun(
+			db,
+			{
+				runId: "r2",
+				runbook: "memory-fixture-2",
+				goal: "second run",
+				scale: "small",
+				frameworkCommit: "a".repeat(40),
+				frameworkVersion: "2.1.0",
+				frameworkLockSha256: "b".repeat(64),
+			},
+			ctx2,
+		);
+		s.writeMemory(db, ctx, {
+			recordId: "x1",
+			scope: "run:r1",
+			classification: "fact",
+			body: "shared across runs",
+			provenanceEvidenceRef: provenanceAction(db, ctx),
+		});
+		s.approveMemory(db, ctx, {
+			recordId: "x1",
+			approvalActionId: humanApproval(db, ctx),
+			evidenceRef: "approval:memory-fixture",
+		});
+		expect(() => s.retrieveMemory(db, ctx2, { scope: "run:r1" })).toThrow(
+			/grant/,
+		);
+		grant(db, ctx2, "memory:read", "run:r1");
+		const seen = s.retrieveMemory(db, ctx2, { scope: "run:r1" });
+		expect(seen.map((r) => r.recordId)).toEqual(["x1"]);
+		s.quarantineMemory(db, ctx, {
+			recordId: "x1",
+			approvalActionId: humanApproval(db, ctx),
+			evidenceRef: "approval:memory-fixture",
+		});
+		expect(s.memoryBlastRadius(db, "x1")).toEqual([
+			{ readerRunId: "r2", readerThreadId: "main", receiptCount: 1 },
+		]);
+		expect(s.retrieveMemory(db, ctx2, { scope: "run:r1" })).toEqual([]);
+	} finally {
+		db.close();
+	}
+});
+
 test("consolidation merges within scope, propagates flags, never elevates or de-flags", () => {
 	const { db, ctx } = setup("r1", "consolidator");
 	try {

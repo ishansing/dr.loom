@@ -5,6 +5,21 @@ export {
 	EXPECTED_FRAMEWORK,
 	parseFrameworkRef,
 } from "./framework.ts";
+export type {
+	GatewayAllowlistEntry,
+	GatewayCallResult,
+	GatewayRequest,
+	GatewayTransport,
+	GatewayTransportRequest,
+	GatewayTransportResponse,
+} from "./gateway.ts";
+export {
+	createHttpsGatewayTransport,
+	executeGatewayCall,
+	GATEWAY_REQUEST_MAX_BYTES,
+	GATEWAY_RESPONSE_MAX_BYTES,
+	GATEWAY_TIMEOUT_MS,
+} from "./gateway.ts";
 export * from "./policy.ts";
 export type {
 	RunInput,
@@ -57,6 +72,7 @@ export {
 	approveMemory,
 	auditUnresolvedDomains,
 	authorize,
+	checkCostBudget,
 	claimTask,
 	completeTask,
 	consolidateMemory,

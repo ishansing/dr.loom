@@ -336,10 +336,11 @@ accepted residual inside the trusted supervisor process. No code change.
 #### P4 entry-gate egress packet — design only (ADR-033)
 
 1. **Objective/scope.** Fixture-only provider calls through a supervisor-side
-   gateway (ADR-033 Option 1). Worker domains stay network-none; no direct
-   egress, no credential material in-domain. Requires prior owner allowance
-   (provider/model identity, fixture identity, spend cap, expiry) recorded
-   in decisions.md — this packet authorizes nothing.
+   gateway (ADR-033 Option 1, design Approved 2026-12-13). Worker domains
+   stay network-none; no direct egress, no credential material in-domain.
+   Concrete owner allowance values (provider/model identity, fixture
+   identity, spend cap, expiry) must be recorded in decisions.md before the
+   first provider effect — this packet authorizes no call by itself.
 2. **Environment/upstream.** Gateway runs host-side as a supervisor child
    with credentials from supervisor-process environment/keyring only
    (never fixtures, store rows, or domain env/mounts). Provider API shape
@@ -383,7 +384,8 @@ accepted residual inside the trusted supervisor process. No code change.
 6. **Blast radius/rollback.** Gateway is additive and off by default
    (no allowance ⇒ no listener). Rollback removes gateway process wiring;
    recorded usage/audit history stays.
-7. **DoD (future slice).** Named allowance + ADR approval on record; red
+7. **DoD (future slice).** Named allowance values on record (design
+   approval recorded 2026-12-13); red
    tests first; `bun run lint`, `bun run check`, `bun test --coverage`,
    `bun run drill`, `bun audit`, checksum-verified gitleaks, `git diff --check`;
    fixture-only provider run evidence with real cost/duration recorded.
@@ -5484,6 +5486,62 @@ notesShaOk:true`, candidate 165531-owned, no leftover leaf. This closes
 the full-driver repeat gap for greenfield (standard/demo full-driver
 evidence remains the pinned lab eval + portable goldens). Mount detached
 and run dir removed after.
+
+#### Linger + persistent mount verification — 2026-12-13
+
+Owner passwordless sudo: `loginctl enable-linger zeref` (Linger=yes);
+persistent ext4 workspace via `/etc/fstab` (backup kept) mounting the 2 GiB
+image at `/mnt/loom-workspace` (`loop,rw,nosuid,nodev,nofail`), verified by
+`mount -a` + findmnt. Sessionless verification under `systemd-run --user`
+(no controlling terminal; linger-backed user manager): pinned lab eval
+passes identical evidence JSON; `loom recover --controller-gone` smoke on
+the completed domain returns the correct refusal
+(`stopped:false, failure:cleanup, unresolved:true` — leaf already drained
+by the driver). Limit: graphical session still existed concurrently;
+true logout-survival follows from linger semantics, not separately
+exercised. Mount intentionally left in place (persistent by design); run
+workspace dirs and kept state cleaned.
+
+#### ADR-033 acceptance + linger track — 2026-12-13
+
+Owner approved ADR-033 as the P4 egress design gate (tracks kept separate:
+linger/second-host do not block acceptance; allowance still pending, no
+gateway code/effect authorized). Linger enablement + persistent ext4 mount
+blocked in agent session (`sudo` password required, 2026-12-13T17:47Z;
+`loginctl` Linger=no). Owner terminal commands to close the linger track:
+
+```bash
+sudo loginctl enable-linger zeref
+echo '/home/zeref/.local/share/loom-lab/workspace-2g.img /run/media/zeref/loom-workspace ext4 loop,rw,nosuid,nodev 0 0' | sudo tee -a /etc/fstab
+sudo mount -a   # verify: findmnt /run/media/zeref/loom-workspace
+```
+
+Then verify sessionless operation via `systemd-run --user --wait` lab eval
++ `loom recover` smoke (no controlling terminal) and record results here.
+Second-host qualification remains a P4 entry item before any alpha claim.
+
+#### Cost reserve-check execution — 2026-12-13
+
+`checkCostBudget` implemented in `src/store.ts` (ADR-033 reserve/settle):
+read-only pre-call check (`used + inFlightReserved + estimate <= limit`),
+null limit = explicit unpriced, unconfigured throws; settle remains a
+single `recordUsage(actual)`. Test-first (`tests/budget-metering.test.ts`):
+unconfigured, null-limit, boundary ±in-flight, no-usage-row, settle-once
+visibility. No provider/egress effect; gateway itself remains unbuilt
+pending allowance.
+
+#### Gateway scaffolding execution — 2026-12-13
+
+`src/gateway.ts` implements the ADR-033 packet offline (no provider effect):
+allowlist exact-match ops, reserve/settle metering via `checkCostBudget`
+(single `recordUsage(actual)` settle; in-flight reserves tracked per run),
+128 KiB/256 KiB payload caps separate from 4 KiB/64 KiB control frames,
+30 s timeout race, scrubbed transport/http errors (pattern class/status
+only), per-request allowance-expiry + killed-run rechecks, and an HTTPS
+transport factory (credentials via supervisor-side header factory only;
+streaming cap enforcement deferred, noted in code). Test-first
+(`tests/gateway.test.ts`, 5 cases incl. concurrent in-flight reserve
+denial). No allowance values recorded yet — first real call still gated.
 
 #### Scan refresh (2026-12-13 later) execution
 

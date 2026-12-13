@@ -331,7 +331,10 @@ test("published offline drill runs the operator trajectory without claiming huma
 	expect(lines.slice(1).map((l) => JSON.parse(l).outcome)).toEqual([
 		"verified-fixture",
 		"fenced",
+		"verified-fixture",
+		"tamper-detected",
 	]);
+	expect(JSON.parse(lines[3]!).takeover).toBe(true);
 	expect(result.mode).toBe("synthetic");
 	expect(result.attestation).toBe("automated-fixture-only");
 	expect(result.events).toEqual([

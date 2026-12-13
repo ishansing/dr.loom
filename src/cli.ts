@@ -6,13 +6,17 @@ import { checkFrameworkInstallation } from "./framework.ts";
 import { recoverDirectDomain } from "./runner-direct.ts";
 import { getRunStatus, initRun, recordRunTransition } from "./runs.ts";
 import {
+	approveMemory,
 	auditUnresolvedDomains,
+	consolidateMemory,
+	deFlagMemory,
 	engageKill,
 	getKillStatus,
 	type KillInput,
 	type MemoryClassification,
 	openExistingDb,
 	prepareKillReset,
+	quarantineMemory,
 	resetKill,
 	retrieveMemory,
 	type WriteContext,
@@ -85,6 +89,9 @@ async function main(): Promise<void> {
 				record: { type: "string" },
 				classification: { type: "string" },
 				body: { type: "string" },
+				"approval-action": { type: "string" },
+				"from-record": { type: "string" },
+				"into-record": { type: "string" },
 				"max-records": { type: "string" },
 				"max-bytes": { type: "string" },
 			},
@@ -120,9 +127,18 @@ async function main(): Promise<void> {
 	const memoryOperation = positionals[1];
 	if (
 		cmd === "memory" &&
-		!["retrieve", "write"].includes(memoryOperation ?? "")
+		![
+			"retrieve",
+			"write",
+			"approve",
+			"quarantine",
+			"de-flag",
+			"consolidate",
+		].includes(memoryOperation ?? "")
 	)
-		throw new CliError("memory requires retrieve or write");
+		throw new CliError(
+			"memory requires retrieve, write, approve, quarantine, de-flag or consolidate",
+		);
 	const allowed: Record<string, readonly string[]> = {
 		help: ["help", "json"],
 		init: [
@@ -166,6 +182,12 @@ async function main(): Promise<void> {
 			"json",
 			...(memoryOperation === "write"
 				? ["record", "classification", "body", "evidence"]
+				: []),
+			...(["approve", "quarantine", "de-flag"].includes(memoryOperation ?? "")
+				? ["record", "approval-action", "evidence"]
+				: []),
+			...(memoryOperation === "consolidate"
+				? ["record", "from-record", "into-record", "body", "evidence"]
 				: []),
 			...(memoryOperation === "retrieve" ? ["max-records", "max-bytes"] : []),
 		],
@@ -243,7 +265,7 @@ async function main(): Promise<void> {
 				],
 				syntheticOnly: true,
 			},
-			"usage: loom <init|record|status|check-framework|kill|audit|recover> [--json]\ninit/record require --db --run --thread --workspace --owner --epoch and a host-prepared live lease.\ninit: --runbook NAME --goal TEXT --skills-root PATH [--framework-root PATH] [--scale small|standard|greenfield|e2e]\nrecord: --phase NAME --status running|committed|failed|interrupted --resume POINT [--evidence REF ...]\nstatus: --db PATH --run ID (read-only); audit: --db PATH (read-only unresolved-domain audit); check-framework: --skills-root PATH [--framework-root PATH]\nkill <status|plan-reset|engage|reset>: --db PATH --scope global|run:ID\nengage/reset require --synthetic --actor human:ID --reason TEXT --evidence REF; reset also --snapshot HASH --cleanup-evidence REF\nrecover: --db PATH --domain ID --cgroup-parent PATH [--controller-gone] (stop-only direct-domain recovery; supervisor-attested)\nmemory <write|retrieve>: --db PATH --run ID --thread ID --workspace WS --owner OWNER --epoch N --scope SCOPE [--record ID --classification fact|instruction-bearing --body TEXT --evidence REF | --max-records N --max-bytes N]",
+			"usage: loom <init|record|status|check-framework|kill|audit|recover> [--json]\ninit/record require --db --run --thread --workspace --owner --epoch and a host-prepared live lease.\ninit: --runbook NAME --goal TEXT --skills-root PATH [--framework-root PATH] [--scale small|standard|greenfield|e2e]\nrecord: --phase NAME --status running|committed|failed|interrupted --resume POINT [--evidence REF ...]\nstatus: --db PATH --run ID (read-only); audit: --db PATH (read-only unresolved-domain audit); check-framework: --skills-root PATH [--framework-root PATH]\nkill <status|plan-reset|engage|reset>: --db PATH --scope global|run:ID\nengage/reset require --synthetic --actor human:ID --reason TEXT --evidence REF; reset also --snapshot HASH --cleanup-evidence REF\nrecover: --db PATH --domain ID --cgroup-parent PATH [--controller-gone] (stop-only direct-domain recovery; supervisor-attested)\nmemory <write|retrieve|approve|quarantine|de-flag|consolidate>: --db PATH --run ID --thread ID --workspace WS --owner OWNER --epoch N --scope SCOPE [--record ID --classification fact|instruction-bearing --body TEXT --evidence REF | --max-records N --max-bytes N | --record ID --approval-action ID --evidence REF | --record ID --from-record ID --into-record ID --body TEXT --evidence REF]",
 		);
 		return;
 	}
@@ -323,7 +345,41 @@ async function main(): Promise<void> {
 		};
 		const db = openExistingDb(dbPath);
 		try {
-			if (memoryOperation === "write") {
+			if (
+				["approve", "quarantine", "de-flag"].includes(memoryOperation ?? "")
+			) {
+				const provenance = values.evidence?.[0];
+				if (!provenance) throw new CliError("--evidence is required");
+				const fn =
+					memoryOperation === "approve"
+						? approveMemory
+						: memoryOperation === "quarantine"
+							? quarantineMemory
+							: deFlagMemory;
+				const result = fn(db, ctx, {
+					recordId: required("record"),
+					approvalActionId: required("approval-action"),
+					evidenceRef: provenance,
+				});
+				emit(
+					result,
+					`Memory ${label(result.recordId)}: ${result.status} instructionBearing=${result.instructionBearing}`,
+				);
+			} else if (memoryOperation === "consolidate") {
+				const provenance = values.evidence?.[0];
+				if (!provenance) throw new CliError("--evidence is required");
+				const result = consolidateMemory(db, ctx, {
+					recordId: required("record"),
+					fromRecordId: required("from-record"),
+					intoRecordId: required("into-record"),
+					body: required("body"),
+					provenanceEvidenceRef: provenance,
+				});
+				emit(
+					result,
+					`Memory consolidated ${label(result.recordId)} (${result.scope}, ${result.status})`,
+				);
+			} else if (memoryOperation === "write") {
 				const classification = required("classification");
 				if (
 					classification !== "fact" &&

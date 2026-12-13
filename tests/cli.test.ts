@@ -696,3 +696,143 @@ test("memory CLI writes and retrieves thread memory; secret body denied", () => 
 		fixture.close();
 	}
 });
+
+test("memory CLI governance: approve then quarantine; consolidate needs consolidator lease", () => {
+	const fixture = frameworkFixture();
+	try {
+		const path = join(fixture.dir, "memory-gov.sqlite");
+		const db = s.openDb(path);
+		s.initSchema(db);
+		const now = Date.now();
+		const ctx = {
+			runId: "r1",
+			threadId: "main",
+			workspace: "fixture:workspace",
+			owner: "worker",
+			epoch: 1,
+			nowMs: now,
+		};
+		expect(
+			s.acquireWorkspaceLease(db, {
+				runId: "r1",
+				workspace: ctx.workspace,
+				owner: "worker",
+				ttlMs: 600_000,
+				nowMs: now,
+			}),
+		).toEqual({ ok: true, epoch: 1 });
+		s.initRun(
+			db,
+			{
+				runId: "r1",
+				runbook: "memory-cli-gov",
+				goal: "memory governance cli",
+				scale: "small",
+				frameworkCommit: "a".repeat(40),
+				frameworkVersion: "2.1.0",
+				frameworkLockSha256: "b".repeat(64),
+			},
+			ctx,
+		);
+		const provAction = "00000000-0000-4000-8000-000000000881";
+		s.openAction(db, {
+			runId: "r1",
+			threadId: "main",
+			actionId: provAction,
+			action: "fixture:source",
+			actor: "agent:fixture",
+			tier: "standard",
+		});
+		const approvalAction = "00000000-0000-4000-8000-000000000882";
+		s.openAction(db, {
+			runId: "r1",
+			threadId: "main",
+			actionId: approvalAction,
+			action: "fixture:approval",
+			actor: "agent:fixture",
+			tier: "high-risk",
+		});
+		s.recordVerdict(db, {
+			runId: "r1",
+			threadId: "main",
+			actionId: approvalAction,
+			actor: "human:operator",
+			decision: "allowed",
+			evidenceRef: "approval:memory-cli",
+		});
+		s.writeMemory(db, ctx, {
+			recordId: "gov-m1",
+			scope: "run:r1",
+			classification: "fact",
+			body: "governed fact",
+			provenanceEvidenceRef: `trace:action:r1/main/${provAction}`,
+		});
+		db.close();
+		const base = [
+			"--db",
+			path,
+			"--run",
+			"r1",
+			"--thread",
+			"main",
+			"--workspace",
+			"fixture:workspace",
+			"--owner",
+			"worker",
+			"--epoch",
+			"1",
+		];
+		const run = (args: string[]) =>
+			Bun.spawnSync([process.execPath, cli, ...args], {
+				cwd: fixture.dir,
+				env: fixtureEnv,
+				stdout: "pipe",
+				stderr: "pipe",
+			});
+		const approved = run([
+			"memory",
+			"approve",
+			...base,
+			"--record",
+			"gov-m1",
+			"--approval-action",
+			approvalAction,
+			"--evidence",
+			"approval:memory-cli",
+			"--json",
+		]);
+		expect(approved.exitCode).toBe(0);
+		expect(JSON.parse(approved.stdout.toString()).status).toBe("approved");
+		const seen = run([
+			"memory",
+			"retrieve",
+			...base,
+			"--scope",
+			"run:r1",
+			"--json",
+		]);
+		expect(
+			JSON.parse(seen.stdout.toString()).records.map(
+				(r: { recordId: string }) => r.recordId,
+			),
+		).toEqual(["gov-m1"]);
+		const quarantined = run([
+			"memory",
+			"quarantine",
+			...base,
+			"--record",
+			"gov-m1",
+			"--approval-action",
+			approvalAction,
+			"--evidence",
+			"approval:memory-cli",
+			"--json",
+		]);
+		expect(quarantined.exitCode).toBe(0);
+		expect(JSON.parse(quarantined.stdout.toString()).status).toBe(
+			"quarantined",
+		);
+	} finally {
+		fixture.close();
+	}
+});

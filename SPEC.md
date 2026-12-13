@@ -5178,9 +5178,10 @@ Implemented ADR-032 packet test-first (`tests/memory.test.ts`, 9 tests,
 later 11 with consolidation): `consolidateMemory` added — consolidator
 lease-owner gated, same-scope merge only (elevation refused), instruction
 flag propagates (never de-flagged by consolidation), secret-shaped merged
-bodies denied with receipt. CLI surface added: `loom memory write|retrieve`
-supervisor commands (ctx/lease discipline as other commands; governance
-transitions remain library-level).
+bodies denied with receipt. CLI surface added: `loom memory write|retrieve` supervisor commands
+(ctx/lease discipline as other commands), later completed with
+`approve|quarantine|de-flag|consolidate` subcommands (human-verdict and
+consolidator-lease discipline enforced in the store APIs).
 schema v8 (`memory_records`/`memory_transitions`/`memory_read_receipts`/
 `memory_denials`, append-only triggers; v7→v8 migration in the existing
 chain, `user_version` 8) and store APIs `writeMemory`, `approveMemory`,

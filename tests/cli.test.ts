@@ -1293,6 +1293,7 @@ test("task CLI gates completion on dependencies and claims within bounds", () =>
 			"--json",
 		]);
 		expect(lateClaim.exitCode).toBe(1);
+		expect(lateClaim.stderr.toString()).toContain("Task deadline passed");
 	} finally {
 		fixture.close();
 	}

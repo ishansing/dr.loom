@@ -4389,18 +4389,26 @@ function taskClaimActor(db: Database, taskId: string): string | null {
 function taskDepth(
 	db: Database,
 	taskId: string,
-	seen = new Set<string>(),
+	memo = new Map<string, number>(),
+	stack = new Set<string>(),
 ): number {
-	if (seen.has(taskId)) return 1;
-	seen.add(taskId);
+	const hit = memo.get(taskId);
+	if (hit !== undefined) return hit;
+	if (stack.has(taskId)) return 1; // unreachable: deps must pre-exist (DAG)
+	stack.add(taskId);
 	const deps = db
 		.query<{ dependsOnTaskId: string }, [string]>(
 			"SELECT depends_on_task_id AS dependsOnTaskId FROM task_dependencies WHERE task_id=?",
 		)
 		.all(taskId)
 		.map((d) => d.dependsOnTaskId);
-	if (deps.length === 0) return 1;
-	return 1 + Math.max(...deps.map((d) => taskDepth(db, d, seen)));
+	const depth =
+		deps.length === 0
+			? 1
+			: 1 + Math.max(...deps.map((d) => taskDepth(db, d, memo, stack)));
+	stack.delete(taskId);
+	memo.set(taskId, depth);
+	return depth;
 }
 
 function taskCompleted(db: Database, taskId: string): boolean {
@@ -4565,7 +4573,7 @@ export function completeTask(
 	args: { taskId: string; evidenceRef: string; actor?: string },
 ): TaskView {
 	checkFields(args, ["taskId", "evidenceRef", "actor"]);
-	checkWriteContext(ctx);
+	const now = checkWriteContext(ctx);
 	const taskId = checkedText(args.taskId, "task ID", 128);
 	const actor = args.actor ?? `agent:${ctx.owner}`;
 	checkActor(actor);
@@ -4588,6 +4596,10 @@ export function completeTask(
 		if (!deps.every((d) => taskCompleted(db, d)))
 			throw new Error("Task dependencies incomplete");
 		const claimActor = taskClaimActor(db, taskId);
+		// Deadline gates unclaimed completion too (claimed-before-deadline
+		// work may finish late; claim itself is denied past deadline).
+		if (!claimActor && row.deadlineMs !== null && now > row.deadlineMs)
+			throw new Error(`Task deadline passed (${row.deadlineMs})`);
 		if (claimActor && claimActor !== actor)
 			throw new Error("Task was claimed by another actor");
 		if (row.role === "reviewer") {

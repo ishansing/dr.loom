@@ -345,23 +345,41 @@ accepted residual inside the trusted supervisor process. No code change.
    (never fixtures, store rows, or domain env/mounts). Provider API shape
    is pinned at approval time; no SDK dependency is added by this packet.
 3. **Architecture.** Gateway protocol mirrors existing bounded frame rules
-   (versioned JSON lines, byte/frame caps, monotonic seq): worker/supervisor
-   requests are explicit allowlisted operations (exact host + path template
-   + method), never arbitrary sockets or URLs from the worker. Metering:
-   admission `drawBudget(cost-tokens, estimate)` before dispatch,
-   `recordUsage` actuals after response (overshoot recorded, candidate
-   withheld on metering failure, mirroring time-ms actuals semantics).
-   Cancellation stops new dispatches; in-flight overshoot is recorded.
+   (versioned JSON lines, monotonic seq): worker/supervisor requests are
+   explicit allowlisted operations (exact host + path template + method),
+   never arbitrary sockets or URLs from the worker. Control frames keep the
+   existing 4 KiB/64 KiB caps and carry only call refs (callId, request
+   hash, outcome class); provider payloads are gateway-side with explicit
+   caps (request ≤128 KiB, response ≤256 KiB), prompts transported in
+   ≤4 KiB chunks reassembled supervisor-side and hash-bound in the outbox
+   intent payload (`{gatewayCallId, requestHash, allowlistOp}`; lost ack ⇒
+   unknown ⇒ reconcile by gateway idempotency-key lookup). Metering is
+   reserve/settle, never draw+record on the same kind (that would
+   double-count `budgets.used`): pre-call read-only check
+   `used + estimate <= limit` (null = explicit unpriced), then exactly one
+   `recordUsage(cost-tokens, actual)` post-response; overshoot recorded,
+   candidate withheld on metering failure. Cancellation stops new
+   dispatches; in-flight overshoot is recorded. Implementation notes
+   (ADR-033 approval 2026-12-13): concurrent calls on one budget track
+   in-flight reserved estimates (`used + inFlightReserved + estimate <=
+   limit`); chunked prompt transport counts against its own gateway byte
+   counter, not the 64 KiB control-output ceiling.
 4. **Test matrix (future implementation, test-first).** Worker direct-egress
    attempt denied in network-none domain; non-allowlisted destination
-   denied at gateway with audit; over-budget dispatch denied pre-call;
-   actuals recorded incl. over-cap breach row; credential absent from
-   domain mounts/env/config evidence; malformed gateway frames fail closed;
-   lost gateway ack fences intent (unknown) without redispatch.
+   denied at gateway with audit; over-budget dispatch denied pre-call with
+   no usage row; actuals recorded exactly once incl. over-cap breach row;
+   credential absent from domain mounts/env/config evidence AND from
+   worker/store-visible error returns (auth headers/provider error bodies
+   scrubbed, bounded class/code only); outbound timeout (30 s) and response
+   byte cap enforced; allowance expiry and killed-run rechecked before
+   every outbound request; malformed gateway frames fail closed; lost
+   gateway ack fences intent (unknown) without redispatch.
 5. **Security/observability.** Gateway is the only egress principal; every
    call binds run/thread/action evidenceRef; allowlist changes are
    decisions.md amendments, not runtime edits. Blast-radius query pattern
-   from memory receipts applies to gateway call log.
+   from memory receipts applies to gateway call log. Linger/second-host
+   provisioning is a co-required P4 entry gate alongside egress — neither
+   substitutes for the other before any alpha claim.
 6. **Blast radius/rollback.** Gateway is additive and off by default
    (no allowance ⇒ no listener). Rollback removes gateway process wiring;
    recorded usage/audit history stays.
@@ -5455,6 +5473,17 @@ limit-10 budget): exit 0, `failure:null, stopped:true,
 candidateShaOk:true`, candidate 165531:165531, no leftover leaf. Run
 workspace dir removed; mount/loop detached after. This closes the
 metered-revision lab-compat item deferred in REV-641a9b8.
+
+#### Full-driver greenfield lab execution — 2026-12-13
+
+Lab harness `research/pi/probes/p3-crash-golden/greenfield-driver.ts`
+(eval-derived, custom two-artifact worker) run through the full
+`runDirectDomain` path on the ext4 workspace at the metering revision:
+exit 0, `failure:null, stopped:true, candidateShaOk:true,
+notesShaOk:true`, candidate 165531-owned, no leftover leaf. This closes
+the full-driver repeat gap for greenfield (standard/demo full-driver
+evidence remains the pinned lab eval + portable goldens). Mount detached
+and run dir removed after.
 
 #### Scan refresh (2026-12-13 later) execution
 

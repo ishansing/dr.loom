@@ -3508,11 +3508,13 @@ Proposed, no schema, no code, no memory writes.
 **Title:** Supervisor-mediated provider egress; worker domains keep
 network-none, metering is admission-draw plus recorded actuals.
 
-**Status:** Proposed — design only for the P4 entry gate. No provider,
-egress, credential, or spend effect is authorized by this record.
-Owner review 2026-12-13 APPROVES this design at `d5a4dc2` as the P4
-egress gate; status flips to Accepted only when the concrete allowance
-(provider/model, fixture identity, spend cap, expiry) is recorded.
+**Status:** Accepted as the P4 egress design gate (owner approval
+2026-12-13, recorded by agent). Tracks are separate: acceptance here does
+not block on linger/second-host provisioning, and neither is satisfied by
+it. Implementation still requires the concrete allowance
+(provider/model, fixture identity, spend cap, expiry) recorded below
+before any gateway code or effect; until then no provider, egress,
+credential, or spend effect is authorized.
 Implementation notes carried forward: (1) concurrent gateway calls sharing
 one run's cost-tokens budget must track in-flight reserved estimates
 (`used + inFlightReserved + estimate <= limit`), not `budgets.used` alone;

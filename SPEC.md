@@ -5485,6 +5485,24 @@ the full-driver repeat gap for greenfield (standard/demo full-driver
 evidence remains the pinned lab eval + portable goldens). Mount detached
 and run dir removed after.
 
+#### ADR-033 acceptance + linger track — 2026-12-13
+
+Owner approved ADR-033 as the P4 egress design gate (tracks kept separate:
+linger/second-host do not block acceptance; allowance still pending, no
+gateway code/effect authorized). Linger enablement + persistent ext4 mount
+blocked in agent session (`sudo` password required, 2026-12-13T17:47Z;
+`loginctl` Linger=no). Owner terminal commands to close the linger track:
+
+```bash
+sudo loginctl enable-linger zeref
+echo '/home/zeref/.local/share/loom-lab/workspace-2g.img /run/media/zeref/loom-workspace ext4 loop,rw,nosuid,nodev 0 0' | sudo tee -a /etc/fstab
+sudo mount -a   # verify: findmnt /run/media/zeref/loom-workspace
+```
+
+Then verify sessionless operation via `systemd-run --user --wait` lab eval
++ `loom recover` smoke (no controlling terminal) and record results here.
+Second-host qualification remains a P4 entry item before any alpha claim.
+
 #### Cost reserve-check execution — 2026-12-13
 
 `checkCostBudget` implemented in `src/store.ts` (ADR-033 reserve/settle):

@@ -5162,6 +5162,15 @@ sections for the slice; schema/code follow only after it.
    gitleaks on the candidate, `git diff --check`; record exact results in
    the execution log. Memory cannot override transition facts at any point.
 
+#### Budget-metered demo execution — 2026-12-13
+
+`p3-product-demo.ts --budget` (11th drill lane → CI): tool-calls limit 2
+drawn by relay admission per dispatch (`budgetUsed:2`), cost-tokens limit
+explicitly null recorded in the evidence package; post-completion probe
+draw returns over-limit (`budgetExhausted:true`). Manual adapter draws
+were removed during development — relay's effect gate already draws, and
+double-drawing correctly denied step 2 at admission (caught by this lane).
+
 #### Memory-in-demo execution — 2026-12-13
 
 `p3-product-demo.ts --memory` (10th drill lane → CI): after step-1 commit,

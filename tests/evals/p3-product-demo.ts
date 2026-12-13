@@ -13,6 +13,7 @@ import { relayPolicy } from "../fixtures/relay-policy.ts";
 // verification -> evidence package, re-read and re-verified host-side.
 const startedAt = performance.now();
 const memoryMode = process.argv.includes("--memory");
+const budgetMode = process.argv.includes("--budget");
 const fixture = frameworkFixture();
 const path = join(fixture.dir, "demo.sqlite");
 const artifact = join(fixture.dir, "candidate.txt");
@@ -106,6 +107,8 @@ try {
 		replay: "reconcile",
 		async execute(row) {
 			dispatches++;
+			// Budget draws happen at relay admission (effect gate); the
+			// exhaustion probe after completion proves the cap binds.
 			const { content } = JSON.parse(row.payload) as { content: string };
 			if (content === PART1) writeFileSync(artifact, content, { flag: "wx" });
 			else {
@@ -128,6 +131,18 @@ try {
 		},
 	});
 
+	if (budgetMode) {
+		loom.setBudgetLimit(db, {
+			runId: context.runId,
+			kind: "tool-calls",
+			limit: 2,
+		});
+		loom.setBudgetLimit(db, {
+			runId: context.runId,
+			kind: "cost-tokens",
+			limit: null,
+		});
+	}
 	record({ phase: "plan", status: "running", resumePoint: step1.intentId });
 	record({ phase: "plan", status: "committed", resumePoint: step1.intentId });
 	openStep(step1);
@@ -212,6 +227,22 @@ try {
 
 	// Trusted verification + evidence package, re-read and re-verified.
 	assert.equal(hashOf(artifact), finalHash);
+	let budgetUsed: number | null = null;
+	let budgetExhausted = false;
+	if (budgetMode) {
+		budgetUsed = loom.getBudget(db, context.runId, "tool-calls")?.used ?? null;
+		assert.equal(budgetUsed, 2);
+		assert.equal(loom.getBudget(db, context.runId, "cost-tokens")?.limit, null);
+		const over = loom.drawBudget(db, {
+			runId: context.runId,
+			threadId: context.threadId,
+			kind: "tool-calls",
+			amount: 1,
+			evidenceRef: "trace:demo-dispatch-overflow",
+		});
+		budgetExhausted = over.ok === false && over.over === true;
+		assert.equal(budgetExhausted, true);
+	}
 	const pkg = {
 		runId: context.runId,
 		goal: "Idea to verified candidate with crash and takeover",
@@ -220,6 +251,15 @@ try {
 		dispatches,
 		durationMs: Math.round(performance.now() - startedAt),
 		cost: "unpriced-synthetic",
+		...(budgetMode
+			? {
+					budget: {
+						toolCallsLimit: 2,
+						toolCallsUsed: budgetUsed,
+						costTokensLimit: null,
+					},
+				}
+			: {}),
 	};
 	writeFileSync(evidencePackage, `${JSON.stringify(pkg)}\n`);
 	const reread = JSON.parse(readFileSync(evidencePackage, "utf8"));
@@ -236,6 +276,7 @@ try {
 			...(memoryMode
 				? { memoryRecordId: "demo-mem", memoryRetrieved: true }
 				: {}),
+			...(budgetMode ? { budgetUsed, budgetExhausted } : {}),
 		}),
 	);
 } finally {

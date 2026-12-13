@@ -19,6 +19,8 @@ export {
 	GATEWAY_REQUEST_MAX_BYTES,
 	GATEWAY_RESPONSE_MAX_BYTES,
 	GATEWAY_TIMEOUT_MS,
+	gatewayIntentPayload,
+	gatewayOutboxAdapter,
 } from "./gateway.ts";
 export * from "./policy.ts";
 export type {

@@ -5543,6 +5543,19 @@ streaming cap enforcement deferred, noted in code). Test-first
 (`tests/gateway.test.ts`, 5 cases incl. concurrent in-flight reserve
 denial). No allowance values recorded yet — first real call still gated.
 
+#### Gateway outbox adapter execution — 2026-12-13
+
+`gatewayOutboxAdapter` + `gatewayIntentPayload` in `src/gateway.ts`
+(synthetic identities `fixture:gateway-call` / `fixture:gateway:<op>` per
+store adapter validation): hash-bound payload (`requestHash` verified
+pre-transport), call-log idempotency, lost-ack reconciliation via
+`reconcileOutbox` (relay refuses `unknown` intents before dispatch —
+reconcile is the explicit step, as in the demo arc). Test-first
+(`tests/gateway-outbox.test.ts`, 3 cases): apply+settle once, lost-ack
+reconcile without redispatch/double-settle, hash-mismatch never reaches
+transport. No allowance values recorded yet; transport remains injected
+(fake in tests, HTTPS factory unwired to any provider).
+
 #### Scan refresh (2026-12-13 later) execution
 
 Fresh DB `b21f25ee…`, NextUpdate `2026-12-14T13:00:50Z`; rescan of

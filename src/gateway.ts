@@ -1,8 +1,10 @@
 import type { Database } from "bun:sqlite";
+import { createHash } from "node:crypto";
 import {
 	checkCostBudget,
 	isKilled,
 	recordUsage,
+	type SyntheticOutboxAdapter,
 	type WriteContext,
 } from "./store.ts";
 
@@ -200,5 +202,108 @@ export function createHttpsGatewayTransport(
 		const out: GatewayTransportResponse = { status: res.status, body };
 		if (usageTokens !== undefined) out.usageTokens = usageTokens;
 		return out;
+	};
+}
+
+/** Hash-bound outbox payload for one gateway call (ADR-033 packet §3). */
+export function gatewayIntentPayload(args: {
+	callId: string;
+	operationId: string;
+	body: string;
+	estimateTokens: number;
+}): string {
+	return JSON.stringify({
+		gatewayCallId: args.callId,
+		operationId: args.operationId,
+		body: args.body,
+		estimateTokens: args.estimateTokens,
+		requestHash: createHash("sha256").update(args.body).digest("hex"),
+	});
+}
+
+export interface GatewayOutboxAdapterArgs {
+	db: Database;
+	ctx: WriteContext;
+	operationId: string;
+	allowlist: readonly GatewayAllowlistEntry[];
+	allowanceExpiresAt: number;
+	transport: GatewayTransport;
+	timeoutMs?: number;
+	inFlightReserved?: number;
+	/** Idempotency log shared across relays of one supervisor process:
+	 * a lost-ack retry returns the recorded result without redispatch
+	 * or a second settle. */
+	callLog?: Map<string, GatewayCallResult>;
+}
+
+/**
+ * Relay adapter wrapping `executeGatewayCall` as an outbox intent
+ * (`kind=fixture:gateway-call`, `target=fixture:gateway:<operationId>`, replay=reconcile).
+ * Payload must be `gatewayIntentPayload` output; hash mismatch fails
+ * before transport. Lost gateway ack ⇒ intent `unknown` ⇒ retry returns
+ * the call-log result without a second dispatch or settle.
+ */
+export function gatewayOutboxAdapter(
+	args: GatewayOutboxAdapterArgs,
+): SyntheticOutboxAdapter {
+	const callLog = args.callLog ?? new Map<string, GatewayCallResult>();
+	return {
+		synthetic: true,
+		kind: "fixture:gateway-call",
+		target: `fixture:gateway:${args.operationId}`,
+		replay: "reconcile",
+		async execute(intent) {
+			let parsed: {
+				gatewayCallId?: unknown;
+				operationId?: unknown;
+				body?: unknown;
+				estimateTokens?: unknown;
+				requestHash?: unknown;
+			};
+			try {
+				parsed = JSON.parse(intent.payload);
+			} catch {
+				throw new Error("Gateway call failed: payload");
+			}
+			if (
+				typeof parsed.gatewayCallId !== "string" ||
+				parsed.operationId !== args.operationId ||
+				typeof parsed.body !== "string" ||
+				!Number.isSafeInteger(parsed.estimateTokens) ||
+				typeof parsed.requestHash !== "string"
+			)
+				throw new Error("Gateway call failed: payload");
+			const callId = parsed.gatewayCallId;
+			const body = parsed.body;
+			const digest = createHash("sha256").update(body).digest("hex");
+			if (digest !== parsed.requestHash)
+				throw new Error("Gateway call failed: payload-hash");
+			const cached = callLog.get(callId);
+			if (cached)
+				return {
+					outcome: "applied",
+					evidenceRef: `trace:gateway-call:${callId}`,
+				};
+			const result = await executeGatewayCall(args.db, args.ctx, {
+				allowlist: args.allowlist,
+				allowanceExpiresAt: args.allowanceExpiresAt,
+				request: {
+					callId,
+					operationId: args.operationId,
+					body,
+					estimateTokens: parsed.estimateTokens as number,
+				},
+				transport: args.transport,
+				...(args.timeoutMs !== undefined ? { timeoutMs: args.timeoutMs } : {}),
+				...(args.inFlightReserved !== undefined
+					? { inFlightReserved: args.inFlightReserved }
+					: {}),
+			});
+			callLog.set(callId, result);
+			return {
+				outcome: "applied",
+				evidenceRef: `trace:gateway-call:${callId}`,
+			};
+		},
 	};
 }

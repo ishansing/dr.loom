@@ -5289,12 +5289,14 @@ Raw-adapter harness still bypasses the ext4 workspace proof.
 #### Repeated-golden baseline execution — 2026-12-13
 
 `bun run baseline` (`tests/evals/p3-baseline.ts`, not a CI gate): 3 reps
-each of small/standard/greenfield/demo/demo-memory asserting stable
-outcome + dispatch counts. Result: medians 26/25/26/23/26 ms,
-failedAttempts 0, interventionsPerRun 0/1/1/1/1, cost
-`unpriced-synthetic` (explicit, never free). These are fixture wall
-times on this host, a starting baseline only; G3 repeat evidence with
-real durations/costs remains pending.
+each of small/standard/greenfield/demo/demo-memory/demo-tasks asserting
+stable outcome + dispatch counts. Latest result: medians
+27/27/26/26/27/27 ms, failedAttempts 0, interventionsPerRun
+0/1/1/1/1/1, cost `unpriced-synthetic` (explicit, never free). These are
+fixture wall times on this host, a starting baseline only; G3 repeat
+evidence with real durations/costs remains pending. The demo `--tasks`
+lane (14th drill lane) drives planner/developer/reviewer tasks through
+the crash/reconcile arc with all 3 completed.
 
 #### Verifier-failure negative golden — 2026-12-13
 

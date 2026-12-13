@@ -738,6 +738,20 @@ const memoryErrorPrefixes = [
 	"Memory record is",
 	"Memory grant lifetime",
 	"Invalid memory",
+	"Task deadline passed",
+	"Parallelism bound exceeded",
+	"Reviewer segregation",
+	"Task dependencies incomplete",
+	"Task already completed",
+	"Task belongs to another run",
+	"No such task",
+	"Task is not ready",
+	"Task was claimed by another actor",
+	"Task depth bound exceeded",
+	"Task fan-out bound exceeded",
+	"Unknown dependency task",
+	"Invalid task",
+	"Task cannot depend on itself",
 ];
 
 try {

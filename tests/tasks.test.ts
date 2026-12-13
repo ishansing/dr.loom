@@ -312,7 +312,7 @@ test("depth and fan-out bounds are enforced at creation", () => {
 	}
 });
 
-test("per-task deadline gates claims but not recorded completion facts", () => {
+test("per-task deadline gates claims and unclaimed completion", () => {
 	const { db, ctx } = setup();
 	try {
 		s.createTask(db, ctx, { taskId: "timed", kind: "implement" });
@@ -325,6 +325,24 @@ test("per-task deadline gates claims but not recorded completion facts", () => {
 		expect(() =>
 			s.claimTask(db, ctx, { taskId: "late", maxParallel: 2 }),
 		).toThrow(/deadline/);
+		expect(() =>
+			s.completeTask(db, ctx, {
+				taskId: "late",
+				evidenceRef: "trace:task-late",
+			}),
+		).toThrow(/deadline/);
+		s.createTask(db, ctx, {
+			taskId: "edge",
+			kind: "implement",
+			deadlineMs: T0 + 1000,
+		});
+		s.claimTask(db, ctx, { taskId: "edge", maxParallel: 2 });
+		const edgeDone = s.completeTask(
+			db,
+			{ ...ctx, nowMs: T0 + 5000 },
+			{ taskId: "edge", evidenceRef: "trace:task-edge" },
+		);
+		expect(edgeDone.state).toBe("completed");
 		s.claimTask(db, ctx, { taskId: "timed", maxParallel: 2 });
 		expect(() =>
 			s.createTask(db, ctx, {

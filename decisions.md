@@ -3527,12 +3527,15 @@ reversible (ROADMAP P3 item 4).
    network-none. A host-side gateway process (supervisor-owned, outside the
    domain) holds provider credentials and brokers allowlisted calls;
    workers reach it only through the existing bounded control protocol
-   (no arbitrary sockets in-domain). Metering: admission draws
-   `cost-tokens` estimate per call against configured limits, actuals
-   recorded via `recordUsage` on provider response usage; cancellation
-   stops new dispatches and records overshoot. Credential material never
-   enters the domain writable surface; every call is audit-bound to
-   run/thread/action evidence.
+   (no arbitrary sockets in-domain). Metering (reserve/settle —
+   `drawBudget`+`recordUsage` on the same kind would double-count, since
+   both increment `budgets.used`): pre-call read-only check
+   `used + estimate <= limit` (no usage row; null limit = explicit unpriced,
+   never capped), then exactly one `recordUsage(cost-tokens, actual)` on
+   response — estimate is caller-declared max tokens in the allowlisted
+   operation schema; cancellation stops new dispatches and records
+   overshoot. Credential material never enters the domain writable surface;
+   every call is audit-bound to run/thread/action evidence.
 2. **In-namespace NAT (`pasta`/`slirp4netns`).** Give the worker netns a
    NAT path with firewall allowlist. Simpler wiring for arbitrary tools,
    but egress policy lives in packet filtering around an untrusted worker,
@@ -3540,6 +3543,22 @@ reversible (ROADMAP P3 item 4).
    weaker. `slirp4netns` is also absent on this host.
 3. **Defer provider access entirely.** Keep offline profile past P4 entry;
    honest but blocks every provider-backed claim the roadmap schedules.
+
+**Gateway caps and guards (proposed, required before implementation):**
+control frames keep the existing 4 KiB/64 KiB caps and carry only call
+references (callId, request hash, outcome class); provider payloads travel
+gateway-side with explicit caps — request body ≤128 KiB, response body
+≤256 KiB — prompt transport chunked in ≤4 KiB frames reassembled
+supervisor-side and hash-bound in the outbox intent payload
+(`{gatewayCallId, requestHash, allowlistOp}`; lost ack ⇒ intent `unknown`
+⇒ reconcile by gateway idempotency-key lookup, mirroring demo
+reconciliation). Errors returned toward worker/store are scrubbed:
+auth headers and raw provider error bodies never propagate (bounded error
+class/code only). Outbound HTTPS bounded by a 30 s request timeout and the
+response byte cap; allowance expiry and `isKilled(runId)` are rechecked
+before **every** outbound request, not only at gateway startup. Linger/
+second-host provisioning is a co-required P4 entry gate alongside Option 1
+before any alpha claim; neither substitutes for the other.
 
 **Decision (proposed):** Option 1, scoped to fixture-only provider calls
 under a separately recorded owner allowance (spend cap, model/provider

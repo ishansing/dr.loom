@@ -1127,3 +1127,140 @@ test("memory CLI blast-radius lists cross-run readers from receipts", () => {
 		fixture.close();
 	}
 });
+
+test("task CLI gates completion on dependencies and claims within bounds", () => {
+	const fixture = frameworkFixture();
+	try {
+		const path = join(fixture.dir, "tasks-cli.sqlite");
+		const db = s.openDb(path);
+		s.initSchema(db);
+		const now = Date.now();
+		const ctx = {
+			runId: "r1",
+			threadId: "main",
+			workspace: "fixture:tasks",
+			owner: "worker",
+			epoch: 1,
+			nowMs: now,
+		};
+		expect(
+			s.acquireWorkspaceLease(db, {
+				runId: "r1",
+				workspace: ctx.workspace,
+				owner: "worker",
+				ttlMs: 600_000,
+				nowMs: now,
+			}),
+		).toEqual({ ok: true, epoch: 1 });
+		s.initRun(
+			db,
+			{
+				runId: "r1",
+				runbook: "tasks-cli",
+				goal: "task cli fixture",
+				scale: "standard",
+				frameworkCommit: "a".repeat(40),
+				frameworkVersion: "2.1.0",
+				frameworkLockSha256: "b".repeat(64),
+			},
+			ctx,
+		);
+		db.close();
+		const base = [
+			"--db",
+			path,
+			"--run",
+			"r1",
+			"--thread",
+			"main",
+			"--workspace",
+			"fixture:tasks",
+			"--owner",
+			"worker",
+			"--epoch",
+			"1",
+		];
+		const run = (args: string[]) =>
+			Bun.spawnSync([process.execPath, cli, ...args], {
+				cwd: fixture.dir,
+				env: fixtureEnv,
+				stdout: "pipe",
+				stderr: "pipe",
+			});
+		const plan = run([
+			"task",
+			"create",
+			...base,
+			"--task",
+			"plan",
+			"--kind",
+			"plan",
+			"--role",
+			"planner",
+			"--json",
+		]);
+		expect(plan.exitCode).toBe(0);
+		expect(JSON.parse(plan.stdout.toString()).state).toBe("ready");
+		const impl = run([
+			"task",
+			"create",
+			...base,
+			"--task",
+			"impl",
+			"--kind",
+			"implement",
+			"--role",
+			"developer",
+			"--depends-on",
+			"plan",
+			"--json",
+		]);
+		expect(impl.exitCode).toBe(0);
+		const early = run([
+			"task",
+			"complete",
+			...base,
+			"--task",
+			"impl",
+			"--evidence",
+			"trace:task-impl",
+			"--json",
+		]);
+		expect(early.exitCode).toBe(1);
+		const done = run([
+			"task",
+			"complete",
+			...base,
+			"--task",
+			"plan",
+			"--evidence",
+			"trace:task-plan",
+			"--json",
+		]);
+		expect(done.exitCode).toBe(0);
+		const claimed = run([
+			"task",
+			"claim",
+			...base,
+			"--task",
+			"impl",
+			"--max-parallel",
+			"2",
+			"--json",
+		]);
+		expect(claimed.exitCode).toBe(0);
+		expect(JSON.parse(claimed.stdout.toString()).state).toBe("running");
+		const listed = run(["task", "list", "--db", path, "--run", "r1", "--json"]);
+		expect(listed.exitCode).toBe(0);
+		expect(
+			JSON.parse(listed.stdout.toString()).tasks.map(
+				(t: { taskId: string; state: string }) => [t.taskId, t.state],
+			),
+		).toEqual([
+			["impl", "running"],
+			["plan", "completed"],
+		]);
+	} finally {
+		fixture.close();
+	}
+});

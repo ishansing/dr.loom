@@ -5226,7 +5226,9 @@ bound `maxParallel`, claim-actor ownership), actor-aware `completeTask`
 (reviewer segregation: completer ≠ dependency implementers), creation
 bounds depth ≤8 / fan-out ≤16 dependents. Test-first
 (`tests/tasks.test.ts` 5 cases) + drill lane `p3-roles.ts`
-(`roles-verified`, 13 lanes total). Suite 255 pass. Deadline inheritance
+(`roles-verified`, 13 lanes total). Suite 255 pass, CLI `loom task
+create|claim|complete|list` added after (dependency denial covered).
+Deadline inheritance
 remains via run/domain deadlines (no per-task deadline column this slice).
 
 #### Task graph slice execution — 2026-12-13

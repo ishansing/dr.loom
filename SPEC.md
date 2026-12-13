@@ -5100,6 +5100,19 @@ operator reopen + host byte verification → human reconciliation to
 (`demo-verified`, dispatches 2). Portable-fixture arc; physical-crash and
 real-`crun` evidence remain the separate lab harnesses recorded above.
 
+#### Memory/retrieval slice — design gate (ADR-032)
+
+Proposed in [ADR-032](decisions.md#adr-032---2026-12-13-memoryretrieval-governance-for-p3):
+store-owned append-only memory records with scope, mandatory provenance,
+`pending`/`approved`/`quarantined` lifecycle, scope-checked bounded
+retrieval, cross-run only via approval, summaries never authoritative.
+No schema/code until owner approval. Acceptance cases for the future slice:
+scope mismatch denied; pending/quarantined invisible to retrieval;
+cross-run without approval denied; missing provenance rejected; retrieval
+bounds enforced; retrieval attempts audited; memory cannot override
+transition facts. Implementation packets must re-check `src/store.ts`
+grant/verdict/audit seams and name the migration + red tests first.
+
 #### Demo physical-crash execution — 2026-12-13
 
 Lab harness `research/pi/probes/p3-crash-golden/demo-crash.ts` (not a CI

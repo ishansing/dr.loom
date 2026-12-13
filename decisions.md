@@ -3364,3 +3364,49 @@ pinned lab eval green, candidate 165531-owned); scan acceptance per the
 owner Decision 1 policy recorded above. G2 remains open; retained-generation
 identity, real-workload seccomp validation, and headless/production-host
 qualification are subsequent slices.
+
+## [ADR-032] - 2026-12-13 (Memory/retrieval governance for P3)
+
+**Title:** Store-owned, provenance-bound memory records with approval and
+quarantine; retrieval is scope-checked and bounded.
+
+**Status:** Proposed — design gate only; owner approval required before any
+schema or code slice. No implementation authorized by this record.
+
+**Context:** ROADMAP P3 item 5 requires retrieval with compaction-safe
+decisions and source/provenance labels, memory scope/approval/quarantine
+(including rejecting unapproved cross-run knowledge writes), and critical
+state kept outside model summaries. The framework baseline likewise puts
+memory governance in the policy/orchestrator milestone. The current store
+has grants, verdicts, audit, and evidence references but no memory records;
+context today is derived from run transitions and evidence only.
+
+**Options evaluated:**
+
+1. **Store-owned memory records (recommended).** Append-only records in the
+   existing SQLite store: scope (`run` / `workspace`), kind, body bounded by
+   explicit byte/result limits, mandatory provenance (`evidenceRef`), and
+   lifecycle state (`pending` → `approved` | `quarantined`). Retrieval
+   returns only approved records matching the caller's scope; cross-run
+   retrieval requires an approval grant/verdict. Summaries are views over
+   records, never authoritative; authoritative fields stay in store columns.
+2. **Workspace files (`tasks.json`-style).** Matches the framework's
+   orchestrator-owned state files, but places mutable knowledge inside a
+   worker-writable surface unless separately fenced; drift and provenance
+   enforcement are weaker.
+3. **No memory in P3.** Context derives only from transitions/evidence.
+   Simplest and safe, but leaves ROADMAP item 5 unmet and pushes ad-hoc
+   context handling into later prompts.
+
+**Decision & rationale (proposed):** Option 1, implemented only in a later
+slice with its own SPEC packet and migration tests. Existing seams to reuse:
+`createGrant`/`recordVerdict` for approval, `appendAudit` for retrieval
+audit, evidence-reference validation for provenance, and lease/write-gate
+checks for mutation. Remains Proposed until the owner accepts the boundary
+choices (scope keys, quarantine default, retrieval bounds, cross-run rule).
+
+**Consequences:** A future schema migration and retrieval API; retrieval
+must be bounded (max records/bytes) and audited; quarantined/pending records
+are invisible to retrieval; no record may override transition/store facts.
+Owner: project owner decides ADR-029-style approval for the slice; developer
+owns the schema/test packet after approval.

@@ -5520,6 +5520,13 @@ Then verify sessionless operation via `systemd-run --user --wait` lab eval
 + `loom recover` smoke (no controlling terminal) and record results here.
 Second-host qualification remains a P4 entry item before any alpha claim.
 
+#### Gateway check CLI execution — 2026-12-13
+
+`loom gateway check` (read-only, ctx discipline): reserve/settle bound
+evaluation surfaced as JSON; unconfigured budgets fail with the explicit
+reason surfaced by prefix. Covered incl. in-flight reserve denial.
+No provider effect; allowance values still pending.
+
 #### Cost reserve-check execution — 2026-12-13
 
 `checkCostBudget` implemented in `src/store.ts` (ADR-033 reserve/settle):

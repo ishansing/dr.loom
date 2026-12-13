@@ -8,6 +8,7 @@ import { getRunStatus, initRun, recordRunTransition } from "./runs.ts";
 import {
 	approveMemory,
 	auditUnresolvedDomains,
+	checkCostBudget,
 	claimTask,
 	completeTask,
 	consolidateMemory,
@@ -104,6 +105,8 @@ async function main(): Promise<void> {
 				role: { type: "string" },
 				"depends-on": { type: "string", multiple: true },
 				"max-parallel": { type: "string" },
+				estimate: { type: "string" },
+				inflight: { type: "string" },
 				"deadline-ms": { type: "string" },
 				"max-records": { type: "string" },
 				"max-bytes": { type: "string" },
@@ -127,9 +130,12 @@ async function main(): Promise<void> {
 			"recover",
 			"memory",
 			"task",
+			"gateway",
 		].includes(cmd) ||
 		positionals.length >
-			(cmd === "kill" || cmd === "memory" || cmd === "task" ? 2 : 1)
+			(cmd === "kill" || cmd === "memory" || cmd === "task" || cmd === "gateway"
+				? 2
+				: 1)
 	)
 		throw new CliError("Unknown command; run loom help");
 	command = cmd;
@@ -162,6 +168,9 @@ async function main(): Promise<void> {
 		!["create", "claim", "complete", "list"].includes(taskOperation ?? "")
 	)
 		throw new CliError("task requires create, claim, complete or list");
+	const gatewayOperation = positionals[1];
+	if (cmd === "gateway" && gatewayOperation !== "check")
+		throw new CliError("gateway requires check");
 	const allowed: Record<string, readonly string[]> = {
 		help: ["help", "json"],
 		init: [
@@ -238,6 +247,17 @@ async function main(): Promise<void> {
 							? ["task", "evidence", "actor"]
 							: []),
 					],
+		gateway: [
+			"db",
+			"run",
+			"thread",
+			"workspace",
+			"owner",
+			"epoch",
+			"estimate",
+			"inflight",
+			"json",
+		],
 		"check-framework": ["framework-root", "skills-root", "json"],
 		kill: [
 			"db",
@@ -310,10 +330,11 @@ async function main(): Promise<void> {
 					"recover",
 					"memory",
 					"task",
+					"gateway",
 				],
 				syntheticOnly: true,
 			},
-			"usage: loom <init|record|status|check-framework|kill|audit|recover|memory|task> [--json]\ninit/record require --db --run --thread --workspace --owner --epoch and a host-prepared live lease.\ninit: --runbook NAME --goal TEXT --skills-root PATH [--framework-root PATH] [--scale small|standard|greenfield|e2e]\nrecord: --phase NAME --status running|committed|failed|interrupted --resume POINT [--evidence REF ...]\nstatus: --db PATH --run ID (read-only); audit: --db PATH (read-only unresolved-domain audit); check-framework: --skills-root PATH [--framework-root PATH]\nkill <status|plan-reset|engage|reset>: --db PATH --scope global|run:ID\nengage/reset require --synthetic --actor human:ID --reason TEXT --evidence REF; reset also --snapshot HASH --cleanup-evidence REF\nrecover: --db PATH --domain ID --cgroup-parent PATH [--controller-gone] (stop-only direct-domain recovery; supervisor-attested)\ntask <create|claim|complete|list>: --db PATH [--run ID --thread ID --workspace WS --owner OWNER --epoch N] [--task ID --kind KIND --role planner|developer|reviewer|worker --depends-on ID ... | --task ID --max-parallel N [--actor A] | --task ID --evidence REF [--actor A] | (list: --run ID)]\nmemory <write|retrieve|approve|quarantine|de-flag|consolidate|blast-radius|promote>: --db PATH --run ID --thread ID --workspace WS --owner OWNER --epoch N --scope SCOPE [--record ID --classification fact|instruction-bearing --body TEXT --evidence REF | --max-records N --max-bytes N | --record ID --approval-action ID --evidence REF | --record ID --from-record ID --into-record ID --body TEXT --evidence REF]",
+			"usage: loom <init|record|status|check-framework|kill|audit|recover|memory|task|gateway> [--json]\ninit/record require --db --run --thread --workspace --owner --epoch and a host-prepared live lease.\ninit: --runbook NAME --goal TEXT --skills-root PATH [--framework-root PATH] [--scale small|standard|greenfield|e2e]\nrecord: --phase NAME --status running|committed|failed|interrupted --resume POINT [--evidence REF ...]\nstatus: --db PATH --run ID (read-only); audit: --db PATH (read-only unresolved-domain audit); check-framework: --skills-root PATH [--framework-root PATH]\nkill <status|plan-reset|engage|reset>: --db PATH --scope global|run:ID\nengage/reset require --synthetic --actor human:ID --reason TEXT --evidence REF; reset also --snapshot HASH --cleanup-evidence REF\nrecover: --db PATH --domain ID --cgroup-parent PATH [--controller-gone] (stop-only direct-domain recovery; supervisor-attested)\ntask <create|claim|complete|list>: --db PATH [--run ID --thread ID --workspace WS --owner OWNER --epoch N] [--task ID --kind KIND --role planner|developer|reviewer|worker --depends-on ID ... | --task ID --max-parallel N [--actor A] | --task ID --evidence REF [--actor A] | (list: --run ID)]\nmemory <write|retrieve|approve|quarantine|de-flag|consolidate|blast-radius|promote>: --db PATH --run ID --thread ID --workspace WS --owner OWNER --epoch N --scope SCOPE [--record ID --classification fact|instruction-bearing --body TEXT --evidence REF | --max-records N --max-bytes N | --record ID --approval-action ID --evidence REF | --record ID --from-record ID --into-record ID --body TEXT --evidence REF]\ngateway check: --db PATH --run ID --thread ID --workspace WS --owner OWNER --epoch N --estimate N [--inflight N] (read-only reserve check)",
 		);
 		return;
 	}
@@ -452,6 +473,38 @@ async function main(): Promise<void> {
 			}
 		} finally {
 			db.close();
+		}
+		return;
+	}
+	if (cmd === "gateway") {
+		if (!existsSync(dbPath))
+			throw new CliError(
+				"No such database; command requires an existing store",
+			);
+		const ctx = context();
+		const parseAmount = (name: "estimate" | "inflight", raw: string) => {
+			const n = Number(raw);
+			if (!Number.isSafeInteger(n) || n < 0)
+				throw new CliError(`--${name} requires a non-negative integer`);
+			return n;
+		};
+		const estimate = parseAmount("estimate", required("estimate"));
+		const inFlightReserved =
+			values.inflight === undefined
+				? 0
+				: parseAmount("inflight", values.inflight);
+		const readDb = openExistingDb(dbPath, true);
+		try {
+			const result = checkCostBudget(readDb, ctx, {
+				estimate,
+				inFlightReserved,
+			});
+			emit(
+				result,
+				`Gateway budget check: ok=${result.ok} used=${result.used} limit=${result.limit ?? "unpriced(null)"} estimate=${result.estimate} inFlightReserved=${result.inFlightReserved}`,
+			);
+		} finally {
+			readDb.close();
 		}
 		return;
 	}
@@ -752,6 +805,8 @@ const memoryErrorPrefixes = [
 	"Unknown dependency task",
 	"Invalid task",
 	"Task cannot depend on itself",
+	"Budget limit must be explicitly configured",
+	"Invalid cost estimate bound",
 ];
 
 try {

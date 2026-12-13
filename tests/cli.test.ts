@@ -836,3 +836,108 @@ test("memory CLI governance: approve then quarantine; consolidate needs consolid
 		fixture.close();
 	}
 });
+
+test("memory CLI consolidate merges within scope for the consolidator lease only", () => {
+	const fixture = frameworkFixture();
+	try {
+		const path = join(fixture.dir, "memory-consol.sqlite");
+		const db = s.openDb(path);
+		s.initSchema(db);
+		const now = Date.now();
+		const ctx = {
+			runId: "r1",
+			threadId: "main",
+			workspace: "fixture:consol",
+			owner: "consolidator",
+			epoch: 1,
+			nowMs: now,
+		};
+		expect(
+			s.acquireWorkspaceLease(db, {
+				runId: "r1",
+				workspace: ctx.workspace,
+				owner: "consolidator",
+				ttlMs: 600_000,
+				nowMs: now,
+			}),
+		).toEqual({ ok: true, epoch: 1 });
+		s.initRun(
+			db,
+			{
+				runId: "r1",
+				runbook: "memory-consol",
+				goal: "consolidate cli fixture",
+				scale: "small",
+				frameworkCommit: "a".repeat(40),
+				frameworkVersion: "2.1.0",
+				frameworkLockSha256: "b".repeat(64),
+			},
+			ctx,
+		);
+		const provAction = "00000000-0000-4000-8000-000000000901";
+		s.openAction(db, {
+			runId: "r1",
+			threadId: "main",
+			actionId: provAction,
+			action: "fixture:source",
+			actor: "agent:fixture",
+			tier: "standard",
+		});
+		const prov = `trace:action:r1/main/${provAction}`;
+		s.writeMemory(db, ctx, {
+			recordId: "n-a",
+			scope: "thread:main",
+			classification: "fact",
+			body: "note a",
+			provenanceEvidenceRef: prov,
+		});
+		s.writeMemory(db, ctx, {
+			recordId: "n-b",
+			scope: "thread:main",
+			classification: "fact",
+			body: "note b",
+			provenanceEvidenceRef: prov,
+		});
+		db.close();
+		const run = (owner: string) =>
+			Bun.spawnSync(
+				[
+					process.execPath,
+					cli,
+					"memory",
+					"consolidate",
+					"--db",
+					path,
+					"--run",
+					"r1",
+					"--thread",
+					"main",
+					"--workspace",
+					"fixture:consol",
+					"--owner",
+					owner,
+					"--epoch",
+					"1",
+					"--record",
+					"n-merged",
+					"--from-record",
+					"n-b",
+					"--into-record",
+					"n-a",
+					"--body",
+					"note a\nnote b",
+					"--evidence",
+					prov,
+					"--json",
+				],
+				{ cwd: fixture.dir, env: fixtureEnv, stdout: "pipe", stderr: "pipe" },
+			);
+		const denied = run("worker");
+		expect(denied.exitCode).toBe(1);
+		const merged = run("consolidator");
+		expect(merged.exitCode).toBe(0);
+		expect(JSON.parse(merged.stdout.toString()).recordId).toBe("n-merged");
+	} finally {
+		fixture.close();
+	}
+});

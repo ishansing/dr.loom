@@ -35,6 +35,14 @@ const lanes = [
 		dispatches: 2,
 		interventionsPerRun: 1,
 	},
+	{
+		name: "demo-memory",
+		file: "p3-product-demo.ts",
+		args: ["--memory"],
+		outcome: "demo-verified",
+		dispatches: 2,
+		interventionsPerRun: 1,
+	},
 ] as const;
 
 const REPS = 3;
@@ -46,6 +54,7 @@ for (const lane of lanes) {
 			[
 				process.execPath,
 				fileURLToPath(new URL(`./${lane.file}`, import.meta.url)),
+				...("args" in lane ? lane.args : []),
 			],
 			{ stdout: "pipe", stderr: "pipe" },
 		);

@@ -5181,7 +5181,8 @@ flag propagates (never de-flagged by consolidation), secret-shaped merged
 bodies denied with receipt. CLI surface added: `loom memory write|retrieve` supervisor commands
 (ctx/lease discipline as other commands), later completed with
 `approve|quarantine|de-flag|consolidate` subcommands (human-verdict and
-consolidator-lease discipline enforced in the store APIs).
+consolidator-lease discipline enforced in the store APIs; CLI consolidate
+covered incl. non-consolidator denial).
 schema v8 (`memory_records`/`memory_transitions`/`memory_read_receipts`/
 `memory_denials`, append-only triggers; v7→v8 migration in the existing
 chain, `user_version` 8) and store APIs `writeMemory`, `approveMemory`,
@@ -5214,9 +5215,9 @@ Raw-adapter harness still bypasses the ext4 workspace proof.
 #### Repeated-golden baseline execution — 2026-12-13
 
 `bun run baseline` (`tests/evals/p3-baseline.ts`, not a CI gate): 3 reps
-each of small/standard/greenfield/demo asserting stable outcome +
-dispatch counts. Result: medians 25/25/25/24 ms (demo added later:
-[24,24,25]), failedAttempts 0, interventionsPerRun 0/1/1/1, cost
+each of small/standard/greenfield/demo/demo-memory asserting stable
+outcome + dispatch counts. Result: medians 26/25/26/23/26 ms,
+failedAttempts 0, interventionsPerRun 0/1/1/1/1, cost
 `unpriced-synthetic` (explicit, never free). These are fixture wall
 times on this host, a starting baseline only; G3 repeat evidence with
 real durations/costs remains pending.

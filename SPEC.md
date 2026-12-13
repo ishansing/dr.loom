@@ -5527,6 +5527,14 @@ evaluation surfaced as JSON; unconfigured budgets fail with the explicit
 reason surfaced by prefix. Covered incl. in-flight reserve denial.
 No provider effect; allowance values still pending.
 
+#### Streaming response cap execution — 2026-12-13
+
+HTTPS transport now streams with a hard byte cap (abort +
+`response-too-large` past the caller's bound, mapped scrubbed by the
+execute layer with estimate settled); execute passes its computed cap to
+the transport. Stubbed-fetch test covers chunk-abort and execute mapping.
+Suite 271 pass.
+
 #### Cost reserve-check execution — 2026-12-13
 
 `checkCostBudget` implemented in `src/store.ts` (ADR-033 reserve/settle):

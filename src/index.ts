@@ -70,6 +70,7 @@ export {
 	getGrant,
 	getKillStatus,
 	getLastTransition,
+	getMemory,
 	getOutbox,
 	initSchema,
 	listDomains,

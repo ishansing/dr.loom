@@ -5218,6 +5218,21 @@ no leaks + `--no-git` working tree no leaks after allow-marking the
 synthetic denial-test fixture. Scan DB validity unchanged (NextUpdate
 2026-12-14T07:11:10Z).
 
+#### Pre-merge review fixes execution — 2026-12-13
+
+Addressed owner review findings 1–5 on `feat/p3-memory-demo`: removed
+`includePending` (pending/quarantined never retrievable; `getMemory`
+added for governance inspection), killed-run retrieval denied, memory
+grants capped at 24 h in `createGrant`; consolidation requires approved
+source+target and persists caller (consolidator) authorship; governance
+transitions enforce state (approve←pending, promote←quarantined,
+de-flag←flagged), consume the approval action via `recordFinish`
+(one verdict = one step, outcome must be pending), and reject killed
+caller runs except quarantine; denial receipts now written only after
+`writeGate`/grant preflight; CLI surfaces memory error prefixes and the
+usage header includes `memory`. Suite 249+ tests green (see gates at
+commit). G3 remains open per review (entry-gate items unchanged).
+
 #### Demo physical-crash execution — 2026-12-13
 
 Lab harness `research/pi/probes/p3-crash-golden/demo-crash.ts` (not a CI

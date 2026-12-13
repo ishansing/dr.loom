@@ -1722,6 +1722,11 @@ export function createGrant(
 	checkedText(args.tool, "grant tool");
 	checkedText(args.pattern, "grant pattern", 4096);
 	checkedTime(args.expiresAt);
+	if (
+		args.tool.startsWith("memory:") &&
+		args.expiresAt > Date.now() + 86_400_000
+	)
+		throw new Error("Memory grant lifetime exceeds the 24h bound");
 	checkActor(args.actor);
 	if (!args.actor.startsWith("human:") && args.actor !== "system:supervisor")
 		throw new Error("Grant mint requires trusted supervisor");
@@ -3745,6 +3750,7 @@ function requireHumanVerdict(
 	if (
 		!action ||
 		action.decision !== "allowed" ||
+		action.outcome !== "pending" ||
 		!action.actor.startsWith("human:")
 	)
 		throw new Error("Memory governance requires a human allowed verdict");
@@ -3850,6 +3856,20 @@ export function writeMemory(
 		throw new Error(
 			"Invalid memory provenance: trace:action reference must name an existing action",
 		);
+	// Preflight (lease/kill/grant) before any denial receipt is written:
+	// killed or expired-lease callers must not append memory_denials.
+	const preflight = () => {
+		writeGate(db, ctx);
+		if (
+			type === "org" &&
+			!memoryGrantValid(db, ctx, "memory:write", args.scope)
+		)
+			throw new Error(
+				"Memory org write requires an unexpired memory:write grant for the scope",
+			);
+	};
+	if (db.inTransaction) preflight();
+	else db.transaction(preflight).immediate();
 	const secret = SECRET_PATTERNS.find(([, re]) => re.test(body));
 	if (secret) {
 		const insertDenial = () =>
@@ -3911,13 +3931,34 @@ function governanceTransition(
 	const recordId = checkedText(args.recordId, "memory record ID", 128);
 	checkWriteContext(ctx);
 	const run = () => {
+		if (kind !== "quarantined" && isKilled(db, ctx.runId))
+			throw new Error("Memory governance denied: killed");
 		const actor = requireHumanVerdict(db, ctx, args.approvalActionId);
 		const row = readMemoryRow(db, recordId);
 		if (!row) throw new Error("No such memory record");
+		const current = memoryStatus(db, row);
+		if (kind === "approved" && current.status !== "pending")
+			throw new Error("Memory record is not pending");
+		if (kind === "promoted-back" && current.status !== "quarantined")
+			throw new Error("Memory record is not quarantined");
+		if (kind === "quarantined" && current.status === "quarantined")
+			throw new Error("Memory record is already quarantined");
+		if (kind === "de-flagged" && !current.instructionBearing)
+			throw new Error("Memory record is not instruction-bearing");
 		const evidenceRef = checkedEvidence(args.evidenceRef);
 		db.query(
 			"INSERT INTO memory_transitions (record_id, kind, actor, evidence_ref) VALUES (?,?,?,?)",
 		).run(recordId, kind, actor, evidenceRef);
+		// Consume the approval action: one verdict authorizes exactly one
+		// governance step and cannot be replayed across records.
+		recordFinish(db, {
+			runId: ctx.runId,
+			threadId: ctx.threadId,
+			actionId: args.approvalActionId,
+			actor: "system:memory",
+			outcome: "completed",
+			evidenceRef: evidenceRef ?? args.evidenceRef,
+		});
 		return memoryView(db, row);
 	};
 	// Governance is gated on the caller's human verdict, never on the
@@ -3965,11 +4006,12 @@ export function retrieveMemory(
 		scope: string;
 		maxRecords?: number;
 		maxBytes?: number;
-		includePending?: boolean;
 	},
 ): MemoryRecordView[] {
-	checkFields(args, ["scope", "maxRecords", "maxBytes", "includePending"]);
+	checkFields(args, ["scope", "maxRecords", "maxBytes"]);
 	checkWriteContext(ctx);
+	if (isKilled(db, ctx.runId))
+		throw new Error("Memory retrieval denied: killed");
 	const { type, id } = parseMemoryScope(args.scope);
 	const maxRecords = args.maxRecords ?? MEMORY_RETRIEVE_DEFAULT_RECORDS;
 	const maxBytes = args.maxBytes ?? MEMORY_RETRIEVE_DEFAULT_BYTES;
@@ -4008,11 +4050,7 @@ export function retrieveMemory(
 		.all(type, id)
 		.filter((row) => type !== "thread" || row.runId === ctx.runId)
 		.map((row) => memoryView(db, row))
-		.filter(
-			(view) =>
-				view.status === "approved" ||
-				(args.includePending === true && view.status === "pending"),
-		);
+		.filter((view) => view.status === "approved");
 	const totalBytes = rows.reduce(
 		(sum, r) => sum + Buffer.byteLength(r.body, "utf8"),
 		0,
@@ -4086,35 +4124,21 @@ export function consolidateMemory(
 		Buffer.byteLength(args.body, "utf8") > MEMORY_BODY_MAX
 	)
 		throw new Error("Memory body exceeds the 8192 byte bound");
-	const secret = SECRET_PATTERNS.find(([, re]) => re.test(args.body));
+	const from = readMemoryRow(db, args.fromRecordId);
+	const into = readMemoryRow(db, args.intoRecordId);
+	if (!from || !into) throw new Error("No such memory record");
 	const scopeKeyOf = (r: MemoryRow) => `${r.scopeType}:${r.scopeId}`;
-	if (secret) {
-		const intoRow = readMemoryRow(db, args.intoRecordId);
-		const insertDenial = () =>
-			db
-				.query(
-					"INSERT INTO memory_denials (run_id, thread_id, scope_key, pattern_class, evidence_ref) VALUES (?,?,?,?,?)",
-				)
-				.run(
-					ctx.runId,
-					ctx.threadId,
-					intoRow ? scopeKeyOf(intoRow) : "unknown",
-					secret[0],
-					provenance,
-				);
-		if (db.inTransaction) insertDenial();
-		else db.transaction(insertDenial).immediate();
-		throw new Error(`Memory write denied: secret-shaped (${secret[0]})`);
-	}
-	const run = () => {
+	if (from.scopeType !== into.scopeType || from.scopeId !== into.scopeId)
+		throw new Error("Memory consolidation cannot change scope (no elevation)");
+	if (
+		memoryStatus(db, from).status !== "approved" ||
+		memoryStatus(db, into).status !== "approved"
+	)
+		throw new Error(
+			"Memory consolidation requires approved source and target records",
+		);
+	const preflight = () => {
 		writeGate(db, ctx);
-		const from = readMemoryRow(db, args.fromRecordId);
-		const into = readMemoryRow(db, args.intoRecordId);
-		if (!from || !into) throw new Error("No such memory record");
-		if (from.scopeType !== into.scopeType || from.scopeId !== into.scopeId)
-			throw new Error(
-				"Memory consolidation cannot change scope (no elevation)",
-			);
 		if (
 			into.scopeType === "org" &&
 			!memoryGrantValid(db, ctx, "memory:write", scopeKeyOf(into))
@@ -4122,6 +4146,23 @@ export function consolidateMemory(
 			throw new Error(
 				"Memory org write requires an unexpired memory:write grant for the scope",
 			);
+	};
+	if (db.inTransaction) preflight();
+	else db.transaction(preflight).immediate();
+	const secret = SECRET_PATTERNS.find(([, re]) => re.test(args.body));
+	if (secret) {
+		const insertDenial = () =>
+			db
+				.query(
+					"INSERT INTO memory_denials (run_id, thread_id, scope_key, pattern_class, evidence_ref) VALUES (?,?,?,?,?)",
+				)
+				.run(ctx.runId, ctx.threadId, scopeKeyOf(into), secret[0], provenance);
+		if (db.inTransaction) insertDenial();
+		else db.transaction(insertDenial).immediate();
+		throw new Error(`Memory write denied: secret-shaped (${secret[0]})`);
+	}
+	const run = () => {
+		writeGate(db, ctx);
 		const flagged =
 			memoryStatus(db, from).instructionBearing ||
 			memoryStatus(db, into).instructionBearing ||
@@ -4133,8 +4174,8 @@ export function consolidateMemory(
        VALUES (?,?,?,?,?,?,?,?,?,?)`,
 		).run(
 			recordId,
-			into.runId,
-			into.threadId,
+			ctx.runId,
+			ctx.threadId,
 			into.scopeType,
 			into.scopeId,
 			flagged ? "instruction-bearing" : "fact",
@@ -4175,4 +4216,15 @@ export function memoryBlastRadius(
        ORDER BY reader_run_id, reader_thread_id`,
 		)
 		.all(recordId);
+}
+
+/** Single-record governance inspection (any status). Retrieval lists never
+ * expose pending/quarantined records; this is the inspect path. */
+export function getMemory(
+	db: Database,
+	recordId: string,
+): MemoryRecordView | null {
+	checkedText(recordId, "memory record ID", 128);
+	const row = readMemoryRow(db, recordId);
+	return row ? memoryView(db, row) : null;
 }

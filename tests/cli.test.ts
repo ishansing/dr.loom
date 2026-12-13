@@ -694,6 +694,9 @@ test("memory CLI writes and retrieves thread memory; secret body denied", () => 
 			"--json",
 		]);
 		expect(secret.exitCode).toBe(1);
+		expect(secret.stderr.toString()).toContain(
+			"secret-shaped (credential-assignment)",
+		);
 	} finally {
 		fixture.close();
 	}
@@ -762,6 +765,26 @@ test("memory CLI governance: approve then quarantine; consolidate needs consolid
 			decision: "allowed",
 			evidenceRef: "approval:memory-cli",
 		});
+		const approvalAction2 = "00000000-0000-4000-8000-000000000883";
+		const approvalAction3 = "00000000-0000-4000-8000-000000000884";
+		for (const extra of [approvalAction2, approvalAction3]) {
+			s.openAction(db, {
+				runId: "r1",
+				threadId: "main",
+				actionId: extra,
+				action: "fixture:approval",
+				actor: "agent:fixture",
+				tier: "high-risk",
+			});
+			s.recordVerdict(db, {
+				runId: "r1",
+				threadId: "main",
+				actionId: extra,
+				actor: "human:operator",
+				decision: "allowed",
+				evidenceRef: "approval:memory-cli",
+			});
+		}
 		s.writeMemory(db, ctx, {
 			recordId: "gov-m1",
 			scope: "run:r1",
@@ -825,7 +848,7 @@ test("memory CLI governance: approve then quarantine; consolidate needs consolid
 			"--record",
 			"gov-m1",
 			"--approval-action",
-			approvalAction,
+			approvalAction2,
 			"--evidence",
 			"approval:memory-cli",
 			"--json",
@@ -841,7 +864,7 @@ test("memory CLI governance: approve then quarantine; consolidate needs consolid
 			"--record",
 			"gov-m1",
 			"--approval-action",
-			approvalAction,
+			approvalAction3,
 			"--evidence",
 			"approval:memory-cli",
 			"--json",

@@ -3502,3 +3502,56 @@ write/approve/quarantine/retrieve APIs, and migration + acceptance tests
 from the SPEC packet. Owner accepts/rejects these defaults at approval;
 developer owns the schema/test packet after approval. Until approved:
 Proposed, no schema, no code, no memory writes.
+
+## [ADR-033] - 2026-12-13 (P4 provider egress and metering design)
+
+**Title:** Supervisor-mediated provider egress; worker domains keep
+network-none, metering is admission-draw plus recorded actuals.
+
+**Status:** Proposed — design only for the P4 entry gate. No provider,
+egress, credential, or spend effect is authorized by this record.
+
+**Context:** G2/G3 closed on the offline profile (network-none). The P4
+entry gate (ROADMAP) requires declared-provider fixture/repository runs
+with egress and metering/cancellation design before any provider-backed
+alpha claim. Host facts (2026-12-13): `pasta` present at `/usr/bin/pasta`;
+`slirp4netns` absent. Existing metering primitives: admission draws via
+`drawBudget` (tool-calls at relay/driver admission), `recordUsage` for
+post-spend actuals (records even over cap), explicit null limits are never
+treated as capped, and in-flight overshoot is recorded rather than claimed
+reversible (ROADMAP P3 item 4).
+
+**Options evaluated:**
+
+1. **Supervisor-mediated egress (recommended).** Worker domains stay
+   network-none. A host-side gateway process (supervisor-owned, outside the
+   domain) holds provider credentials and brokers allowlisted calls;
+   workers reach it only through the existing bounded control protocol
+   (no arbitrary sockets in-domain). Metering: admission draws
+   `cost-tokens` estimate per call against configured limits, actuals
+   recorded via `recordUsage` on provider response usage; cancellation
+   stops new dispatches and records overshoot. Credential material never
+   enters the domain writable surface; every call is audit-bound to
+   run/thread/action evidence.
+2. **In-namespace NAT (`pasta`/`slirp4netns`).** Give the worker netns a
+   NAT path with firewall allowlist. Simpler wiring for arbitrary tools,
+   but egress policy lives in packet filtering around an untrusted worker,
+   credential delivery becomes per-domain injection, and audit trails are
+   weaker. `slirp4netns` is also absent on this host.
+3. **Defer provider access entirely.** Keep offline profile past P4 entry;
+   honest but blocks every provider-backed claim the roadmap schedules.
+
+**Decision (proposed):** Option 1, scoped to fixture-only provider calls
+under a separately recorded owner allowance (spend cap, model/provider
+identity, fixture identity, expiry). Implementation requires its own SPEC
+packet (gateway protocol bounds, allowlist format, credential storage rule
+— OS keyring/environment on the supervisor side only, never in fixtures or
+the store — cancellation/overshoot semantics, and negative tests: worker
+direct-egress attempts denied, over-budget dispatch denied, overshoot
+recorded not hidden). Until owner approval: Proposed, no egress code, no
+credentials, no allowance consumed.
+
+**Consequences:** P4 entry work includes gateway implementation + review,
+allowance recording in decisions, and repeated goldens with real
+costs/durations before any provider-backed alpha claim. Linger/second-host
+provisioning remains a parallel P4 entry item, not conflated with egress.

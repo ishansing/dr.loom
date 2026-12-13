@@ -521,6 +521,67 @@ const domainsV2Sql = `
   END;
 `;
 
+const memorySql = `
+  CREATE TABLE memory_records (
+    record_id TEXT PRIMARY KEY NOT NULL CHECK (length(trim(record_id)) > 0),
+    run_id TEXT NOT NULL REFERENCES runs(run_id),
+    thread_id TEXT NOT NULL,
+    scope_type TEXT NOT NULL CHECK (scope_type IN ('thread', 'run', 'org')),
+    scope_id TEXT NOT NULL,
+    classification TEXT NOT NULL CHECK (classification IN ('fact', 'instruction-bearing')),
+    instruction_bearing INTEGER NOT NULL CHECK (instruction_bearing IN (0, 1)),
+    body TEXT NOT NULL,
+    body_hash TEXT NOT NULL CHECK (length(body_hash) = 64),
+    provenance_evidence_ref TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+  );
+  CREATE TABLE memory_transitions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    record_id TEXT NOT NULL REFERENCES memory_records(record_id),
+    kind TEXT NOT NULL CHECK (kind IN ('created', 'approved', 'quarantined', 'promoted-back', 'de-flagged')),
+    actor TEXT NOT NULL,
+    evidence_ref TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+  );
+  CREATE TABLE memory_read_receipts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    record_id TEXT NOT NULL REFERENCES memory_records(record_id),
+    reader_run_id TEXT NOT NULL,
+    reader_thread_id TEXT NOT NULL,
+    evidence_ref TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+  );
+  CREATE TABLE memory_denials (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    run_id TEXT NOT NULL,
+    thread_id TEXT NOT NULL,
+    scope_key TEXT NOT NULL,
+    pattern_class TEXT NOT NULL,
+    evidence_ref TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+  );
+  CREATE INDEX idx_memory_scope ON memory_records(scope_type, scope_id, record_id);
+  CREATE INDEX idx_memory_transitions ON memory_transitions(record_id, id);
+  CREATE INDEX idx_memory_receipts ON memory_read_receipts(record_id, id);
+  ${[
+		"memory_records",
+		"memory_transitions",
+		"memory_read_receipts",
+		"memory_denials",
+	]
+		.map(
+			(table) => `
+    CREATE TRIGGER ${table}_no_update BEFORE UPDATE ON ${table} BEGIN
+      SELECT RAISE(ABORT, 'memory history is append-only');
+    END;
+    CREATE TRIGGER ${table}_no_delete BEFORE DELETE ON ${table} BEGIN
+      SELECT RAISE(ABORT, 'memory history is append-only');
+    END;
+  `,
+		)
+		.join("")}
+`;
+
 function schemaSignature(db: Database): string {
 	return JSON.stringify(
 		db
@@ -556,7 +617,19 @@ const supportedSchemas = (() => {
 		db.exec(domainsSql);
 		const v6 = schemaSignature(db);
 		db.exec(domainsV2Sql);
-		return { empty, legacy, v2, v3, v4, v5, v6, current: schemaSignature(db) };
+		const v7 = schemaSignature(db);
+		db.exec(memorySql);
+		return {
+			empty,
+			legacy,
+			v2,
+			v3,
+			v4,
+			v5,
+			v6,
+			v7,
+			current: schemaSignature(db),
+		};
 	} finally {
 		db.close();
 	}
@@ -564,7 +637,7 @@ const supportedSchemas = (() => {
 
 function schemaKind(
 	db: Database,
-): "empty" | "legacy" | "v2" | "v3" | "v4" | "v5" | "v6" | "current" {
+): "empty" | "legacy" | "v2" | "v3" | "v4" | "v5" | "v6" | "v7" | "current" {
 	const version = db
 		.query<{ user_version: number }, []>("PRAGMA user_version")
 		.get()?.user_version;
@@ -577,7 +650,8 @@ function schemaKind(
 		(version === 4 && signature === supportedSchemas.v4) ||
 		(version === 5 && signature === supportedSchemas.v5) ||
 		(version === 6 && signature === supportedSchemas.v6) ||
-		(version === 7 && signature === supportedSchemas.current)
+		(version === 7 && signature === supportedSchemas.v7) ||
+		(version === 8 && signature === supportedSchemas.current)
 	) {
 		const rows = db
 			.query<{ version: number; applied_at: string }, []>(
@@ -603,7 +677,9 @@ function schemaKind(
 							? "v5"
 							: version === 6
 								? "v6"
-								: "current";
+								: version === 7
+									? "v7"
+									: "current";
 	}
 	throw new Error("Unsupported Loom schema; database left unchanged");
 }
@@ -668,16 +744,23 @@ export function initSchema(db: Database): void {
 					`INSERT INTO schema_migrations (version, applied_at) VALUES (5, strftime('%Y-%m-%dT%H:%M:%fZ','now'));`,
 				);
 			}
-			if (kind !== "v6") {
+			if (kind !== "v6" && kind !== "v7") {
 				db.exec(domainsSql);
 				db.exec(`INSERT INTO schema_migrations (version, applied_at)
         VALUES (6, strftime('%Y-%m-%dT%H:%M:%fZ','now'));`);
 			}
-			db.exec(domainsV2Sql);
-			db.exec(`
+			if (kind !== "v7") {
+				db.exec(domainsV2Sql);
+				db.exec(`
       INSERT INTO schema_migrations (version, applied_at)
       VALUES (7, strftime('%Y-%m-%dT%H:%M:%fZ','now'));
-      PRAGMA user_version = 7;
+    `);
+			}
+			db.exec(memorySql);
+			db.exec(`
+      INSERT INTO schema_migrations (version, applied_at)
+      VALUES (8, strftime('%Y-%m-%dT%H:%M:%fZ','now'));
+      PRAGMA user_version = 8;
     `);
 			const violations = db.query("PRAGMA foreign_key_check").all();
 			if (violations.length > 0)
@@ -3570,4 +3653,380 @@ export function recordDomainObservation(
 			return recorded;
 		})
 		.immediate();
+}
+
+// --- Memory governance (ADR-032, R-24) -------------------------------------
+
+export type MemoryScopeType = "thread" | "run" | "org";
+export type MemoryClassification = "fact" | "instruction-bearing";
+export type MemoryStatus = "pending" | "approved" | "quarantined";
+
+export interface MemoryRecordView {
+	recordId: string;
+	runId: string;
+	threadId: string;
+	scope: string;
+	classification: MemoryClassification;
+	instructionBearing: boolean;
+	body: string;
+	bodyHash: string;
+	provenanceEvidenceRef: string;
+	status: MemoryStatus;
+}
+
+interface MemoryRow {
+	recordId: string;
+	runId: string;
+	threadId: string;
+	scopeType: MemoryScopeType;
+	scopeId: string;
+	classification: MemoryClassification;
+	instructionBearing: number;
+	body: string;
+	bodyHash: string;
+	provenanceEvidenceRef: string;
+}
+
+const MEMORY_BODY_MAX = 8192;
+const MEMORY_RETRIEVE_DEFAULT_RECORDS = 20;
+const MEMORY_RETRIEVE_DEFAULT_BYTES = 32768;
+const MEMORY_RETRIEVE_MAX_RECORDS = 100;
+const MEMORY_RETRIEVE_MAX_BYTES = 131072;
+const MEMORY_SCOPE_RE = /^(thread|run|org):([A-Za-z0-9][A-Za-z0-9._-]{0,127})$/;
+const SECRET_PATTERNS: ReadonlyArray<readonly [string, RegExp]> = [
+	["private-key", /-----BEGIN [A-Z ]*PRIVATE KEY-----/],
+	["aws-access-key", /\bAKIA[0-9A-Z]{16}\b/],
+	["github-token", /\bgh[pousr]_[A-Za-z0-9_]{20,}\b/],
+	["openai-key", /\bsk-[A-Za-z0-9]{20,}\b/],
+	["jwt", /\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b/],
+	[
+		"credential-assignment",
+		/\b(?:api[_-]?key|secret|token|password|passwd)\s*[:=]\s*\S{8,}/i,
+	],
+];
+const INSTRUCTION_RE =
+	/\b(always|never|must|ignore|override|you should|you must|do not|don't)\b/i;
+
+function parseMemoryScope(scope: string): {
+	type: MemoryScopeType;
+	id: string;
+} {
+	const m = MEMORY_SCOPE_RE.exec(scope);
+	if (!m) throw new Error("Invalid memory scope");
+	return { type: m[1] as MemoryScopeType, id: m[2]! };
+}
+
+function memoryGrantValid(
+	db: Database,
+	ctx: WriteContext,
+	tool: string,
+	pattern: string,
+): boolean {
+	const now = checkWriteContext(ctx);
+	const row = db
+		.query<{ n: number }, [string, string, string, string, number]>(
+			"SELECT count(*) AS n FROM grants WHERE run_id=? AND thread_id=? AND tool=? AND pattern=? AND expires_at>?",
+		)
+		.get(ctx.runId, ctx.threadId, tool, pattern, now);
+	return (row?.n ?? 0) > 0;
+}
+
+function requireHumanVerdict(
+	db: Database,
+	ctx: WriteContext,
+	actionId: string,
+): string {
+	checkScope(actionId);
+	const action = getAction(db, {
+		runId: ctx.runId,
+		threadId: ctx.threadId,
+		actionId,
+	});
+	if (
+		!action ||
+		action.decision !== "allowed" ||
+		!action.actor.startsWith("human:")
+	)
+		throw new Error("Memory governance requires a human allowed verdict");
+	return action.actor;
+}
+
+function memoryStatus(
+	db: Database,
+	row: MemoryRow,
+): { status: MemoryStatus; instructionBearing: boolean } {
+	const kinds = db
+		.query<{ kind: string }, [string]>(
+			"SELECT kind FROM memory_transitions WHERE record_id=? ORDER BY id",
+		)
+		.all(row.recordId)
+		.map((t) => t.kind);
+	let status: MemoryStatus = "pending";
+	for (const kind of kinds) {
+		if (kind === "approved" || kind === "promoted-back") status = "approved";
+		else if (kind === "quarantined") status = "quarantined";
+		else if (kind === "created" && row.scopeType === "thread")
+			status = "approved";
+	}
+	// De-flagging is orthogonal: it never enters the status derivation.
+	const instructionBearing =
+		row.instructionBearing === 1 && !kinds.includes("de-flagged");
+	return { status, instructionBearing };
+}
+
+function memoryView(db: Database, row: MemoryRow): MemoryRecordView {
+	const { status, instructionBearing } = memoryStatus(db, row);
+	return {
+		recordId: row.recordId,
+		runId: row.runId,
+		threadId: row.threadId,
+		scope: `${row.scopeType}:${row.scopeId}`,
+		classification: row.classification,
+		instructionBearing,
+		body: row.body,
+		bodyHash: row.bodyHash,
+		provenanceEvidenceRef: row.provenanceEvidenceRef,
+		status,
+	};
+}
+
+function readMemoryRow(db: Database, recordId: string): MemoryRow | null {
+	return (
+		db
+			.query<MemoryRow, [string]>(
+				`SELECT record_id AS recordId, run_id AS runId, thread_id AS threadId,
+        scope_type AS scopeType, scope_id AS scopeId, classification,
+        instruction_bearing AS instructionBearing, body, body_hash AS bodyHash,
+        provenance_evidence_ref AS provenanceEvidenceRef
+       FROM memory_records WHERE record_id=?`,
+			)
+			.get(recordId) ?? null
+	);
+}
+
+export function writeMemory(
+	db: Database,
+	ctx: WriteContext,
+	args: {
+		recordId: string;
+		scope: string;
+		classification: MemoryClassification;
+		body: string;
+		provenanceEvidenceRef: string;
+	},
+): MemoryRecordView {
+	checkFields(args, [
+		"recordId",
+		"scope",
+		"classification",
+		"body",
+		"provenanceEvidenceRef",
+	]);
+	checkWriteContext(ctx);
+	const recordId = checkedText(args.recordId, "memory record ID", 128);
+	const { type, id } = parseMemoryScope(args.scope);
+	if (type === "run" && id !== ctx.runId)
+		throw new Error("Memory scope mismatch: run scope must equal caller run");
+	if (type === "thread" && id !== ctx.threadId)
+		throw new Error(
+			"Memory scope mismatch: thread scope must equal caller thread",
+		);
+	if (!["fact", "instruction-bearing"].includes(args.classification))
+		throw new Error("Invalid memory classification");
+	const body = args.body;
+	if (
+		typeof body !== "string" ||
+		Buffer.byteLength(body, "utf8") > MEMORY_BODY_MAX
+	)
+		throw new Error("Memory body exceeds the 8192 byte bound");
+	const provenance = checkedEvidence(args.provenanceEvidenceRef);
+	const pm = /^trace:action:([^/\s]+)\/([^/\s]+)\/(\S+)$/.exec(
+		provenance ?? "",
+	);
+	if (
+		!pm ||
+		!getAction(db, { runId: pm[1]!, threadId: pm[2]!, actionId: pm[3]! })
+	)
+		throw new Error(
+			"Invalid memory provenance: trace:action reference must name an existing action",
+		);
+	for (const [name, re] of SECRET_PATTERNS) {
+		if (re.test(body)) {
+			const insertDenial = () =>
+				db
+					.query(
+						"INSERT INTO memory_denials (run_id, thread_id, scope_key, pattern_class, evidence_ref) VALUES (?,?,?,?,?)",
+					)
+					.run(ctx.runId, ctx.threadId, args.scope, name, provenance);
+			if (db.inTransaction) insertDenial();
+			else db.transaction(insertDenial).immediate();
+			throw new Error(`Memory write denied: secret-shaped (${name})`);
+		}
+	}
+	const instructionBearing =
+		args.classification === "instruction-bearing" || INSTRUCTION_RE.test(body);
+	const bodyHash = createHash("sha256").update(body).digest("hex");
+	const run = () => {
+		writeGate(db, ctx);
+		if (
+			type === "org" &&
+			!memoryGrantValid(db, ctx, "memory:write", args.scope)
+		)
+			throw new Error(
+				"Memory org write requires an unexpired memory:write grant for the scope",
+			);
+		db.query(
+			`INSERT INTO memory_records (record_id, run_id, thread_id, scope_type, scope_id,
+        classification, instruction_bearing, body, body_hash, provenance_evidence_ref)
+       VALUES (?,?,?,?,?,?,?,?,?,?)`,
+		).run(
+			recordId,
+			ctx.runId,
+			ctx.threadId,
+			type,
+			id,
+			args.classification,
+			instructionBearing ? 1 : 0,
+			body,
+			bodyHash,
+			provenance,
+		);
+		db.query(
+			"INSERT INTO memory_transitions (record_id, kind, actor, evidence_ref) VALUES (?,?,?,?)",
+		).run(recordId, "created", `agent:${ctx.owner}`, provenance);
+	};
+	if (!db.inTransaction) db.transaction(run).immediate();
+	else run();
+	const row = readMemoryRow(db, recordId);
+	if (!row) throw new Error("Failed to persist memory record");
+	return memoryView(db, row);
+}
+
+function governanceTransition(
+	db: Database,
+	ctx: WriteContext,
+	kind: string,
+	args: { recordId: string; approvalActionId: string; evidenceRef: string },
+): MemoryRecordView {
+	checkFields(args, ["recordId", "approvalActionId", "evidenceRef"]);
+	const recordId = checkedText(args.recordId, "memory record ID", 128);
+	checkWriteContext(ctx);
+	const run = () => {
+		const actor = requireHumanVerdict(db, ctx, args.approvalActionId);
+		const row = readMemoryRow(db, recordId);
+		if (!row) throw new Error("No such memory record");
+		const evidenceRef = checkedEvidence(args.evidenceRef);
+		db.query(
+			"INSERT INTO memory_transitions (record_id, kind, actor, evidence_ref) VALUES (?,?,?,?)",
+		).run(recordId, kind, actor, evidenceRef);
+		return memoryView(db, row);
+	};
+	// Governance is gated on the caller's human verdict, never on the
+	// author run's lease/kill state (ADR-032 residual 3): no writeGate here.
+	return db.inTransaction ? run() : db.transaction(run).immediate();
+}
+
+export function approveMemory(
+	db: Database,
+	ctx: WriteContext,
+	args: { recordId: string; approvalActionId: string; evidenceRef: string },
+): MemoryRecordView {
+	return governanceTransition(db, ctx, "approved", args);
+}
+
+export function quarantineMemory(
+	db: Database,
+	ctx: WriteContext,
+	args: { recordId: string; approvalActionId: string; evidenceRef: string },
+): MemoryRecordView {
+	return governanceTransition(db, ctx, "quarantined", args);
+}
+
+export function deFlagMemory(
+	db: Database,
+	ctx: WriteContext,
+	args: { recordId: string; approvalActionId: string; evidenceRef: string },
+): MemoryRecordView {
+	return governanceTransition(db, ctx, "de-flagged", args);
+}
+
+export function retrieveMemory(
+	db: Database,
+	ctx: WriteContext,
+	args: {
+		scope: string;
+		maxRecords?: number;
+		maxBytes?: number;
+		includePending?: boolean;
+	},
+): MemoryRecordView[] {
+	checkFields(args, ["scope", "maxRecords", "maxBytes", "includePending"]);
+	checkWriteContext(ctx);
+	const { type, id } = parseMemoryScope(args.scope);
+	const maxRecords = args.maxRecords ?? MEMORY_RETRIEVE_DEFAULT_RECORDS;
+	const maxBytes = args.maxBytes ?? MEMORY_RETRIEVE_DEFAULT_BYTES;
+	if (
+		!Number.isSafeInteger(maxRecords) ||
+		maxRecords < 1 ||
+		maxRecords > MEMORY_RETRIEVE_MAX_RECORDS ||
+		!Number.isSafeInteger(maxBytes) ||
+		maxBytes < 1 ||
+		maxBytes > MEMORY_RETRIEVE_MAX_BYTES
+	)
+		throw new Error(
+			"Memory retrieval bounds exceeded: limits above ceilings are rejected",
+		);
+	const crossRun = type === "run" && id !== ctx.runId;
+	if (type === "thread" && id !== ctx.threadId)
+		throw new Error(
+			"Memory scope mismatch: thread retrieval is own-thread only",
+		);
+	if (type === "org" && !memoryGrantValid(db, ctx, "memory:read", args.scope))
+		throw new Error(
+			"Memory org read requires an unexpired memory:read grant for the scope",
+		);
+	if (crossRun && !memoryGrantValid(db, ctx, "memory:read", args.scope))
+		throw new Error(
+			"Memory cross-run read requires an unexpired memory:read grant for the scope",
+		);
+	const rows = db
+		.query<MemoryRow, [string, string]>(
+			`SELECT record_id AS recordId, run_id AS runId, thread_id AS threadId,
+        scope_type AS scopeType, scope_id AS scopeId, classification,
+        instruction_bearing AS instructionBearing, body, body_hash AS bodyHash,
+        provenance_evidence_ref AS provenanceEvidenceRef
+       FROM memory_records WHERE scope_type=? AND scope_id=? ORDER BY record_id`,
+		)
+		.all(type, id)
+		.filter((row) => type !== "thread" || row.runId === ctx.runId)
+		.map((row) => memoryView(db, row))
+		.filter(
+			(view) =>
+				view.status === "approved" ||
+				(args.includePending === true && view.status === "pending"),
+		);
+	const totalBytes = rows.reduce(
+		(sum, r) => sum + Buffer.byteLength(r.body, "utf8"),
+		0,
+	);
+	if (rows.length > maxRecords || totalBytes > maxBytes)
+		throw new Error(
+			"Memory retrieval bounds exceeded: raise limits within ceilings or narrow the scope",
+		);
+	if (type === "org" || crossRun) {
+		const insertReceipt = () => {
+			for (const r of rows)
+				db.query(
+					"INSERT INTO memory_read_receipts (record_id, reader_run_id, reader_thread_id, evidence_ref) VALUES (?,?,?,?)",
+				).run(
+					r.recordId,
+					ctx.runId,
+					ctx.threadId,
+					`trace:memory-read:${r.recordId}`,
+				);
+		};
+		if (db.inTransaction) insertReceipt();
+		else db.transaction(insertReceipt).immediate();
+	}
+	return rows;
 }

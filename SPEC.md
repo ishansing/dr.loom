@@ -5485,6 +5485,21 @@ the full-driver repeat gap for greenfield (standard/demo full-driver
 evidence remains the pinned lab eval + portable goldens). Mount detached
 and run dir removed after.
 
+#### Linger + persistent mount verification — 2026-12-13
+
+Owner passwordless sudo: `loginctl enable-linger zeref` (Linger=yes);
+persistent ext4 workspace via `/etc/fstab` (backup kept) mounting the 2 GiB
+image at `/mnt/loom-workspace` (`loop,rw,nosuid,nodev,nofail`), verified by
+`mount -a` + findmnt. Sessionless verification under `systemd-run --user`
+(no controlling terminal; linger-backed user manager): pinned lab eval
+passes identical evidence JSON; `loom recover --controller-gone` smoke on
+the completed domain returns the correct refusal
+(`stopped:false, failure:cleanup, unresolved:true` — leaf already drained
+by the driver). Limit: graphical session still existed concurrently;
+true logout-survival follows from linger semantics, not separately
+exercised. Mount intentionally left in place (persistent by design); run
+workspace dirs and kept state cleaned.
+
 #### ADR-033 acceptance + linger track — 2026-12-13
 
 Owner approved ADR-033 as the P4 egress design gate (tracks kept separate:

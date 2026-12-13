@@ -5259,6 +5259,14 @@ caller runs except quarantine; denial receipts now written only after
 usage header includes `memory`. Suite 249+ tests green (see gates at
 commit). G3 remains open per review (entry-gate items unchanged).
 
+#### Greenfield-on-crun execution — 2026-12-13
+
+Lab harness `research/pi/probes/p3-crash-golden/greenfield-crun.ts`:
+two-intent greenfield (candidate + notes) executed by sequential real
+`crun` domains from an empty workspace; both applied, hashes identical to
+the portable greenfield lane (`16f4c19a…`, `0e5586d1…`), no leftover
+leaf. Raw-adapter limits as before (ext4 proof bypassed).
+
 #### Demo physical-crash execution — 2026-12-13
 
 Lab harness `research/pi/probes/p3-crash-golden/demo-crash.ts` (not a CI

@@ -282,6 +282,11 @@ high-risk taxonomy and audit retention (`research/phase-1/06-r11-audit-vocabular
    direct-crun G2 closure. G3 must demonstrate idea → plan/tasks → bounded
    implementation → review → trusted verification → reproducible candidate
    and evidence, including a worker crash and fresh-operator takeover.
+   Memory/retrieval (ROADMAP item 5) is governed by proposed ADR-032
+   implementing R-24 (thread/run/org scopes, write-time classification,
+   append-only status, logged cross-run reads, concrete limits); it stays
+   Proposed with no schema/code until owner approval, after which this
+   section's seven items are completed for that slice before editing code.
 2. **Environment and upstream.** Use the merged revision and existing Pi,
    framework, and Bun pins as the baseline. Verify them before execution.
    The G2 lab evidence covers one sessionless host. P3 entry evidence still
@@ -303,6 +308,11 @@ high-risk taxonomy and audit retention (`research/phase-1/06-r11-audit-vocabular
    the offline slice. Re-prove final-payload authorization and Pi output
    redaction failures on the direct profile before provider-backed use.
    Preserve unresolved-domain fences; missing usage is unknown, never free.
+   For memory (ADR-032 when approved): secret-shaped writes denied at write
+   (pattern class logged, never matched text); instruction-bearing entries
+   sticky-flagged; cross-run writes/reads approval-gated with read receipts;
+   retrieval bounded (8192-byte bodies, defaults 20 records/32 KiB, ceilings
+   100/128 KiB) and audited via native actions, not the legacy audit table.
 6. **Blast radius and rollback.** Preparation has no runtime or data effects.
    Roll back by reverting this section. Keep the G2 evidence and inventory
    history intact when implementing P3.
@@ -5102,16 +5112,20 @@ real-`crun` evidence remain the separate lab harnesses recorded above.
 
 #### Memory/retrieval slice — design gate (ADR-032)
 
-Proposed in [ADR-032](decisions.md#adr-032---2026-12-13-memoryretrieval-governance-for-p3):
-store-owned append-only memory records with scope, mandatory provenance,
-`pending`/`approved`/`quarantined` lifecycle, scope-checked bounded
-retrieval, cross-run only via approval, summaries never authoritative.
-No schema/code until owner approval. Acceptance cases for the future slice:
-scope mismatch denied; pending/quarantined invisible to retrieval;
-cross-run without approval denied; missing provenance rejected; retrieval
-bounds enforced; retrieval attempts audited; memory cannot override
-transition facts. Implementation packets must re-check `src/store.ts`
-grant/verdict/audit seams and name the migration + red tests first.
+Revised per owner review of `5f4987c` (2026-12-13): Proposed in
+[ADR-032](decisions.md#adr-032---2026-12-13-memoryretrieval-governance-for-p3),
+implementing R-24 — `thread:`/`run:`/`org:` scopes, write-time classification
+(instruction-bearing sticky, fact, secret-shaped hard-deny), mandatory
+provenance (`trace:action:<run>/<thread>/<actionId>`), append-only status
+transitions, logged org/cross-run read receipts, native action/verdict
+approvals plus destination-run grants (≤24h), and concrete bounds
+(8192-byte bodies; retrieval defaults 20 records/32 KiB, ceilings
+100/128 KiB). No schema/code until owner approval, and the seven active
+sections above must be completed for that slice first. Acceptance cases:
+scope mismatch denied; pending/quarantined invisible; unapproved cross-run
+write AND read denied; secret-shaped denied with pattern-only receipt;
+missing provenance rejected; bounds enforced; memory cannot override
+transition facts.
 
 #### Demo physical-crash execution — 2026-12-13
 

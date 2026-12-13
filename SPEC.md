@@ -5162,6 +5162,16 @@ sections for the slice; schema/code follow only after it.
    gitleaks on the candidate, `git diff --check`; record exact results in
    the execution log. Memory cannot override transition facts at any point.
 
+#### Memory-in-demo execution — 2026-12-13
+
+`p3-product-demo.ts --memory` (10th drill lane → CI): after step-1 commit,
+host writes run-scope memory `demo-mem` (provenance = step-1 action),
+human-approves it, and step-2 dispatch retrieves it host-side before the
+crash/reconcile arc — `demo-verified` with `memoryRetrieved:true`, final
+candidate hash unchanged (`783b9927…`). Retrieval here is same-run approved
+scope (no receipt required); org/cross-run receipt paths remain unit-tested
+in `tests/memory.test.ts`.
+
 #### Memory slice execution — 2026-12-13
 
 Implemented ADR-032 packet test-first (`tests/memory.test.ts`, 9 tests):

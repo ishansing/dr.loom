@@ -12,6 +12,7 @@ import { relayPolicy } from "../fixtures/relay-policy.ts";
 // reconciliation against host-verified bytes -> review -> trusted
 // verification -> evidence package, re-read and re-verified host-side.
 const startedAt = performance.now();
+const memoryMode = process.argv.includes("--memory");
 const fixture = frameworkFixture();
 const path = join(fixture.dir, "demo.sqlite");
 const artifact = join(fixture.dir, "candidate.txt");
@@ -107,7 +108,18 @@ try {
 			dispatches++;
 			const { content } = JSON.parse(row.payload) as { content: string };
 			if (content === PART1) writeFileSync(artifact, content, { flag: "wx" });
-			else appendFileSync(artifact, content);
+			else {
+				if (memoryMode) {
+					const mem = loom.retrieveMemory(db, context, {
+						scope: "run:r1",
+					});
+					assert.ok(
+						mem.some((r) => r.recordId === "demo-mem"),
+						"approved step-1 memory must be retrievable",
+					);
+				}
+				appendFileSync(artifact, content);
+			}
 			if (crashAfterEffect) throw new Error("worker crash after effect");
 			return {
 				outcome: "applied",
@@ -134,6 +146,37 @@ try {
 		resumePoint: step2.intentId,
 		evidenceRefs: [`file:candidate.txt@sha256:${hash1}`],
 	});
+	if (memoryMode) {
+		loom.writeMemory(db, context, {
+			recordId: "demo-mem",
+			scope: "run:r1",
+			classification: "fact",
+			body: `step1 verified ${hash1}`,
+			provenanceEvidenceRef: `trace:action:r1/main/${step1.actionId}`,
+		});
+		const approvalActionId = "00000000-0000-4000-8000-000000000605";
+		loom.openAction(db, {
+			runId: context.runId,
+			threadId: context.threadId,
+			actionId: approvalActionId,
+			action: "fixture:memory-approval",
+			actor: "agent:fixture",
+			tier: "high-risk",
+		});
+		loom.recordVerdict(db, {
+			runId: context.runId,
+			threadId: context.threadId,
+			actionId: approvalActionId,
+			actor: "human:operator",
+			decision: "allowed",
+			evidenceRef: "approval:demo-memory",
+		});
+		loom.approveMemory(db, context, {
+			recordId: "demo-mem",
+			approvalActionId,
+			evidenceRef: "approval:demo-memory",
+		});
+	}
 	openStep(step2);
 	db.transaction(() => loom.enqueueOutbox(db, context, step2)).immediate();
 
@@ -190,6 +233,9 @@ try {
 			durationMs: pkg.durationMs,
 			evidencePackageSha256: hashOf(evidencePackage),
 			evidenceRefs,
+			...(memoryMode
+				? { memoryRecordId: "demo-mem", memoryRetrieved: true }
+				: {}),
 		}),
 	);
 } finally {

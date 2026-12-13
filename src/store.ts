@@ -93,7 +93,7 @@ function readLease(db: Database, workspace: string): Lease | null {
 	return row;
 }
 
-function isKilled(db: Database, runId: string): boolean {
+export function isKilled(db: Database, runId: string): boolean {
 	return (
 		db
 			.query<{ scope: string }, [string]>(

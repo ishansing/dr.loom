@@ -5530,6 +5530,19 @@ unconfigured, null-limit, boundary ±in-flight, no-usage-row, settle-once
 visibility. No provider/egress effect; gateway itself remains unbuilt
 pending allowance.
 
+#### Gateway scaffolding execution — 2026-12-13
+
+`src/gateway.ts` implements the ADR-033 packet offline (no provider effect):
+allowlist exact-match ops, reserve/settle metering via `checkCostBudget`
+(single `recordUsage(actual)` settle; in-flight reserves tracked per run),
+128 KiB/256 KiB payload caps separate from 4 KiB/64 KiB control frames,
+30 s timeout race, scrubbed transport/http errors (pattern class/status
+only), per-request allowance-expiry + killed-run rechecks, and an HTTPS
+transport factory (credentials via supervisor-side header factory only;
+streaming cap enforcement deferred, noted in code). Test-first
+(`tests/gateway.test.ts`, 5 cases incl. concurrent in-flight reserve
+denial). No allowance values recorded yet — first real call still gated.
+
 #### Scan refresh (2026-12-13 later) execution
 
 Fresh DB `b21f25ee…`, NextUpdate `2026-12-14T13:00:50Z`; rescan of

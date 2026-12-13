@@ -3510,6 +3510,15 @@ network-none, metering is admission-draw plus recorded actuals.
 
 **Status:** Proposed — design only for the P4 entry gate. No provider,
 egress, credential, or spend effect is authorized by this record.
+Owner review 2026-12-13 APPROVES this design at `d5a4dc2` as the P4
+egress gate; status flips to Accepted only when the concrete allowance
+(provider/model, fixture identity, spend cap, expiry) is recorded.
+Implementation notes carried forward: (1) concurrent gateway calls sharing
+one run's cost-tokens budget must track in-flight reserved estimates
+(`used + inFlightReserved + estimate <= limit`), not `budgets.used` alone;
+(2) chunked prompt transport counts against its own gateway byte counter,
+not `OFFLINE_DOMAIN_PROFILE.maxOutputBytes` (64 KiB), or 128 KiB prompts
+would trip the control-output ceiling.
 
 **Context:** G2/G3 closed on the offline profile (network-none). The P4
 entry gate (ROADMAP) requires declared-provider fixture/repository runs

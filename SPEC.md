@@ -359,7 +359,11 @@ accepted residual inside the trusted supervisor process. No code change.
    `used + estimate <= limit` (null = explicit unpriced), then exactly one
    `recordUsage(cost-tokens, actual)` post-response; overshoot recorded,
    candidate withheld on metering failure. Cancellation stops new
-   dispatches; in-flight overshoot is recorded.
+   dispatches; in-flight overshoot is recorded. Implementation notes
+   (ADR-033 approval 2026-12-13): concurrent calls on one budget track
+   in-flight reserved estimates (`used + inFlightReserved + estimate <=
+   limit`); chunked prompt transport counts against its own gateway byte
+   counter, not the 64 KiB control-output ceiling.
 4. **Test matrix (future implementation, test-first).** Worker direct-egress
    attempt denied in network-none domain; non-allowlisted destination
    denied at gateway with audit; over-budget dispatch denied pre-call with

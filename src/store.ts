@@ -1765,6 +1765,52 @@ export function recordUsage(db: Database, args: BudgetInput) {
 	return db.transaction(() => budgetWrite(db, args, true)).immediate();
 }
 
+export interface CostBudgetCheck {
+	ok: boolean;
+	used: number;
+	limit: number | null;
+	estimate: number;
+	inFlightReserved: number;
+}
+
+/**
+ * Reserve/settle pre-call check for cost-tokens (ADR-033): read-only —
+ * writes no usage row. Settle exactly once post-call via `recordUsage`
+ * with the actual amount (never draw+record the same kind, which would
+ * double-count). Concurrent calls on one budget must pass their in-flight
+ * reserved estimates so `used + inFlightReserved + estimate` is compared
+ * against the limit. Null limit = explicit unpriced, never capped.
+ */
+export function checkCostBudget(
+	db: Database,
+	ctx: WriteContext,
+	args: { estimate: number; inFlightReserved?: number },
+): CostBudgetCheck {
+	checkFields(args, ["estimate", "inFlightReserved"]);
+	checkWriteContext(ctx);
+	const estimate = args.estimate;
+	const inFlightReserved = args.inFlightReserved ?? 0;
+	if (
+		!Number.isSafeInteger(estimate) ||
+		estimate < 0 ||
+		!Number.isSafeInteger(inFlightReserved) ||
+		inFlightReserved < 0
+	)
+		throw new Error("Invalid cost estimate bound");
+	const budget = getBudget(db, ctx.runId, "cost-tokens");
+	if (!budget) throw new Error("Budget limit must be explicitly configured");
+	const ok =
+		budget.limit === null ||
+		budget.used + inFlightReserved + estimate <= budget.limit;
+	return {
+		ok,
+		used: budget.used,
+		limit: budget.limit,
+		estimate,
+		inFlightReserved,
+	};
+}
+
 export function drawRetry(
 	db: Database,
 	args: Omit<BudgetInput, "kind" | "amount"> & { safe: true },

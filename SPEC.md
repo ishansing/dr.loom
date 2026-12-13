@@ -5485,6 +5485,16 @@ the full-driver repeat gap for greenfield (standard/demo full-driver
 evidence remains the pinned lab eval + portable goldens). Mount detached
 and run dir removed after.
 
+#### Cost reserve-check execution — 2026-12-13
+
+`checkCostBudget` implemented in `src/store.ts` (ADR-033 reserve/settle):
+read-only pre-call check (`used + inFlightReserved + estimate <= limit`),
+null limit = explicit unpriced, unconfigured throws; settle remains a
+single `recordUsage(actual)`. Test-first (`tests/budget-metering.test.ts`):
+unconfigured, null-limit, boundary ±in-flight, no-usage-row, settle-once
+visibility. No provider/egress effect; gateway itself remains unbuilt
+pending allowance.
+
 #### Scan refresh (2026-12-13 later) execution
 
 Fresh DB `b21f25ee…`, NextUpdate `2026-12-14T13:00:50Z`; rescan of

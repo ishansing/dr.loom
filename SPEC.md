@@ -5218,6 +5218,19 @@ no leaks + `--no-git` working tree no leaks after allow-marking the
 synthetic denial-test fixture. Scan DB validity unchanged (NextUpdate
 2026-12-14T07:11:10Z).
 
+#### Task graph slice execution — 2026-12-13
+
+Schema v9 (`tasks`, `task_dependencies`, `task_events`; append-only
+triggers; migration chain + `user_version` 9 with existing expectations
+updated) and APIs `createTask`/`completeTask`/`listTasks`/`getTask`
+(dependency-gated completion, derived ready state, same-run enforcement,
+unknown/self-dependency rejected). Test-first (`tests/tasks.test.ts`,
+3 cases) plus drill lane `p3-task-graph.ts`: chain plan→(implement‖side)
+→review, early completion refused, takeover reopen mid-graph,
+`tasks-verified` (12 drill lanes total). Tasks are runtime execution
+records linked by evidenceRefs — no dual-write of framework truth.
+Suite 253 pass at implementation; lint/typecheck/audit clean.
+
 #### Pre-merge review fixes execution — 2026-12-13
 
 Addressed owner review findings 1–5 on `feat/p3-memory-demo`: removed

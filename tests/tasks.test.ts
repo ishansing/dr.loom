@@ -1,0 +1,179 @@
+import { expect, test } from "bun:test";
+import * as s from "../src/index.ts";
+
+const T0 = 1_700_000_000_000;
+type Db = ReturnType<typeof s.openDb>;
+
+function setup(runId = "r1") {
+	const db = s.openDb();
+	s.initSchema(db);
+	const ctx = {
+		runId,
+		threadId: "main",
+		workspace: `ws-${runId}`,
+		owner: "worker",
+		epoch: 1,
+		nowMs: T0,
+	};
+	expect(
+		s.acquireWorkspaceLease(db, {
+			runId,
+			workspace: ctx.workspace,
+			owner: "worker",
+			ttlMs: 600_000,
+			nowMs: T0,
+		}),
+	).toEqual({ ok: true, epoch: 1 });
+	s.initRun(
+		db,
+		{
+			runId,
+			runbook: "tasks-fixture",
+			goal: "task graph tests",
+			scale: "standard",
+			frameworkCommit: "a".repeat(40),
+			frameworkVersion: "2.1.0",
+			frameworkLockSha256: "b".repeat(64),
+		},
+		ctx,
+	);
+	return { db, ctx };
+}
+
+function chain(db: Db, ctx: s.WriteContext) {
+	s.createTask(db, ctx, { taskId: "plan", kind: "plan" });
+	s.createTask(db, ctx, {
+		taskId: "implement",
+		kind: "implement",
+		dependsOn: ["plan"],
+	});
+	s.createTask(db, ctx, {
+		taskId: "side",
+		kind: "implement",
+		dependsOn: ["plan"],
+	});
+	s.createTask(db, ctx, {
+		taskId: "review",
+		kind: "review",
+		dependsOn: ["implement", "side"],
+	});
+}
+
+test("task graph gates completion on dependencies and derives ready state", () => {
+	const { db, ctx } = setup();
+	try {
+		chain(db, ctx);
+		const initial = s.listTasks(db, "r1");
+		expect(initial.map((t) => [t.taskId, t.state])).toEqual([
+			["implement", "pending"],
+			["plan", "ready"],
+			["review", "pending"],
+			["side", "pending"],
+		]);
+		expect(() =>
+			s.completeTask(db, ctx, {
+				taskId: "implement",
+				evidenceRef: "trace:task-implement",
+			}),
+		).toThrow(/dependencies/);
+		s.completeTask(db, ctx, {
+			taskId: "plan",
+			evidenceRef: "trace:task-plan",
+		});
+		expect(
+			s
+				.listTasks(db, "r1")
+				.filter((t) => t.state === "ready")
+				.map((t) => t.taskId),
+		).toEqual(["implement", "side"]);
+		s.completeTask(db, ctx, {
+			taskId: "implement",
+			evidenceRef: "trace:task-implement",
+		});
+		expect(() =>
+			s.completeTask(db, ctx, {
+				taskId: "review",
+				evidenceRef: "trace:task-review",
+			}),
+		).toThrow(/dependencies/);
+		s.completeTask(db, ctx, {
+			taskId: "side",
+			evidenceRef: "trace:task-side",
+		});
+		s.completeTask(db, ctx, {
+			taskId: "review",
+			evidenceRef: "trace:task-review",
+		});
+		expect(s.listTasks(db, "r1").every((t) => t.state === "completed")).toBe(
+			true,
+		);
+		expect(() =>
+			s.completeTask(db, ctx, {
+				taskId: "review",
+				evidenceRef: "trace:task-review-again",
+			}),
+		).toThrow(/completed/);
+	} finally {
+		db.close();
+	}
+});
+
+test("unknown/self dependencies and cross-run completion are rejected", () => {
+	const { db, ctx } = setup();
+	try {
+		s.createTask(db, ctx, { taskId: "a", kind: "plan" });
+		expect(() =>
+			s.createTask(db, ctx, { taskId: "b", kind: "x", dependsOn: ["missing"] }),
+		).toThrow(/unknown|dependency/);
+		expect(() =>
+			s.createTask(db, ctx, { taskId: "b", kind: "x", dependsOn: ["b"] }),
+		).toThrow(/itself|dependency|unknown/);
+		const ctx2 = { ...ctx, runId: "r2", workspace: "ws-r2" };
+		expect(
+			s.acquireWorkspaceLease(db, {
+				runId: "r2",
+				workspace: "ws-r2",
+				owner: "worker",
+				ttlMs: 600_000,
+				nowMs: T0,
+			}),
+		).toEqual({ ok: true, epoch: 1 });
+		s.initRun(
+			db,
+			{
+				runId: "r2",
+				runbook: "tasks-fixture-2",
+				goal: "second run",
+				scale: "small",
+				frameworkCommit: "a".repeat(40),
+				frameworkVersion: "2.1.0",
+				frameworkLockSha256: "b".repeat(64),
+			},
+			ctx2,
+		);
+		expect(() =>
+			s.completeTask(db, ctx2, {
+				taskId: "a",
+				evidenceRef: "trace:other-run",
+			}),
+		).toThrow(/belongs|run/);
+		expect(s.listTasks(db, "r2")).toEqual([]);
+	} finally {
+		db.close();
+	}
+});
+
+test("task rows and events are append-only", () => {
+	const { db, ctx } = setup();
+	try {
+		s.createTask(db, ctx, { taskId: "a", kind: "plan" });
+		expect(() =>
+			db.exec("UPDATE tasks SET kind = 'x' WHERE task_id = 'a'"),
+		).toThrow(/append-only/);
+		expect(() =>
+			db.exec("DELETE FROM task_events WHERE task_id = 'a'"),
+		).toThrow(/append-only/);
+	} finally {
+		db.close();
+	}
+});

@@ -582,6 +582,44 @@ const memorySql = `
 		.join("")}
 `;
 
+const tasksSql = `
+  CREATE TABLE tasks (
+    task_id TEXT PRIMARY KEY NOT NULL CHECK (length(trim(task_id)) > 0),
+    run_id TEXT NOT NULL REFERENCES runs(run_id),
+    thread_id TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+  );
+  CREATE TABLE task_dependencies (
+    task_id TEXT NOT NULL REFERENCES tasks(task_id),
+    depends_on_task_id TEXT NOT NULL REFERENCES tasks(task_id),
+    PRIMARY KEY (task_id, depends_on_task_id),
+    CHECK (task_id != depends_on_task_id)
+  );
+  CREATE TABLE task_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    task_id TEXT NOT NULL REFERENCES tasks(task_id),
+    kind TEXT NOT NULL CHECK (kind IN ('created', 'completed')),
+    actor TEXT NOT NULL,
+    evidence_ref TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+  );
+  CREATE INDEX idx_tasks_run ON tasks(run_id, task_id);
+  CREATE INDEX idx_task_events_task ON task_events(task_id, id);
+  ${["tasks", "task_dependencies", "task_events"]
+		.map(
+			(table) => `
+    CREATE TRIGGER ${table}_no_update BEFORE UPDATE ON ${table} BEGIN
+      SELECT RAISE(ABORT, 'task history is append-only');
+    END;
+    CREATE TRIGGER ${table}_no_delete BEFORE DELETE ON ${table} BEGIN
+      SELECT RAISE(ABORT, 'task history is append-only');
+    END;
+  `,
+		)
+		.join("")}
+`;
+
 function schemaSignature(db: Database): string {
 	return JSON.stringify(
 		db
@@ -619,6 +657,8 @@ const supportedSchemas = (() => {
 		db.exec(domainsV2Sql);
 		const v7 = schemaSignature(db);
 		db.exec(memorySql);
+		const v8 = schemaSignature(db);
+		db.exec(tasksSql);
 		return {
 			empty,
 			legacy,
@@ -628,6 +668,7 @@ const supportedSchemas = (() => {
 			v5,
 			v6,
 			v7,
+			v8,
 			current: schemaSignature(db),
 		};
 	} finally {
@@ -637,7 +678,17 @@ const supportedSchemas = (() => {
 
 function schemaKind(
 	db: Database,
-): "empty" | "legacy" | "v2" | "v3" | "v4" | "v5" | "v6" | "v7" | "current" {
+):
+	| "empty"
+	| "legacy"
+	| "v2"
+	| "v3"
+	| "v4"
+	| "v5"
+	| "v6"
+	| "v7"
+	| "v8"
+	| "current" {
 	const version = db
 		.query<{ user_version: number }, []>("PRAGMA user_version")
 		.get()?.user_version;
@@ -651,7 +702,8 @@ function schemaKind(
 		(version === 5 && signature === supportedSchemas.v5) ||
 		(version === 6 && signature === supportedSchemas.v6) ||
 		(version === 7 && signature === supportedSchemas.v7) ||
-		(version === 8 && signature === supportedSchemas.current)
+		(version === 8 && signature === supportedSchemas.v8) ||
+		(version === 9 && signature === supportedSchemas.current)
 	) {
 		const rows = db
 			.query<{ version: number; applied_at: string }, []>(
@@ -679,7 +731,9 @@ function schemaKind(
 								? "v6"
 								: version === 7
 									? "v7"
-									: "current";
+									: version === 8
+										? "v8"
+										: "current";
 	}
 	throw new Error("Unsupported Loom schema; database left unchanged");
 }
@@ -744,23 +798,30 @@ export function initSchema(db: Database): void {
 					`INSERT INTO schema_migrations (version, applied_at) VALUES (5, strftime('%Y-%m-%dT%H:%M:%fZ','now'));`,
 				);
 			}
-			if (kind !== "v6" && kind !== "v7") {
+			if (!["v6", "v7", "v8"].includes(kind)) {
 				db.exec(domainsSql);
 				db.exec(`INSERT INTO schema_migrations (version, applied_at)
         VALUES (6, strftime('%Y-%m-%dT%H:%M:%fZ','now'));`);
 			}
-			if (kind !== "v7") {
+			if (!["v7", "v8"].includes(kind)) {
 				db.exec(domainsV2Sql);
 				db.exec(`
       INSERT INTO schema_migrations (version, applied_at)
       VALUES (7, strftime('%Y-%m-%dT%H:%M:%fZ','now'));
     `);
 			}
-			db.exec(memorySql);
-			db.exec(`
+			if (kind !== "v8") {
+				db.exec(memorySql);
+				db.exec(`
       INSERT INTO schema_migrations (version, applied_at)
       VALUES (8, strftime('%Y-%m-%dT%H:%M:%fZ','now'));
-      PRAGMA user_version = 8;
+    `);
+			}
+			db.exec(tasksSql);
+			db.exec(`
+      INSERT INTO schema_migrations (version, applied_at)
+      VALUES (9, strftime('%Y-%m-%dT%H:%M:%fZ','now'));
+      PRAGMA user_version = 9;
     `);
 			const violations = db.query("PRAGMA foreign_key_check").all();
 			if (violations.length > 0)
@@ -4227,4 +4288,156 @@ export function getMemory(
 	checkedText(recordId, "memory record ID", 128);
 	const row = readMemoryRow(db, recordId);
 	return row ? memoryView(db, row) : null;
+}
+
+// --- Task graph (P3 ordered work 1-2) ---------------------------------------
+
+export type TaskState = "pending" | "ready" | "completed";
+
+export interface TaskView {
+	taskId: string;
+	runId: string;
+	threadId: string;
+	kind: string;
+	dependsOn: string[];
+	state: TaskState;
+}
+
+interface TaskRow {
+	taskId: string;
+	runId: string;
+	threadId: string;
+	kind: string;
+}
+
+function taskCompleted(db: Database, taskId: string): boolean {
+	return (
+		(db
+			.query<{ n: number }, [string]>(
+				"SELECT count(*) AS n FROM task_events WHERE task_id=? AND kind='completed'",
+			)
+			.get(taskId)?.n ?? 0) > 0
+	);
+}
+
+function taskView(db: Database, row: TaskRow): TaskView {
+	const dependsOn = db
+		.query<{ dependsOnTaskId: string }, [string]>(
+			"SELECT depends_on_task_id AS dependsOnTaskId FROM task_dependencies WHERE task_id=? ORDER BY depends_on_task_id",
+		)
+		.all(row.taskId)
+		.map((d) => d.dependsOnTaskId);
+	const completed = taskCompleted(db, row.taskId);
+	const state: TaskState = completed
+		? "completed"
+		: dependsOn.every((d) => taskCompleted(db, d))
+			? "ready"
+			: "pending";
+	return { ...row, dependsOn, state };
+}
+
+export function createTask(
+	db: Database,
+	ctx: WriteContext,
+	args: { taskId: string; kind: string; dependsOn?: string[] },
+): TaskView {
+	checkFields(args, ["taskId", "kind", "dependsOn"]);
+	checkWriteContext(ctx);
+	const taskId = checkedText(args.taskId, "task ID", 128);
+	const kind = checkedText(args.kind, "task kind", 128);
+	const dependsOn = [...new Set(args.dependsOn ?? [])];
+	for (const dep of dependsOn) {
+		checkedText(dep, "task dependency", 128);
+		if (dep === taskId) throw new Error("Task cannot depend on itself");
+	}
+	const run = () => {
+		writeGate(db, ctx);
+		for (const dep of dependsOn) {
+			const depRow = db
+				.query<{ runId: string }, [string]>(
+					"SELECT run_id AS runId FROM tasks WHERE task_id=?",
+				)
+				.get(dep);
+			if (!depRow || depRow.runId !== ctx.runId)
+				throw new Error(`Unknown dependency task: ${dep}`);
+		}
+		db.query(
+			"INSERT INTO tasks (task_id, run_id, thread_id, kind) VALUES (?,?,?,?)",
+		).run(taskId, ctx.runId, ctx.threadId, kind);
+		for (const dep of dependsOn)
+			db.query(
+				"INSERT INTO task_dependencies (task_id, depends_on_task_id) VALUES (?,?)",
+			).run(taskId, dep);
+		db.query(
+			"INSERT INTO task_events (task_id, kind, actor, evidence_ref) VALUES (?,?,?,?)",
+		).run(
+			taskId,
+			"created",
+			`agent:${ctx.owner}`,
+			`trace:task-created:${taskId}`,
+		);
+		const row = db
+			.query<TaskRow, [string]>(
+				"SELECT task_id AS taskId, run_id AS runId, thread_id AS threadId, kind FROM tasks WHERE task_id=?",
+			)
+			.get(taskId);
+		if (!row) throw new Error("Failed to persist task");
+		return taskView(db, row);
+	};
+	return db.inTransaction ? run() : db.transaction(run).immediate();
+}
+
+export function completeTask(
+	db: Database,
+	ctx: WriteContext,
+	args: { taskId: string; evidenceRef: string },
+): TaskView {
+	checkFields(args, ["taskId", "evidenceRef"]);
+	checkWriteContext(ctx);
+	const taskId = checkedText(args.taskId, "task ID", 128);
+	const run = () => {
+		writeGate(db, ctx);
+		const row = db
+			.query<TaskRow, [string]>(
+				"SELECT task_id AS taskId, run_id AS runId, thread_id AS threadId, kind FROM tasks WHERE task_id=?",
+			)
+			.get(taskId);
+		if (!row) throw new Error("No such task");
+		if (row.runId !== ctx.runId) throw new Error("Task belongs to another run");
+		if (taskCompleted(db, taskId)) throw new Error("Task already completed");
+		const deps = db
+			.query<{ dependsOnTaskId: string }, [string]>(
+				"SELECT depends_on_task_id AS dependsOnTaskId FROM task_dependencies WHERE task_id=?",
+			)
+			.all(taskId)
+			.map((d) => d.dependsOnTaskId);
+		if (!deps.every((d) => taskCompleted(db, d)))
+			throw new Error("Task dependencies incomplete");
+		const evidenceRef = checkedEvidence(args.evidenceRef);
+		db.query(
+			"INSERT INTO task_events (task_id, kind, actor, evidence_ref) VALUES (?,?,?,?)",
+		).run(taskId, "completed", `agent:${ctx.owner}`, evidenceRef);
+		return taskView(db, row);
+	};
+	return db.inTransaction ? run() : db.transaction(run).immediate();
+}
+
+export function listTasks(db: Database, runId: string): TaskView[] {
+	checkScope(runId);
+	const rows = db
+		.query<TaskRow, [string]>(
+			"SELECT task_id AS taskId, run_id AS runId, thread_id AS threadId, kind FROM tasks WHERE run_id=? ORDER BY task_id",
+		)
+		.all(runId);
+	return rows.map((r) => taskView(db, r));
+}
+
+export function getTask(db: Database, taskId: string): TaskView | null {
+	checkedText(taskId, "task ID", 128);
+	const row = db
+		.query<TaskRow, [string]>(
+			"SELECT task_id AS taskId, run_id AS runId, thread_id AS threadId, kind FROM tasks WHERE task_id=?",
+		)
+		.get(taskId);
+	return row ? taskView(db, row) : null;
 }

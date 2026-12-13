@@ -211,6 +211,7 @@ try {
 				JSON.stringify({
 					outcome: "verified-fixture",
 					evidenceRefs,
+					dispatches,
 					durationMs: durationMs(),
 					...(takeover ? { takeover: true } : {}),
 				}),

@@ -5091,6 +5091,16 @@ evidenceRefs:[file:candidate.txt@sha256:3718834f…]}` (duration is fixture
 wall time, not a baseline claim). Portable-fixture evidence; greenfield
 variant and repeated-golden baselines remain G3 work.
 
+#### Repeated-golden baseline execution — 2026-12-13
+
+`bun run baseline` (`tests/evals/p3-baseline.ts`, not a CI gate): 3 reps
+each of small/standard/greenfield asserting stable outcome + dispatch
+counts. Result: medians 25 ms per lane (small [24,25,25], standard
+[25,25,25], greenfield [25,25,26]), failedAttempts 0,
+interventionsPerRun 0/1/1, cost `unpriced-synthetic` (explicit, never
+free). These are fixture wall times on this host, a starting baseline
+only; G3 repeat evidence with real durations/costs remains pending.
+
 #### Verifier-failure negative golden — 2026-12-13
 
 `p3-offline-golden.ts --verifier-fails` in drill: independent check throws

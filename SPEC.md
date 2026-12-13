@@ -5171,6 +5171,14 @@ draw returns over-limit (`budgetExhausted:true`). Manual adapter draws
 were removed during development — relay's effect gate already draws, and
 double-drawing correctly denied step 2 at admission (caught by this lane).
 
+#### Consolidation-in-demo execution — 2026-12-13
+
+`p3-product-demo.ts --memory --consolidate` (17th drill lane → CI): a
+second approved run-scope record is merged by a consolidator-owned run
+(own lease/run) into the demo memory record — same scope, flags
+propagated — then re-approved and retrieved at step-2 dispatch
+(`consolidated:true`), all inside the crash/reconcile arc.
+
 #### Memory-in-demo execution — 2026-12-13
 
 `p3-product-demo.ts --memory` (10th drill lane → CI): after step-1 commit,
@@ -5352,6 +5360,15 @@ covered by test). Test-first in `tests/runner-direct.test.ts` (exhausted,
 unconfigured, within-limit launches delivering domain+candidate+stopped,
 time-ms actuals, metering-failure withholding). Relay admission draws in
 goldens are unchanged (separate path).
+
+#### Lab verify at metering revision — 2026-12-13
+
+Owner enabled passwordless sudo. Pinned lab eval re-run on real `crun`
+at the metering revision (admission draw + launch draw fit the eval's
+limit-10 budget): exit 0, `failure:null, stopped:true,
+candidateShaOk:true`, candidate 165531:165531, no leftover leaf. Run
+workspace dir removed; mount/loop detached after. This closes the
+metered-revision lab-compat item deferred in REV-641a9b8.
 
 #### Scan refresh (2026-12-13 later) execution
 

@@ -15,6 +15,7 @@ const startedAt = performance.now();
 const memoryMode = process.argv.includes("--memory");
 const budgetMode = process.argv.includes("--budget");
 const tasksMode = process.argv.includes("--tasks");
+const consolidateMode = process.argv.includes("--consolidate");
 const fixture = frameworkFixture();
 const path = join(fixture.dir, "demo.sqlite");
 const artifact = join(fixture.dir, "candidate.txt");
@@ -121,6 +122,11 @@ try {
 						mem.some((r) => r.recordId === "demo-mem"),
 						"approved step-1 memory must be retrievable",
 					);
+					if (consolidateMode)
+						assert.ok(
+							mem.some((r) => r.recordId === "demo-mem-merged"),
+							"consolidated memory must be retrievable",
+						);
 				}
 				appendFileSync(artifact, content);
 			}
@@ -221,6 +227,108 @@ try {
 		loom.approveMemory(db, context, {
 			recordId: "demo-mem",
 			approvalActionId,
+			evidenceRef: "approval:demo-memory",
+		});
+	}
+	if (memoryMode && consolidateMode) {
+		loom.writeMemory(db, context, {
+			recordId: "demo-mem2",
+			scope: "run:r1",
+			classification: "fact",
+			body: `step1 verified again ${hash1}`,
+			provenanceEvidenceRef: `trace:action:r1/main/${step1.actionId}`,
+		});
+		const approval2 = "00000000-0000-4000-8000-000000000606";
+		loom.openAction(db, {
+			runId: context.runId,
+			threadId: context.threadId,
+			actionId: approval2,
+			action: "fixture:memory-approval",
+			actor: "agent:fixture",
+			tier: "high-risk",
+		});
+		loom.recordVerdict(db, {
+			runId: context.runId,
+			threadId: context.threadId,
+			actionId: approval2,
+			actor: "human:operator",
+			decision: "allowed",
+			evidenceRef: "approval:demo-memory",
+		});
+		loom.approveMemory(db, context, {
+			recordId: "demo-mem2",
+			approvalActionId: approval2,
+			evidenceRef: "approval:demo-memory",
+		});
+		const consolCtx = {
+			runId: "r-consol",
+			threadId: "main",
+			workspace: "ws-consol",
+			owner: "consolidator",
+			epoch: 1,
+			nowMs: Date.now(),
+		};
+		assert.deepEqual(
+			loom.acquireWorkspaceLease(db, {
+				runId: "r-consol",
+				workspace: consolCtx.workspace,
+				owner: "consolidator",
+				ttlMs: 600_000,
+				nowMs: consolCtx.nowMs,
+			}),
+			{ ok: true, epoch: 1 },
+		);
+		loom.initRun(
+			db,
+			{
+				runId: "r-consol",
+				runbook: "memory-consolidation",
+				goal: "Consolidate demo memory",
+				scale: "small",
+				frameworkCommit: "a".repeat(40),
+				frameworkVersion: "2.1.0",
+				frameworkLockSha256: "b".repeat(64),
+			},
+			consolCtx,
+		);
+		const consolAction = "00000000-0000-4000-8000-000000000607";
+		loom.openAction(db, {
+			runId: "r-consol",
+			threadId: "main",
+			actionId: consolAction,
+			action: "fixture:consolidation",
+			actor: "agent:consolidator",
+			tier: "standard",
+		});
+		const merged = loom.consolidateMemory(db, consolCtx, {
+			recordId: "demo-mem-merged",
+			fromRecordId: "demo-mem2",
+			intoRecordId: "demo-mem",
+			body: `step1 verified ${hash1}\nstep1 verified again ${hash1}`,
+			provenanceEvidenceRef: `trace:action:r-consol/main/${consolAction}`,
+		});
+		assert.equal(merged.instructionBearing, false);
+		assert.equal(merged.scope, "run:r1");
+		const approval3 = "00000000-0000-4000-8000-000000000608";
+		loom.openAction(db, {
+			runId: context.runId,
+			threadId: context.threadId,
+			actionId: approval3,
+			action: "fixture:memory-approval",
+			actor: "agent:fixture",
+			tier: "high-risk",
+		});
+		loom.recordVerdict(db, {
+			runId: context.runId,
+			threadId: "main",
+			actionId: approval3,
+			actor: "human:operator",
+			decision: "allowed",
+			evidenceRef: "approval:demo-memory",
+		});
+		loom.approveMemory(db, context, {
+			recordId: "demo-mem-merged",
+			approvalActionId: approval3,
 			evidenceRef: "approval:demo-memory",
 		});
 	}
@@ -327,6 +435,7 @@ try {
 				? { memoryRecordId: "demo-mem", memoryRetrieved: true }
 				: {}),
 			...(budgetMode ? { budgetUsed, budgetExhausted } : {}),
+			...(consolidateMode ? { consolidated: true } : {}),
 			...(tasksMode ? { tasksCompleted: 3 } : {}),
 		}),
 	);

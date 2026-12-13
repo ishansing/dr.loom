@@ -282,6 +282,11 @@ high-risk taxonomy and audit retention (`research/phase-1/06-r11-audit-vocabular
    direct-crun G2 closure. G3 must demonstrate idea → plan/tasks → bounded
    implementation → review → trusted verification → reproducible candidate
    and evidence, including a worker crash and fresh-operator takeover.
+   Memory/retrieval (ROADMAP item 5) is governed by accepted ADR-032
+   implementing R-24 (thread/run/org scopes, write-time classification,
+   append-only status, logged cross-run reads, concrete limits); its
+   seven-section implementation packet is recorded under the execution
+   history and gates any schema/code for that slice.
 2. **Environment and upstream.** Use the merged revision and existing Pi,
    framework, and Bun pins as the baseline. Verify them before execution.
    The G2 lab evidence covers one sessionless host. P3 entry evidence still
@@ -303,6 +308,11 @@ high-risk taxonomy and audit retention (`research/phase-1/06-r11-audit-vocabular
    the offline slice. Re-prove final-payload authorization and Pi output
    redaction failures on the direct profile before provider-backed use.
    Preserve unresolved-domain fences; missing usage is unknown, never free.
+   For memory (ADR-032 when approved): secret-shaped writes denied at write
+   (pattern class logged, never matched text); instruction-bearing entries
+   sticky-flagged; cross-run writes/reads approval-gated with read receipts;
+   retrieval bounded (8192-byte bodies, defaults 20 records/32 KiB, ceilings
+   100/128 KiB) and audited via native actions, not the legacy audit table.
 6. **Blast radius and rollback.** Preparation has no runtime or data effects.
    Roll back by reverting this section. Keep the G2 evidence and inventory
    history intact when implementing P3.
@@ -5078,6 +5088,131 @@ mismatches (`tamper-detected`). Drill lanes: human-flow, verified-fixture,
 fenced, verified-fixture(takeover), tamper-detected — all exit 0. Still
 portable-fixture evidence; physical crash and headless/provider entry
 items unchanged.
+
+#### Standard golden execution — 2026-12-13
+
+`tests/evals/p3-standard-golden.ts` (in `bun run drill` → CI): two
+sequential intents with an implement-commit evidence binding after step 1,
+store close/reopen takeover between steps (step-1 applied + step-2 pending
+intact), between-step tamper detected and restored before dispatch,
+step-2 append, review commit bound to final hash. Output:
+`{"outcome":"verified-standard","steps":2,"dispatches":2,"durationMs":26,
+evidenceRefs:[file:candidate.txt@sha256:3718834f…]}` (duration is fixture
+wall time, not a baseline claim). Portable-fixture evidence; greenfield
+variant and repeated-golden baselines remain G3 work.
+
+#### Product demonstration execution — 2026-12-13
+
+`tests/evals/p3-product-demo.ts` (in drill → CI): idea → plan → two-step
+implementation → step-2 crash after effect (intent `unknown`) → fresh
+operator reopen + host byte verification → human reconciliation to
+`applied` → review commit → evidence package written and re-read/re-verified
+(`demo-verified`, dispatches 2). Portable-fixture arc; physical-crash and
+real-`crun` evidence remain the separate lab harnesses recorded above.
+
+#### Memory/retrieval slice — implementation packet (ADR-032 Accepted)
+
+ADR-032 accepted 2026-12-13 (owner review of `226084e`) with residuals
+2–4 below carried as requirements. This packet completes the seven
+sections for the slice; schema/code follow only after it.
+
+1. **Objective/scope.** Store-owned R-24 memory: write/classify, approve,
+   quarantine/de-flag (human governance), bounded scope-checked retrieval
+   with receipts. No retrieval-to-writable-context path in this slice.
+2. **Environment/upstream.** Existing SQLite store (schema v7), grants,
+   native actions/verdicts, `checkedEvidence` prefixes. No new dependency.
+   R-24 heuristics stay dumb and visible (no ML classifier).
+3. **Architecture/files.** Schema v8 migration in `src/store.ts`:
+   `memory_records` (immutable: id, author run/thread, scope_type/id,
+   classification, instruction_bearing derived flag, body, body_hash,
+   provenance evidence_ref, created_at), `memory_transitions` (append-only:
+   created/approved/quarantined/promoted-back/de-flagged + actor/evidence),
+   `memory_read_receipts` (reader run/thread, memory id, evidence_ref),
+   append-only triggers mirroring existing ledger tables. New
+   `src/memory.ts` (exported via `src/index.ts`): `writeMemory`,
+   `approveMemory`, `quarantineMemory`, `deFlagMemory`, `retrieveMemory`.
+   Visibility derives **only** from {created, approved, quarantined,
+   promoted-back} latest transition (residual 2); instruction-bearing is a
+   separate derived flag a de-flag transition clears without touching
+   visibility. Thread retrieval requires `record.runId === caller.runId`
+   AND scope `thread:<caller.threadId>` (residual 4).
+4. **Test matrix (test-first).** Migration v7→v8 preserves facts/guards;
+   thread write+own-read; run/org pending invisible until approved;
+   scope mismatch denied; unapproved cross-run write AND read denied;
+   secret-shaped denied (pattern class only, no body stored); instruction
+   heuristic flags sticky and de-flag by non-human refused; quarantine by
+   human after author run killed/lease-expired succeeds (residual 3) while
+   ordinary writes still pass `writeGate`; de-flag never changes visibility;
+   bounds (8192 B body, 20/32 KiB defaults, 100/128 KiB ceilings) rejected
+   not truncated; org/cross-run reads append receipts; provenance missing
+   or non-`trace:action:…` rejected; records/transitions immutable.
+5. **Security/observability.** Caller-side classification may only raise
+   scrutiny (heuristics can upgrade fact→instruction-bearing, never
+   downgrade); secret patterns matched at write for all scopes; governance
+   transitions require human actor + allowed verdict in the *caller's* run
+   (never author-run lease/kill state, residual 3) and destination-run
+   grants (≤24 h) for cross-run access; every retrieval of org/cross-run
+   records appends a receipt in the same transaction.
+6. **Blast radius/rollback.** Additive v8 tables only; no existing table
+   rewrites. Rollback = revert code; migration is forward-only in the
+   existing style (downgrade not supported — tables stay inert if unused).
+7. **DoD commands.** Red tests first (named cases above), then
+   `bun run lint`, `bun run check`, `bun test --coverage` (compare with
+   recorded baseline), `bun run drill`, `bun audit`, checksum-verified
+   gitleaks on the candidate, `git diff --check`; record exact results in
+   the execution log. Memory cannot override transition facts at any point.
+
+#### Demo physical-crash execution — 2026-12-13
+
+Lab harness `research/pi/probes/p3-crash-golden/demo-crash.ts` (not a CI
+gate): two-step demo on real `crun`; step-2 adapter SIGKILLed after the
+append landed (hash `783b9927…`, same final hash as the portable demo),
+container orphaned. Fresh-process phase 2: intent `dispatched` (1
+attempt), host-verified bytes, orphan leaf drained + `crun delete`,
+human reconciliation to `applied` with hash evidence, no leftover leaf.
+Raw-adapter harness still bypasses the ext4 workspace proof.
+
+#### Repeated-golden baseline execution — 2026-12-13
+
+`bun run baseline` (`tests/evals/p3-baseline.ts`, not a CI gate): 3 reps
+each of small/standard/greenfield/demo asserting stable outcome +
+dispatch counts. Result: medians 25/25/25/24 ms (demo added later:
+[24,24,25]), failedAttempts 0, interventionsPerRun 0/1/1/1, cost
+`unpriced-synthetic` (explicit, never free). These are fixture wall
+times on this host, a starting baseline only; G3 repeat evidence with
+real durations/costs remains pending.
+
+#### Verifier-failure negative golden — 2026-12-13
+
+`p3-offline-golden.ts --verifier-fails` in drill: independent check throws
+after dispatch; no completion recorded and the run remains at the plan
+commit (`verifier-failed-closed`, dispatches 1). Small-golden outputs now
+carry `durationMs` alongside dispatches (single-run fixture timings
+~21–27 ms; not a baseline until repeated — cost/intervention baselines
+remain G3 work).
+
+#### Greenfield golden execution — 2026-12-13
+
+`tests/evals/p3-greenfield-golden.ts` (in `bun run drill` → CI): empty
+workspace precondition asserted; two creations (candidate, notes) with
+implement-commit binding after step 1, takeover reopen between steps,
+review commit binding both hashes. Output:
+`{"outcome":"verified-greenfield","artifacts":2,"dispatches":2,...}`.
+Small/standard/greenfield portable goldens now all run in drill.
+Repeated-golden baselines (cost/duration/intervention records across
+repeats) and negative runbooks remain G3 work.
+
+#### Physical crash golden execution — 2026-12-13
+
+Lab harness `research/pi/probes/p3-crash-golden/crash-golden.ts` (not a CI
+gate): phase 1 adapter SIGKILLs itself after the in-container candidate
+landed and was hash-verified (`605d6989…`, same hash as portable golden),
+before relay records the outcome. Phase 2 (fresh process, reopened store):
+intent `dispatched` with 1 attempt, relay refuses with
+`reconciliation`, **0** further dispatches. No leftover leaf. This proves
+crash-window fencing on real `crun` execution; the raw-adapter harness
+still bypasses `runDirectDomain`'s ext4 workspace proof (tmp work dir +
+ACLs), as with the earlier direct variant.
 
 #### Scan refresh (2026-12-13) execution
 

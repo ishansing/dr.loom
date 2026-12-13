@@ -3364,3 +3364,112 @@ pinned lab eval green, candidate 165531-owned); scan acceptance per the
 owner Decision 1 policy recorded above. G2 remains open; retained-generation
 identity, real-workload seccomp validation, and headless/production-host
 qualification are subsequent slices.
+
+## [ADR-032] - 2026-12-13 (Memory/retrieval governance for P3)
+
+**Title:** Store-owned, provenance-bound memory records implementing R-24:
+three scopes, write-time classification, append-only status, logged
+cross-run reads.
+
+**Status:** Accepted — owner approved revision `226084e` on 2026-12-13
+(review of revised ADR-032), with residual notes 2–4 carried as required
+inputs to the implementation SPEC packet: (2) de-flagging is orthogonal to
+visibility status — visibility derives only from
+{created, approved, quarantined, promoted-back} transitions while
+instruction-bearing is tracked separately; (3) human governance transitions
+(quarantine/approve/de-flag) must work after the author run ends or is
+killed (gated on the caller's verdict/grants, never the author run's
+lease/kill state), while ordinary writes still pass `writeGate`;
+(4) thread-scratch retrieval enforces `record.runId === caller.runId` AND
+scope `thread:<caller.threadId>` (threadIds like `main` recur across runs).
+Implementation still requires the seven-section SPEC packet below.
+
+**Context:** ROADMAP P3 item 5 requires retrieval with compaction-safe
+decisions and source/provenance labels, memory scope/approval/quarantine,
+rejecting unapproved cross-run knowledge **writes** (not only reads), and
+critical state kept outside model summaries. Governing design:
+[R-24 memory-write governance](research/phase-2/16-r24-memory.md)
+(three scopes, content classification, mandatory provenance, quarantine
+with blast-radius read receipts, governed consolidation). The current
+store has grants, verdicts, and evidence references but no memory records;
+context today derives from run transitions and evidence only.
+
+**Options evaluated:**
+
+1. **Store-owned memory records implementing R-24 (recommended).** Immutable
+   records in SQLite; status changes are append-only transition rows (never
+   UPDATE/DELETE). Worker-writable workspace files are rejected as the
+   system of record: they sit inside the execution domain and cannot carry
+   approval/quarantine authority.
+2. **Workspace files (`tasks.json`-style).** Matches orchestrator-owned
+   state files, but provenance/approval enforcement is weaker and drift is
+   likely; rejected as system of record (may remain a derived export).
+3. **No memory in P3.** Context derives only from transitions/evidence.
+   Simplest and safe, but leaves ROADMAP item 5 unmet.
+
+**Decision (proposed) — concrete boundary defaults:**
+
+- **Scopes (R-18 ladder, exact grammar):** `thread:<threadId>` (own-thread
+  scratch, standard tier, logged, no approval), `run:<runId>` (run-shared,
+  high-risk, approval by holder thread or human per runbook), and
+  `org:<orgId>` (cross-run shared KB, critical, human approval plus
+  provenance review always; code-populated wherever possible, agent-direct
+  writes are audited exceptions). Grammar:
+  `^(thread|run|org):[A-Za-z0-9][A-Za-z0-9._-]{0,127}$`. Every record also
+  carries its author `runId` column; a record with a `run:` scope must have
+  `scopeId === runId`, and `org:` scopeId is the workspace/org slug.
+- **Write-time classification (every cross-boundary write; secret scan on
+  all writes):** `instruction-bearing` (imperative/tool-shaped/prompt-like;
+  sticky flag, only a human de-flags, consolidation never de-flags),
+  `fact` (observations/results/hashes/links; lighter review, still
+  scope-gated), `secret-shaped` (credential patterns: **denied at write for
+  every scope, never stored**; denial receipt names the pattern class only,
+  never matched text). Heuristics stay dumb and visible; the human approver
+  is classifier of last resort.
+- **Provenance (mandatory, structural):** causing action, author thread,
+  timestamp, scope, classification on every record; unsourced shared entries
+  are rejected at write. R-24's `link:<action_id>` maps to the existing
+  evidence vocabulary as `trace:action:<runId>/<threadId>/<actionId>` to fit
+  `checkedEvidence` (`cmd|file|session|url|trace|approval|archive:`).
+- **Status (append-only):** records are immutable; lifecycle lives in
+  `memory_transitions` rows (`created`, `approved`, `quarantined`,
+  `de-flagged`, `promoted-back`) with actor + evidenceRef; current status is
+  derived from the latest transition. Defaults: thread-scratch records are
+  visible to their own thread immediately (no approval state needed);
+  `run:`/`org:` records start `pending` and are invisible to retrieval until
+  approved; quarantine is an explicit audited transition on suspicion
+  (invisible to readers, retained for forensics; promotion back is a human
+  audited action with reason, history preserved).
+- **Reads and receipts:** thread/run reads within scope are free (debug
+  retention). Org-KB and any cross-run read require approval (below) and
+  append a `memory_read_receipts` row (reader run/thread, memory id,
+  timestamp, evidenceRef) — the blast-radius trail for later quarantine.
+- **Cross-run approval mechanics (fits existing seams, no new authority):**
+  approvals run through native actions, **not** the legacy `appendAudit`
+  table (no thread/actor/tier, unchecked evidence): `openAction` +
+  `recordVerdict` in the *destination* run/thread for the memory operation,
+  actor `human:<id>` for org/promotion approvals. Cross-run grants use
+  existing `createGrant` in the destination run/thread (`tool` =
+  `memory:read`/`memory:write`, `pattern` = exact scope key,
+  `expiresAt` required and **≤ now + 24h** at mint, human/supervisor mint
+  only, evidenceRef `approval:<...>`) — grants never span runs; the source
+  run’s verdict is linked from the record provenance as
+  `trace:action:<sourceRun>/<sourceThread>/<actionId>`. Unapproved
+  cross-run writes are rejected; unapproved cross-run reads return nothing.
+- **Retrieval bounds (explicit, rejected-not-truncated):** body ≤ 8192 bytes
+  UTF-8 per record; retrieval defaults `maxRecords=20`,
+  `maxBytes=32768` (sum of bodies), hard ceilings `maxRecords≤100`,
+  `maxBytes≤131072` per call; over-limit requests are rejected naming the
+  limit. Consolidation (`agent:consolidator`) merges/narrows only, flags
+  propagate, no scope elevation — promotion is a fresh cross-boundary write
+  with its own approval.
+- **Authority:** summaries are views over records, never authoritative; no
+  memory record may override transition/store facts. Mutations pass the
+  existing lease/write-gate checks.
+
+**Consequences:** A future slice adds schema (records/transitions/receipts
+tables with append-only triggers, following existing ledger discipline),
+write/approve/quarantine/retrieve APIs, and migration + acceptance tests
+from the SPEC packet. Owner accepts/rejects these defaults at approval;
+developer owns the schema/test packet after approval. Until approved:
+Proposed, no schema, no code, no memory writes.

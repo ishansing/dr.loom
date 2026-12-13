@@ -5079,6 +5079,18 @@ fenced, verified-fixture(takeover), tamper-detected — all exit 0. Still
 portable-fixture evidence; physical crash and headless/provider entry
 items unchanged.
 
+#### Standard golden execution — 2026-12-13
+
+`tests/evals/p3-standard-golden.ts` (in `bun run drill` → CI): two
+sequential intents with an implement-commit evidence binding after step 1,
+store close/reopen takeover between steps (step-1 applied + step-2 pending
+intact), between-step tamper detected and restored before dispatch,
+step-2 append, review commit bound to final hash. Output:
+`{"outcome":"verified-standard","steps":2,"dispatches":2,"durationMs":26,
+evidenceRefs:[file:candidate.txt@sha256:3718834f…]}` (duration is fixture
+wall time, not a baseline claim). Portable-fixture evidence; greenfield
+variant and repeated-golden baselines remain G3 work.
+
 #### Physical crash golden execution — 2026-12-13
 
 Lab harness `research/pi/probes/p3-crash-golden/crash-golden.ts` (not a CI

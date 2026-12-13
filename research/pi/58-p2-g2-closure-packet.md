@@ -125,6 +125,12 @@ re-proof with a real provider worker assigned to P3. Row 5 — accepted at
 lab scale (bounded frames/output, candidate withheld on any failure,
 host-side hash verification); Pi output-path redactor/exception paths
 assigned to P3 integration.
+*Update 2026-12-13:* entry-gate destinations above now read **P4 entry
+gate** (G3 Option A). Direct-profile final-payload disposition: preflight
+manifest/config-hash verification at launch (tamper-before-launch tested);
+the residual check-to-mount TOCTOU window sits inside the trusted
+supervisor process with no external hook in the production path —
+accepted residual, recorded here.
 
 **G2 CLOSED — 2026-12-12** (owner recording in decisions.md; disposition
 fields signed on all four packet reviews). Closure scope: offline

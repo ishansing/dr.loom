@@ -325,6 +325,14 @@ high-risk taxonomy and audit retention (`research/phase-1/06-r11-audit-vocabular
    execution packet before those runs. G3 closure requires recorded evidence
    and owner disposition; this draft does not activate P3.
 
+#### Rows 4–5 disposition update — 2026-12-13
+
+Packet58 rows 3–5 disposition annotated: entry-gate destinations now read
+P4 (G3 Option A), and direct-profile final-payload re-proof is recorded
+as preflight manifest/config-hash verification at launch
+(tamper-before-launch tested) with the check-to-mount TOCTOU window as an
+accepted residual inside the trusted supervisor process. No code change.
+
 #### P4 entry-gate egress packet — design only (ADR-033)
 
 1. **Objective/scope.** Fixture-only provider calls through a supervisor-side

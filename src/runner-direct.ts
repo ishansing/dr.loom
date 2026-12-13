@@ -28,10 +28,13 @@ import {
 	admitDomain,
 	type DomainLaunchInput,
 	type DomainRecord,
+	drawBudget,
 	type EffectDecision,
+	getBudget,
 	getDomain,
 	listDomains,
 	recordDomainObservation,
+	recordUsage,
 	type WriteContext,
 	writeGate,
 } from "./store.ts";
@@ -534,6 +537,27 @@ export async function runDirectDomain(
 		throw new DirectLaunchError("authority");
 	if (input?.profileVersion !== 2) throw new DirectLaunchError("backend");
 	preflightDirect(input, options);
+	// Metering (P3 item 4): a direct launch draws one tool-call against the
+	// run budget before admission. Charge-per-attempt semantics: a
+	// successful draw stays spent even if admission then denies (busy,
+	// lease, policy) — no refund; over-limit draws themselves do not
+	// increment but write a breach audit, unconfigured budgets throw
+	// before any audit row. Unconfigured or exhausted budgets fail
+	// closed here — unattended profiles must not masquerade as capped.
+	const launchedAt = Date.now();
+	try {
+		const draw = drawBudget(db, {
+			runId: context.runId,
+			threadId: context.threadId,
+			kind: "tool-calls",
+			amount: 1,
+			evidenceRef: `trace:direct-launch:${input.domainId}`,
+		});
+		if (!draw.ok) throw new DirectLaunchError("budget");
+	} catch (e) {
+		if (e instanceof DirectLaunchError) throw e;
+		throw new DirectLaunchError("budget");
+	}
 	let admitted;
 	try {
 		admitted = db
@@ -902,6 +926,20 @@ export async function runDirectDomain(
 					options.timeouts?.leafEmptyTimeoutMs ?? 3000,
 				);
 				stopped = exited && empty;
+				// Post-spend actuals (recorded even over cap): time-ms when
+				// configured for this run; unconfigured kinds stay unmetered.
+				try {
+					if (getBudget(db, context.runId, "time-ms"))
+						recordUsage(db, {
+							runId: context.runId,
+							threadId: context.threadId,
+							kind: "time-ms",
+							amount: Math.max(1, Date.now() - launchedAt),
+							evidenceRef: `trace:direct-usage:${domain.domainId}`,
+						});
+				} catch {
+					failure ??= "backend";
+				}
 				if (!failure && !stopped) failure = "cleanup";
 				else if (!failure && stopped && !candidate && exitCode !== 0)
 					failure = "worker";

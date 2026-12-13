@@ -394,6 +394,129 @@ function directFixture() {
 			db.close();
 		}
 	};
+	const runBudget = async (
+		mode: string,
+		limit: number | null,
+		preDraws: number,
+	) => {
+		const { db, realCtx } = readyReal();
+		try {
+			if (limit !== null)
+				s.setBudgetLimit(db, {
+					runId: realCtx.runId,
+					kind: "tool-calls",
+					limit,
+				});
+			else
+				db.query(
+					"DELETE FROM budgets WHERE run_id = ? AND kind = 'tool-calls'",
+				).run(realCtx.runId);
+			for (let i = 0; i < preDraws; i++)
+				s.drawBudget(db, {
+					runId: realCtx.runId,
+					threadId: "main",
+					kind: "tool-calls",
+					amount: 1,
+					evidenceRef: "trace:budget-preload",
+				});
+			const result = await runDirectDomain(db, realCtx, input, policy, {
+				artifactRootfs,
+				cgroupParent,
+				seccompProfile: seccomp,
+				seccompSha256: canonicalJsonSha256(seccomp),
+				hostUid: 1000,
+				subuidBase: 100000,
+				stateRoot,
+				spawnProcess: fakeSpawn(mode),
+				timeouts: {
+					readyTimeoutMs: 1500,
+					stopGraceMs: 800,
+					leafEmptyTimeoutMs: 400,
+				},
+			});
+			return {
+				result,
+				domains: s.listDomains(db).length,
+				toolUsed: s.getBudget(db, realCtx.runId, "tool-calls")?.used ?? null,
+				error: null as string | null,
+			};
+		} catch (e) {
+			return {
+				result: null,
+				domains: s.listDomains(db).length,
+				toolUsed: s.getBudget(db, realCtx.runId, "tool-calls")?.used ?? null,
+				error: String(e),
+			};
+		} finally {
+			db.close();
+		}
+	};
+	const runTimed = async () => {
+		const { db, realCtx } = readyReal();
+		try {
+			s.setBudgetLimit(db, {
+				runId: realCtx.runId,
+				kind: "time-ms",
+				limit: 600_000,
+			});
+			const result = await runDirectDomain(db, realCtx, input, policy, {
+				artifactRootfs,
+				cgroupParent,
+				seccompProfile: seccomp,
+				seccompSha256: canonicalJsonSha256(seccomp),
+				hostUid: 1000,
+				subuidBase: 100000,
+				stateRoot,
+				spawnProcess: fakeSpawn("happy"),
+				timeouts: {
+					readyTimeoutMs: 1500,
+					stopGraceMs: 800,
+					leafEmptyTimeoutMs: 400,
+				},
+			});
+			return {
+				result,
+				timeUsed: s.getBudget(db, realCtx.runId, "time-ms")?.used ?? null,
+				toolUsed: s.getBudget(db, realCtx.runId, "tool-calls")?.used ?? null,
+			};
+		} finally {
+			db.close();
+		}
+	};
+	const runTimedCorrupt = async () => {
+		const { db, realCtx } = readyReal();
+		try {
+			s.setBudgetLimit(db, {
+				runId: realCtx.runId,
+				kind: "time-ms",
+				limit: 600_000,
+			});
+			const inner = fakeSpawn("happy");
+			const result = await runDirectDomain(db, realCtx, input, policy, {
+				artifactRootfs,
+				cgroupParent,
+				seccompProfile: seccomp,
+				seccompSha256: canonicalJsonSha256(seccomp),
+				hostUid: 1000,
+				subuidBase: 100000,
+				stateRoot,
+				spawnProcess: (_argv, _init) => {
+					db.query(
+						"UPDATE budgets SET used = 999999 WHERE run_id = ? AND kind = 'time-ms'",
+					).run(realCtx.runId);
+					return inner();
+				},
+				timeouts: {
+					readyTimeoutMs: 1500,
+					stopGraceMs: 800,
+					leafEmptyTimeoutMs: 400,
+				},
+			});
+			return result;
+		} finally {
+			db.close();
+		}
+	};
 	const cleanup = () => rmSync(base, { recursive: true, force: true });
 	return {
 		base,
@@ -401,6 +524,9 @@ function directFixture() {
 		input,
 		run,
 		runPersistent,
+		runBudget,
+		runTimed,
+		runTimedCorrupt,
 		cleanup,
 		spawnState,
 	};
@@ -663,6 +789,45 @@ test("direct driver anchored leaf removed by runtime counts as drained", async (
 	const result = await f.run("vanish-leaf");
 	expect(result.stopped).toBe(true);
 	expect(result.failure).toBeNull();
+	f.cleanup();
+});
+
+test("direct driver refuses launch when tool-calls budget is exhausted or unconfigured", async () => {
+	const f = directFixture();
+	const exhausted = await f.runBudget("happy", 1, 1);
+	expect(exhausted.error).toContain("budget");
+	expect(exhausted.domains).toBe(0);
+	// Over-limit draw itself does not increment (no burn on denial draw).
+	expect(exhausted.toolUsed).toBe(1);
+	const unconfigured = await f.runBudget("happy", null, 0);
+	expect(unconfigured.error).toContain("budget");
+	expect(unconfigured.domains).toBe(0);
+	const okRun = await f.runBudget("happy", 3, 1);
+	expect(okRun.error).toBeNull();
+	expect(okRun.result?.failure).toBeNull();
+	expect(okRun.result?.domain).not.toBeNull();
+	expect(okRun.result?.candidate).not.toBeNull();
+	expect(okRun.result?.stopped).toBe(true);
+	expect(okRun.toolUsed).toBe(3);
+	f.cleanup();
+});
+
+test("direct driver records time-ms actuals after launch when configured", async () => {
+	const f = directFixture();
+	const { result, timeUsed, toolUsed } = await f.runTimed();
+	expect(result.failure).toBeNull();
+	expect(result.stopped).toBe(true);
+	expect(timeUsed).toBeGreaterThan(0);
+	// Admission authorize draw + explicit launch meter draw.
+	expect(toolUsed).toBe(2);
+	f.cleanup();
+});
+
+test("direct driver metering failure withholds the candidate", async () => {
+	const f = directFixture();
+	const result = await f.runTimedCorrupt();
+	expect(result.failure).toBe("backend");
+	expect(result.candidate).toBeNull();
 	f.cleanup();
 });
 

@@ -5289,12 +5289,17 @@ Raw-adapter harness still bypasses the ext4 workspace proof.
 #### Repeated-golden baseline execution — 2026-12-13
 
 `bun run baseline` (`tests/evals/p3-baseline.ts`, not a CI gate): 3 reps
-each of small/standard/greenfield/demo/demo-memory asserting stable
-outcome + dispatch counts. Result: medians 26/25/26/23/26 ms,
-failedAttempts 0, interventionsPerRun 0/1/1/1/1, cost
-`unpriced-synthetic` (explicit, never free). These are fixture wall
-times on this host, a starting baseline only; G3 repeat evidence with
-real durations/costs remains pending.
+each of small/standard/greenfield/demo/demo-memory/demo-tasks/
+demo-memory-tasks/demo-budget-memory asserting stable outcome + dispatch
+counts. Latest result: medians 27/27/26/25/28/28/29/27 ms,
+failedAttempts 0, interventionsPerRun 0/1/1/1/1/1/1/1, cost
+`unpriced-synthetic` (explicit, never free). These are fixture wall times
+on this host, a starting baseline only; G3 repeat evidence with real
+durations/costs remains pending. The demo `--tasks` lane (14th drill
+lane) drives planner/developer/reviewer tasks through the
+crash/reconcile arc with all 3 completed; combined `--memory --tasks`
+lane (15th) composes both in one run, and `--memory --budget` (16th)
+proves flag independence under a binding cap (`budgetUsed==2`).
 
 #### Verifier-failure negative golden — 2026-12-13
 
@@ -5327,6 +5332,35 @@ intent `dispatched` with 1 attempt, relay refuses with
 crash-window fencing on real `crun` execution; the raw-adapter harness
 still bypasses `runDirectDomain`'s ext4 workspace proof (tmp work dir +
 ACLs), as with the earlier direct variant.
+
+#### Launch metering execution — 2026-12-13
+
+`runDirectDomain` draws one `tool-calls` unit (evidence
+`trace:direct-launch:<domainId>`) after preflight and before admission;
+over-limit or unconfigured budgets fail closed as `budget` with no domain
+admitted. (Admission's own authorize draw adds a second unit per launch —
+budgets must cover both.) Charge-per-attempt semantics (review R-002): a
+successful launch draw stays spent even if admission then denies (busy,
+lease, policy) — no refund; over-limit draws do not increment but write a
+breach audit, while unconfigured budgets throw with no audit row.
+When a `time-ms` budget is configured, actuals are recorded post-stop via
+`recordUsage` for spawned-and-created launches only, measured from
+post-preflight launch to drain (admitted-but-unspawned attempts record no
+time actuals; over-cap actuals audit only and never withhold a candidate,
+while a metering *failure* fails the launch closed — candidate null,
+covered by test). Test-first in `tests/runner-direct.test.ts` (exhausted,
+unconfigured, within-limit launches delivering domain+candidate+stopped,
+time-ms actuals, metering-failure withholding). Relay admission draws in
+goldens are unchanged (separate path).
+
+#### Scan refresh (2026-12-13 later) execution
+
+Fresh DB `b21f25ee…`, NextUpdate `2026-12-14T13:00:50Z`; rescan of
+manifest `9f233466…`: 207 findings, 0 fixable — CRITICAL 1 + HIGH 8 (the
+same 9 named exceptions), MEDIUM 93, LOW 89, UNKNOWN 16. Mechanical
+extension under the unchanged Decision 1 policy recorded by agent;
+owner disposition via the REV-641a9b8 review (pending signature). Scan
+JSON SHA-256 `189762ad…`. Recheck NextUpdate at merge.
 
 #### Scan refresh (2026-12-13) execution
 

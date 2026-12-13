@@ -14,6 +14,7 @@ import { relayPolicy } from "../fixtures/relay-policy.ts";
 const startedAt = performance.now();
 const memoryMode = process.argv.includes("--memory");
 const budgetMode = process.argv.includes("--budget");
+const tasksMode = process.argv.includes("--tasks");
 const fixture = frameworkFixture();
 const path = join(fixture.dir, "demo.sqlite");
 const artifact = join(fixture.dir, "candidate.txt");
@@ -143,8 +144,39 @@ try {
 			limit: null,
 		});
 	}
+	if (tasksMode) {
+		loom.createTask(db, context, {
+			taskId: "plan",
+			kind: "plan",
+			role: "planner",
+		});
+		loom.createTask(db, context, {
+			taskId: "implement",
+			kind: "implement",
+			role: "developer",
+			dependsOn: ["plan"],
+		});
+		loom.createTask(db, context, {
+			taskId: "review",
+			kind: "review",
+			role: "reviewer",
+			dependsOn: ["implement"],
+		});
+	}
 	record({ phase: "plan", status: "running", resumePoint: step1.intentId });
 	record({ phase: "plan", status: "committed", resumePoint: step1.intentId });
+	if (tasksMode) {
+		loom.completeTask(db, context, {
+			taskId: "plan",
+			evidenceRef: "trace:task-plan",
+			actor: "agent:planner",
+		});
+		loom.claimTask(db, context, {
+			taskId: "implement",
+			maxParallel: 2,
+			actor: "agent:dev-a",
+		});
+	}
 	openStep(step1);
 	db.transaction(() => loom.enqueueOutbox(db, context, step1)).immediate();
 	await loom.relayBatch(db, context, relayPolicy(db), adapterFor(false));
@@ -215,7 +247,19 @@ try {
 		evidenceRef: `file:candidate.txt@sha256:${finalHash}`,
 	});
 	assert.equal(reconciled.state, "applied");
+	if (tasksMode)
+		loom.completeTask(db, context, {
+			taskId: "implement",
+			evidenceRef: "trace:task-implement",
+			actor: "agent:dev-a",
+		});
 
+	if (tasksMode)
+		loom.claimTask(db, context, {
+			taskId: "review",
+			maxParallel: 2,
+			actor: "agent:rev",
+		});
 	record({ phase: "review", status: "running", resumePoint: step2.intentId });
 	const evidenceRefs = [`file:candidate.txt@sha256:${finalHash}`];
 	record({
@@ -225,6 +269,12 @@ try {
 		evidenceRefs,
 	});
 
+	if (tasksMode)
+		loom.completeTask(db, context, {
+			taskId: "review",
+			evidenceRef: "trace:task-review",
+			actor: "agent:rev",
+		});
 	// Trusted verification + evidence package, re-read and re-verified.
 	assert.equal(hashOf(artifact), finalHash);
 	let budgetUsed: number | null = null;
@@ -277,6 +327,7 @@ try {
 				? { memoryRecordId: "demo-mem", memoryRetrieved: true }
 				: {}),
 			...(budgetMode ? { budgetUsed, budgetExhausted } : {}),
+			...(tasksMode ? { tasksCompleted: 3 } : {}),
 		}),
 	);
 } finally {

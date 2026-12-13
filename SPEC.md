@@ -5361,6 +5361,15 @@ unconfigured, within-limit launches delivering domain+candidate+stopped,
 time-ms actuals, metering-failure withholding). Relay admission draws in
 goldens are unchanged (separate path).
 
+#### G3 evidence map draft — 2026-12-13
+
+[Report61](research/pi/61-p3-g3-evidence-map.md) maps ROADMAP G3 exit
+criteria to current evidence (fixture goldens/baseline, lab crash
+harnesses, metering, memory/task slices) and names open gaps: real
+costs (provider-gated), headless/second-host, full-driver repeats, rows
+4–5 remainders. Options recorded: gate revision (Option A) vs authorized
+entry work (Option B); owner decision pending. Docs only; G3 stays open.
+
 #### Lab verify at metering revision — 2026-12-13
 
 Owner enabled passwordless sudo. Pinned lab eval re-run on real `crun`

@@ -282,11 +282,11 @@ high-risk taxonomy and audit retention (`research/phase-1/06-r11-audit-vocabular
    direct-crun G2 closure. G3 must demonstrate idea → plan/tasks → bounded
    implementation → review → trusted verification → reproducible candidate
    and evidence, including a worker crash and fresh-operator takeover.
-   Memory/retrieval (ROADMAP item 5) is governed by proposed ADR-032
+   Memory/retrieval (ROADMAP item 5) is governed by accepted ADR-032
    implementing R-24 (thread/run/org scopes, write-time classification,
-   append-only status, logged cross-run reads, concrete limits); it stays
-   Proposed with no schema/code until owner approval, after which this
-   section's seven items are completed for that slice before editing code.
+   append-only status, logged cross-run reads, concrete limits); its
+   seven-section implementation packet is recorded under the execution
+   history and gates any schema/code for that slice.
 2. **Environment and upstream.** Use the merged revision and existing Pi,
    framework, and Bun pins as the baseline. Verify them before execution.
    The G2 lab evidence covers one sessionless host. P3 entry evidence still
@@ -5110,22 +5110,57 @@ operator reopen + host byte verification → human reconciliation to
 (`demo-verified`, dispatches 2). Portable-fixture arc; physical-crash and
 real-`crun` evidence remain the separate lab harnesses recorded above.
 
-#### Memory/retrieval slice — design gate (ADR-032)
+#### Memory/retrieval slice — implementation packet (ADR-032 Accepted)
 
-Revised per owner review of `5f4987c` (2026-12-13): Proposed in
-[ADR-032](decisions.md#adr-032---2026-12-13-memoryretrieval-governance-for-p3),
-implementing R-24 — `thread:`/`run:`/`org:` scopes, write-time classification
-(instruction-bearing sticky, fact, secret-shaped hard-deny), mandatory
-provenance (`trace:action:<run>/<thread>/<actionId>`), append-only status
-transitions, logged org/cross-run read receipts, native action/verdict
-approvals plus destination-run grants (≤24h), and concrete bounds
-(8192-byte bodies; retrieval defaults 20 records/32 KiB, ceilings
-100/128 KiB). No schema/code until owner approval, and the seven active
-sections above must be completed for that slice first. Acceptance cases:
-scope mismatch denied; pending/quarantined invisible; unapproved cross-run
-write AND read denied; secret-shaped denied with pattern-only receipt;
-missing provenance rejected; bounds enforced; memory cannot override
-transition facts.
+ADR-032 accepted 2026-12-13 (owner review of `226084e`) with residuals
+2–4 below carried as requirements. This packet completes the seven
+sections for the slice; schema/code follow only after it.
+
+1. **Objective/scope.** Store-owned R-24 memory: write/classify, approve,
+   quarantine/de-flag (human governance), bounded scope-checked retrieval
+   with receipts. No retrieval-to-writable-context path in this slice.
+2. **Environment/upstream.** Existing SQLite store (schema v7), grants,
+   native actions/verdicts, `checkedEvidence` prefixes. No new dependency.
+   R-24 heuristics stay dumb and visible (no ML classifier).
+3. **Architecture/files.** Schema v8 migration in `src/store.ts`:
+   `memory_records` (immutable: id, author run/thread, scope_type/id,
+   classification, instruction_bearing derived flag, body, body_hash,
+   provenance evidence_ref, created_at), `memory_transitions` (append-only:
+   created/approved/quarantined/promoted-back/de-flagged + actor/evidence),
+   `memory_read_receipts` (reader run/thread, memory id, evidence_ref),
+   append-only triggers mirroring existing ledger tables. New
+   `src/memory.ts` (exported via `src/index.ts`): `writeMemory`,
+   `approveMemory`, `quarantineMemory`, `deFlagMemory`, `retrieveMemory`.
+   Visibility derives **only** from {created, approved, quarantined,
+   promoted-back} latest transition (residual 2); instruction-bearing is a
+   separate derived flag a de-flag transition clears without touching
+   visibility. Thread retrieval requires `record.runId === caller.runId`
+   AND scope `thread:<caller.threadId>` (residual 4).
+4. **Test matrix (test-first).** Migration v7→v8 preserves facts/guards;
+   thread write+own-read; run/org pending invisible until approved;
+   scope mismatch denied; unapproved cross-run write AND read denied;
+   secret-shaped denied (pattern class only, no body stored); instruction
+   heuristic flags sticky and de-flag by non-human refused; quarantine by
+   human after author run killed/lease-expired succeeds (residual 3) while
+   ordinary writes still pass `writeGate`; de-flag never changes visibility;
+   bounds (8192 B body, 20/32 KiB defaults, 100/128 KiB ceilings) rejected
+   not truncated; org/cross-run reads append receipts; provenance missing
+   or non-`trace:action:…` rejected; records/transitions immutable.
+5. **Security/observability.** Caller-side classification may only raise
+   scrutiny (heuristics can upgrade fact→instruction-bearing, never
+   downgrade); secret patterns matched at write for all scopes; governance
+   transitions require human actor + allowed verdict in the *caller's* run
+   (never author-run lease/kill state, residual 3) and destination-run
+   grants (≤24 h) for cross-run access; every retrieval of org/cross-run
+   records appends a receipt in the same transaction.
+6. **Blast radius/rollback.** Additive v8 tables only; no existing table
+   rewrites. Rollback = revert code; migration is forward-only in the
+   existing style (downgrade not supported — tables stay inert if unused).
+7. **DoD commands.** Red tests first (named cases above), then
+   `bun run lint`, `bun run check`, `bun test --coverage` (compare with
+   recorded baseline), `bun run drill`, `bun audit`, checksum-verified
+   gitleaks on the candidate, `git diff --check`; record exact results in
+   the execution log. Memory cannot override transition facts at any point.
 
 #### Demo physical-crash execution — 2026-12-13
 

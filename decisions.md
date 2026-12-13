@@ -3371,15 +3371,24 @@ qualification are subsequent slices.
 three scopes, write-time classification, append-only status, logged
 cross-run reads.
 
-**Status:** Proposed (revised 2026-12-13 per owner review of `5f4987c`) —
-design gate only; owner approval required before any schema or code slice.
-No implementation authorized by this record.
+**Status:** Accepted — owner approved revision `226084e` on 2026-12-13
+(review of revised ADR-032), with residual notes 2–4 carried as required
+inputs to the implementation SPEC packet: (2) de-flagging is orthogonal to
+visibility status — visibility derives only from
+{created, approved, quarantined, promoted-back} transitions while
+instruction-bearing is tracked separately; (3) human governance transitions
+(quarantine/approve/de-flag) must work after the author run ends or is
+killed (gated on the caller's verdict/grants, never the author run's
+lease/kill state), while ordinary writes still pass `writeGate`;
+(4) thread-scratch retrieval enforces `record.runId === caller.runId` AND
+scope `thread:<caller.threadId>` (threadIds like `main` recur across runs).
+Implementation still requires the seven-section SPEC packet below.
 
 **Context:** ROADMAP P3 item 5 requires retrieval with compaction-safe
 decisions and source/provenance labels, memory scope/approval/quarantine,
 rejecting unapproved cross-run knowledge **writes** (not only reads), and
 critical state kept outside model summaries. Governing design:
-[R-24 memory-write governance](../research/phase-2/16-r24-memory.md)
+[R-24 memory-write governance](research/phase-2/16-r24-memory.md)
 (three scopes, content classification, mandatory provenance, quarantine
 with blast-radius read receipts, governed consolidation). The current
 store has grants, verdicts, and evidence references but no memory records;

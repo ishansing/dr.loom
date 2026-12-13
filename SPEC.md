@@ -5162,6 +5162,28 @@ sections for the slice; schema/code follow only after it.
    gitleaks on the candidate, `git diff --check`; record exact results in
    the execution log. Memory cannot override transition facts at any point.
 
+#### Memory slice execution — 2026-12-13
+
+Implemented ADR-032 packet test-first (`tests/memory.test.ts`, 9 tests):
+schema v8 (`memory_records`/`memory_transitions`/`memory_read_receipts`/
+`memory_denials`, append-only triggers; v7→v8 migration in the existing
+chain, `user_version` 8) and store APIs `writeMemory`, `approveMemory`,
+`quarantineMemory`, `deFlagMemory`, `retrieveMemory` (exported via index).
+Covered: thread own-scope visibility + cross-thread denial, run pending→
+approved visibility, org grant-gated write/read with receipts, secret-shaped
+hard-deny (pattern-class receipt only), sticky instruction flag with
+human-only de-flag orthogonal to visibility, human quarantine after author
+lease expiry while ordinary writes stay lease-gated, body/retrieval bounds
+rejected not truncated, provenance must name an existing `trace:action:…`,
+append-only immutability. Implementation lives in `src/store.ts` (packet
+said new `src/memory.ts`; store owns the ledger helpers — recorded
+deviation). Gates: lint/typecheck pass; **241 pass/0 fail** (16 files),
+coverage 95.23%/91.33%; drill (9 lanes) pass; `bun audit` clean; gitleaks
+8.30.1 (checksum-verified `551f6fc8…`/`88f91962…`): git mode 175 commits
+no leaks + `--no-git` working tree no leaks after allow-marking the
+synthetic denial-test fixture. Scan DB validity unchanged (NextUpdate
+2026-12-14T07:11:10Z).
+
 #### Demo physical-crash execution — 2026-12-13
 
 Lab harness `research/pi/probes/p3-crash-golden/demo-crash.ts` (not a CI

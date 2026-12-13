@@ -5186,6 +5186,8 @@ covered incl. non-consolidator denial; read-only `loom memory
 blast-radius` subcommand lists receipt readers, absent DB stays absent).
 Blast-radius follow-up:
 `memoryBlastRadius` lists reader runs/threads from read receipts;
+`promoteMemory` (+ CLI `promote`) returns quarantined records to approved
+via human governance with history retained;
 cross-run run-scope reads are grant-gated and receipt-logged (12 memory
 tests, suite 247 pass).
 schema v8 (`memory_records`/`memory_transitions`/`memory_read_receipts`/

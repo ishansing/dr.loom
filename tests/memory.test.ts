@@ -471,6 +471,54 @@ test("cross-run run-scope read needs grant and leaves a receipt; blast radius li
 	}
 });
 
+test("quarantined record can be promoted back by human governance, history retained", () => {
+	const { db, ctx } = setup();
+	try {
+		s.writeMemory(db, ctx, {
+			recordId: "p1",
+			scope: "run:r1",
+			classification: "fact",
+			body: "suspect then cleared",
+			provenanceEvidenceRef: provenanceAction(db, ctx),
+		});
+		const approval = humanApproval(db, ctx);
+		s.approveMemory(db, ctx, {
+			recordId: "p1",
+			approvalActionId: approval,
+			evidenceRef: "approval:memory-fixture",
+		});
+		s.quarantineMemory(db, ctx, {
+			recordId: "p1",
+			approvalActionId: approval,
+			evidenceRef: "approval:memory-fixture",
+		});
+		expect(s.retrieveMemory(db, ctx, { scope: "run:r1" })).toEqual([]);
+		const promoted = s.promoteMemory(db, ctx, {
+			recordId: "p1",
+			approvalActionId: approval,
+			evidenceRef: "approval:memory-fixture",
+		});
+		expect(promoted.status).toBe("approved");
+		expect(
+			s.retrieveMemory(db, ctx, { scope: "run:r1" }).map((r) => r.recordId),
+		).toEqual(["p1"]);
+		const kinds = db
+			.query<{ kind: string }, []>(
+				"SELECT kind FROM memory_transitions WHERE record_id='p1' ORDER BY id",
+			)
+			.all()
+			.map((t) => t.kind);
+		expect(kinds).toEqual([
+			"created",
+			"approved",
+			"quarantined",
+			"promoted-back",
+		]);
+	} finally {
+		db.close();
+	}
+});
+
 test("consolidation merges within scope, propagates flags, never elevates or de-flags", () => {
 	const { db, ctx } = setup("r1", "consolidator");
 	try {

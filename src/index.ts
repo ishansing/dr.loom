@@ -82,6 +82,7 @@ export {
 	openDb,
 	openExistingDb,
 	prepareKillReset,
+	promoteMemory,
 	quarantineMemory,
 	reconcileOutbox,
 	recordDomainObservation,

@@ -3949,6 +3949,15 @@ export function deFlagMemory(
 	return governanceTransition(db, ctx, "de-flagged", args);
 }
 
+/** Human promotion back from quarantine (false alarm); history retained. */
+export function promoteMemory(
+	db: Database,
+	ctx: WriteContext,
+	args: { recordId: string; approvalActionId: string; evidenceRef: string },
+): MemoryRecordView {
+	return governanceTransition(db, ctx, "promoted-back", args);
+}
+
 export function retrieveMemory(
 	db: Database,
 	ctx: WriteContext,

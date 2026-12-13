@@ -832,6 +832,20 @@ test("memory CLI governance: approve then quarantine; consolidate needs consolid
 		expect(JSON.parse(quarantined.stdout.toString()).status).toBe(
 			"quarantined",
 		);
+		const promoted = run([
+			"memory",
+			"promote",
+			...base,
+			"--record",
+			"gov-m1",
+			"--approval-action",
+			approvalAction,
+			"--evidence",
+			"approval:memory-cli",
+			"--json",
+		]);
+		expect(promoted.exitCode).toBe(0);
+		expect(JSON.parse(promoted.stdout.toString()).status).toBe("approved");
 	} finally {
 		fixture.close();
 	}

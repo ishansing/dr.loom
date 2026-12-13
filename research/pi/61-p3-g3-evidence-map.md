@@ -71,3 +71,12 @@ synthetic/unpriced cost, recorded interventions/failed attempts);
 real-cost/provider repeats and linger/second-host provisioning move to
 the P4 entry gate. No provider/egress/headless authorization granted.
 Closure recording follows re-review of the amended revision.
+
+## Closure recorded — 2026-12-13
+
+Owner approved REV-d52435c-G3preclosure and the R-001..R-004 fixes in
+`1576ec7`, signed the disposition fields, and recorded **G3 CLOSED for
+the offline profile** in decisions.md (scan DB `b21f25ee…` valid at
+recording, NextUpdate 2026-12-14T13:00:50Z; gitleaks clean both modes).
+The P4 entry gate carries provider repeats, egress/metering, linger/
+second-host provisioning, rows 4–5 remainders, and full-driver repeats.

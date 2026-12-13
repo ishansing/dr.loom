@@ -282,6 +282,8 @@ high-risk taxonomy and audit retention (`research/phase-1/06-r11-audit-vocabular
    direct-crun G2 closure. G3 must demonstrate idea → plan/tasks → bounded
    implementation → review → trusted verification → reproducible candidate
    and evidence, including a worker crash and fresh-operator takeover.
+   **G3 CLOSED 2026-12-13 for the offline profile** (Option-A revised exit;
+   closure recording in execution history/decisions.md).
    Memory/retrieval (ROADMAP item 5) is governed by accepted ADR-032
    implementing R-24 (thread/run/org scopes, write-time classification,
    append-only status, logged cross-run reads, concrete limits); its
@@ -5368,6 +5370,18 @@ covered by test). Test-first in `tests/runner-direct.test.ts` (exhausted,
 unconfigured, within-limit launches delivering domain+candidate+stopped,
 time-ms actuals, metering-failure withholding). Relay admission draws in
 goldens are unchanged (separate path).
+
+#### G3 closure recording — 2026-12-13
+
+Owner verdict: APPROVE REV-d52435c-G3preclosure + R-001..R-004 fixes in
+`1576ec7`; sign on behalf ISHAN. Disposition signed on the review
+(agent-recorded per instruction, 2026-12-13T16:30Z). **G3 CLOSED for the
+offline profile** under revised Option-A criteria (decisions.md closure
+entry; ROADMAP closure note): fixture/lab goldens incl. crash/takeover,
+explicit synthetic cost, gitleaks clean both modes, scan DB valid at
+recording (NextUpdate 2026-12-14T13:00:50Z). P4 entry gate carries
+provider repeats, egress/metering, linger/second-host, rows 4–5
+remainders, full-driver repeats. Docs only.
 
 #### G3 gate revision (Option A) execution — 2026-12-13
 

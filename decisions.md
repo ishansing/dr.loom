@@ -2966,6 +2966,23 @@ the canonical-JSON hash; mismatch fails `preflight` before admission.
 Test-first (tamper/wrong-pin red → green); lab eval updated to compute real
 pins (pass-path still mount-blocked). No schema change.
 
+**G3 CLOSED (offline profile) — 2026-12-13:** owner verdict APPROVES
+REV-d52435c-G3preclosure (disposition signed by agent on owner's explicit
+instruction, 2026-12-13T16:30Z) with R-001..R-004 discharged in `1576ec7`
+(P4 entry gate established + supersession annotated; gitleaks 8.30.1 clean
+in both modes on the candidate tree; matrix enumeration + handoff
+qualifier in gate text; baseline wording corrected), and records **G3
+closed** under the revised Option-A exit criteria: repeated goldens at
+fixture/lab scale (17 drill lanes, 8-lane ×3-rep baseline), safety/negative
+cases independent of model quality, crash/takeover repeats incl. real-crun
+lab harnesses, explicit synthetic/unpriced cost recording with measured
+durations, interventions and failed attempts, offline-framework handoff.
+Scan DB (`b21f25ee…`) valid at recording (NextUpdate 2026-12-14T13:00:50Z).
+Scope limits unchanged: synthetic/lab scale, single named sessionless host;
+provider repeats/egress/metering, linger/second-host provisioning, rows 4–5
+remainders, and full-driver/ext4 repeats sit at the P4 entry gate. No
+provider/egress/deployment authorization is granted by this closure.
+
 **G3 gate revision (report61 Option A) — 2026-12-13:** owner directed the
 recommended path: G3 exit revised to the offline evidence class (repeated
 goldens at fixture/lab scale, explicit synthetic cost, recorded

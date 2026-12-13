@@ -608,8 +608,12 @@ handoff unproven until the P4 entry gate).
 Repeat goldens with real provider costs/durations, provider-backed alpha
 claims, and production headless provisioning (linger/second host) are P4
 entry-gate work, not G3 exit criteria. Do not optimize models before
-measuring this at the P4 entry gate. G3 closure is recorded separately
-after review of the amended revision.
+measuring this at the P4 entry gate.
+
+**Closure recorded 2026-12-13** (owner disposition, decisions.md): the
+criteria above are met at fixture/lab scale on the offline profile
+(report61 evidence map as updated through owner decisions). G3 is closed
+for the offline profile only; P4 entry-gate work above remains open.
 
 ### P4 — Controlled staging, production authorization and restore
 

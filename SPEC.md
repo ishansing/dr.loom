@@ -5079,6 +5079,18 @@ fenced, verified-fixture(takeover), tamper-detected — all exit 0. Still
 portable-fixture evidence; physical crash and headless/provider entry
 items unchanged.
 
+#### Physical crash golden execution — 2026-12-13
+
+Lab harness `research/pi/probes/p3-crash-golden/crash-golden.ts` (not a CI
+gate): phase 1 adapter SIGKILLs itself after the in-container candidate
+landed and was hash-verified (`605d6989…`, same hash as portable golden),
+before relay records the outcome. Phase 2 (fresh process, reopened store):
+intent `dispatched` with 1 attempt, relay refuses with
+`reconciliation`, **0** further dispatches. No leftover leaf. This proves
+crash-window fencing on real `crun` execution; the raw-adapter harness
+still bypasses `runDirectDomain`'s ext4 workspace proof (tmp work dir +
+ACLs), as with the earlier direct variant.
+
 #### Scan refresh (2026-12-13) execution
 
 Artifacts rebuilt hash-identical after `/tmp` wipe (Bun `10702245…`,

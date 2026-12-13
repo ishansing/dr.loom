@@ -336,10 +336,11 @@ accepted residual inside the trusted supervisor process. No code change.
 #### P4 entry-gate egress packet — design only (ADR-033)
 
 1. **Objective/scope.** Fixture-only provider calls through a supervisor-side
-   gateway (ADR-033 Option 1). Worker domains stay network-none; no direct
-   egress, no credential material in-domain. Requires prior owner allowance
-   (provider/model identity, fixture identity, spend cap, expiry) recorded
-   in decisions.md — this packet authorizes nothing.
+   gateway (ADR-033 Option 1, design Approved 2026-12-13). Worker domains
+   stay network-none; no direct egress, no credential material in-domain.
+   Concrete owner allowance values (provider/model identity, fixture
+   identity, spend cap, expiry) must be recorded in decisions.md before the
+   first provider effect — this packet authorizes no call by itself.
 2. **Environment/upstream.** Gateway runs host-side as a supervisor child
    with credentials from supervisor-process environment/keyring only
    (never fixtures, store rows, or domain env/mounts). Provider API shape
@@ -383,7 +384,8 @@ accepted residual inside the trusted supervisor process. No code change.
 6. **Blast radius/rollback.** Gateway is additive and off by default
    (no allowance ⇒ no listener). Rollback removes gateway process wiring;
    recorded usage/audit history stays.
-7. **DoD (future slice).** Named allowance + ADR approval on record; red
+7. **DoD (future slice).** Named allowance values on record (design
+   approval recorded 2026-12-13); red
    tests first; `bun run lint`, `bun run check`, `bun test --coverage`,
    `bun run drill`, `bun audit`, checksum-verified gitleaks, `git diff --check`;
    fixture-only provider run evidence with real cost/duration recorded.

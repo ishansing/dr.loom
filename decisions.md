@@ -2966,6 +2966,13 @@ the canonical-JSON hash; mismatch fails `preflight` before admission.
 Test-first (tamper/wrong-pin red → green); lab eval updated to compute real
 pins (pass-path still mount-blocked). No schema change.
 
+**ADR-033 Approved (allowance framework) — 2026-12-13:** owner instructed
+"Record ADR-033 Allowed/Approved": design gate accepted, gateway
+implementation may proceed; concrete allowance values (provider/model,
+fixture, spend cap, expiry) remain to be recorded by owner before any
+provider effect. Linger closed on this host separately (SPEC record);
+second-host remains a P4 entry item.
+
 **G3 CLOSED (offline profile) — 2026-12-13:** owner verdict APPROVES
 REV-d52435c-G3preclosure (disposition signed by agent on owner's explicit
 instruction, 2026-12-13T16:30Z) with R-001..R-004 discharged in `1576ec7`
@@ -3506,15 +3513,17 @@ Proposed, no schema, no code, no memory writes.
 ## [ADR-033] - 2026-12-13 (P4 provider egress and metering design)
 
 **Title:** Supervisor-mediated provider egress; worker domains keep
-network-none, metering is admission-draw plus recorded actuals.
+network-none, metering is reserve/settle plus recorded actuals.
 
-**Status:** Accepted as the P4 egress design gate (owner approval
-2026-12-13, recorded by agent). Tracks are separate: acceptance here does
-not block on linger/second-host provisioning, and neither is satisfied by
-it. Implementation still requires the concrete allowance
-(provider/model, fixture identity, spend cap, expiry) recorded below
-before any gateway code or effect; until then no provider, egress,
-credential, or spend effect is authorized.
+**Status:** Accepted / Approved as the P4 egress design gate (owner
+approval recorded 2026-12-13, agent-recorded per owner instruction
+"Record ADR-033 Allowed/Approved"). Gateway implementation may proceed
+against this design. Tracks are separate: acceptance here does not block
+on linger/second-host provisioning, and neither is satisfied by it.
+Provider effects still require the concrete allowance (provider/model,
+fixture identity, spend cap, expiry) plus credentials supplied by the
+owner and recorded below before any first provider call; until then no
+provider, credential, or spend effect occurs.
 Implementation notes carried forward: (1) concurrent gateway calls sharing
 one run's cost-tokens budget must track in-flight reserved estimates
 (`used + inFlightReserved + estimate <= limit`), not `budgets.used` alone;

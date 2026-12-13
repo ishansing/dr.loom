@@ -57,6 +57,7 @@ export {
 	approveMemory,
 	auditUnresolvedDomains,
 	authorize,
+	claimTask,
 	completeTask,
 	consolidateMemory,
 	createGrant,

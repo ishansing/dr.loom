@@ -177,3 +177,137 @@ test("task rows and events are append-only", () => {
 		db.close();
 	}
 });
+
+test("roles, claims, parallelism bound, depth and fan-out limits", () => {
+	const { db, ctx } = setup();
+	try {
+		s.createTask(db, ctx, { taskId: "plan", kind: "plan", role: "planner" });
+		s.createTask(db, ctx, {
+			taskId: "build-a",
+			kind: "implement",
+			role: "developer",
+			dependsOn: ["plan"],
+		});
+		s.createTask(db, ctx, {
+			taskId: "build-b",
+			kind: "implement",
+			role: "developer",
+			dependsOn: ["plan"],
+		});
+		s.createTask(db, ctx, {
+			taskId: "build-c",
+			kind: "implement",
+			role: "developer",
+			dependsOn: ["plan"],
+		});
+		s.createTask(db, ctx, {
+			taskId: "review",
+			kind: "review",
+			role: "reviewer",
+			dependsOn: ["build-a", "build-b", "build-c"],
+		});
+		expect(s.getTask(db, "review")?.role).toBe("reviewer");
+		expect(s.getTask(db, "plan")?.role).toBe("planner");
+		expect(() =>
+			s.createTask(db, ctx, {
+				taskId: "bad-role",
+				kind: "x",
+				role: "boss" as never,
+			}),
+		).toThrow(/role/);
+		expect(() =>
+			s.claimTask(db, ctx, { taskId: "build-a", maxParallel: 2 }),
+		).toThrow(/ready|dependencies/);
+		s.completeTask(db, ctx, { taskId: "plan", evidenceRef: "trace:task-plan" });
+		s.claimTask(db, ctx, {
+			taskId: "build-a",
+			maxParallel: 2,
+			actor: "agent:dev-a",
+		});
+		s.claimTask(db, ctx, {
+			taskId: "build-b",
+			maxParallel: 2,
+			actor: "agent:dev-b",
+		});
+		expect(s.getTask(db, "build-a")?.state).toBe("running");
+		expect(() =>
+			s.claimTask(db, ctx, {
+				taskId: "build-c",
+				maxParallel: 2,
+				actor: "agent:dev-c",
+			}),
+		).toThrow(/Parallelism/);
+		s.completeTask(db, ctx, {
+			taskId: "build-a",
+			evidenceRef: "trace:task-build-a",
+			actor: "agent:dev-a",
+		});
+		s.completeTask(db, ctx, {
+			taskId: "build-b",
+			evidenceRef: "trace:task-build-b",
+			actor: "agent:dev-b",
+		});
+		s.claimTask(db, ctx, {
+			taskId: "build-c",
+			maxParallel: 2,
+			actor: "agent:dev-c",
+		});
+		s.completeTask(db, ctx, {
+			taskId: "build-c",
+			evidenceRef: "trace:task-build-c",
+			actor: "agent:dev-c",
+		});
+		// Reviewer segregation: implementer cannot complete the review.
+		expect(() =>
+			s.completeTask(db, ctx, {
+				taskId: "review",
+				evidenceRef: "trace:task-review",
+				actor: "agent:dev-a",
+			}),
+		).toThrow(/reviewer|segregation|same actor/);
+		s.completeTask(db, ctx, {
+			taskId: "review",
+			evidenceRef: "trace:task-review",
+			actor: "agent:rev",
+		});
+		expect(s.getTask(db, "review")?.state).toBe("completed");
+	} finally {
+		db.close();
+	}
+});
+
+test("depth and fan-out bounds are enforced at creation", () => {
+	const { db, ctx } = setup();
+	try {
+		let prev = "d0";
+		s.createTask(db, ctx, { taskId: prev, kind: "x" });
+		for (let i = 1; i <= 10; i++) {
+			const id = `d${i}`;
+			if (i === 8) {
+				expect(() =>
+					s.createTask(db, ctx, { taskId: id, kind: "x", dependsOn: [prev] }),
+				).toThrow(/depth/);
+				break;
+			}
+			s.createTask(db, ctx, { taskId: id, kind: "x", dependsOn: [prev] });
+			prev = id;
+		}
+		s.createTask(db, ctx, { taskId: "hub", kind: "x" });
+		for (let i = 0; i < 17; i++) {
+			const child = `hub-${i}`;
+			if (i === 16) {
+				expect(() =>
+					s.createTask(db, ctx, {
+						taskId: child,
+						kind: "x",
+						dependsOn: ["hub"],
+					}),
+				).toThrow(/fan-out/);
+				break;
+			}
+			s.createTask(db, ctx, { taskId: child, kind: "x", dependsOn: ["hub"] });
+		}
+	} finally {
+		db.close();
+	}
+});

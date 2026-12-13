@@ -5218,6 +5218,17 @@ no leaks + `--no-git` working tree no leaks after allow-marking the
 synthetic denial-test fixture. Scan DB validity unchanged (NextUpdate
 2026-12-14T07:11:10Z).
 
+#### Roles/parallelism execution — 2026-12-13
+
+Schema v10 (`tasks.role` planner/developer/reviewer/worker +
+append-only `task_claims`) and APIs: `claimTask` (ready-only, running-count
+bound `maxParallel`, claim-actor ownership), actor-aware `completeTask`
+(reviewer segregation: completer ≠ dependency implementers), creation
+bounds depth ≤8 / fan-out ≤16 dependents. Test-first
+(`tests/tasks.test.ts` 5 cases) + drill lane `p3-roles.ts`
+(`roles-verified`, 13 lanes total). Suite 255 pass. Deadline inheritance
+remains via run/domain deadlines (no per-task deadline column this slice).
+
 #### Task graph slice execution — 2026-12-13
 
 Schema v9 (`tasks`, `task_dependencies`, `task_events`; append-only

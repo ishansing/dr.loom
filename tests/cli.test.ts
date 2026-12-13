@@ -1260,6 +1260,30 @@ test("task CLI gates completion on dependencies and claims within bounds", () =>
 			["impl", "running"],
 			["plan", "completed"],
 		]);
+		const late = run([
+			"task",
+			"create",
+			...base,
+			"--task",
+			"late",
+			"--kind",
+			"implement",
+			"--deadline-ms",
+			String(Date.now() - 1000),
+			"--json",
+		]);
+		expect(late.exitCode).toBe(0);
+		const lateClaim = run([
+			"task",
+			"claim",
+			...base,
+			"--task",
+			"late",
+			"--max-parallel",
+			"2",
+			"--json",
+		]);
+		expect(lateClaim.exitCode).toBe(1);
 	} finally {
 		fixture.close();
 	}

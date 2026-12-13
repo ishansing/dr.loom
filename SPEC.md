@@ -5218,6 +5218,15 @@ no leaks + `--no-git` working tree no leaks after allow-marking the
 synthetic denial-test fixture. Scan DB validity unchanged (NextUpdate
 2026-12-14T07:11:10Z).
 
+#### Per-task deadlines execution — 2026-12-13
+
+Schema v11 (`tasks.deadline_ms` nullable): `createTask` validates the
+bound; `claimTask` denies past-deadline claims; completion facts remain
+recordable. Test-first case in `tests/tasks.test.ts` (expired claim
+denied, invalid bounds rejected, view exposes deadlineMs); CLI
+`--deadline-ms` on `task create` covered incl. past-deadline claim denial.
+Existing schema-version expectations updated to v11.
+
 #### Roles/parallelism execution — 2026-12-13
 
 Schema v10 (`tasks.role` planner/developer/reviewer/worker +
@@ -5258,6 +5267,14 @@ caller runs except quarantine; denial receipts now written only after
 `writeGate`/grant preflight; CLI surfaces memory error prefixes and the
 usage header includes `memory`. Suite 249+ tests green (see gates at
 commit). G3 remains open per review (entry-gate items unchanged).
+
+#### Greenfield-on-crun execution — 2026-12-13
+
+Lab harness `research/pi/probes/p3-crash-golden/greenfield-crun.ts`:
+two-intent greenfield (candidate + notes) executed by sequential real
+`crun` domains from an empty workspace; both applied, hashes identical to
+the portable greenfield lane (`16f4c19a…`, `0e5586d1…`), no leftover
+leaf. Raw-adapter limits as before (ext4 proof bypassed).
 
 #### Demo physical-crash execution — 2026-12-13
 

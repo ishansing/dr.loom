@@ -104,6 +104,7 @@ async function main(): Promise<void> {
 				role: { type: "string" },
 				"depends-on": { type: "string", multiple: true },
 				"max-parallel": { type: "string" },
+				"deadline-ms": { type: "string" },
 				"max-records": { type: "string" },
 				"max-bytes": { type: "string" },
 			},
@@ -228,7 +229,7 @@ async function main(): Promise<void> {
 						"epoch",
 						"json",
 						...(taskOperation === "create"
-							? ["task", "kind", "role", "depends-on"]
+							? ["task", "kind", "role", "depends-on", "deadline-ms"]
 							: []),
 						...(taskOperation === "claim"
 							? ["task", "max-parallel", "actor"]
@@ -407,6 +408,14 @@ async function main(): Promise<void> {
 					throw new CliError(
 						"--role must be planner, developer, reviewer or worker",
 					);
+				const deadlineRaw = values["deadline-ms"];
+				const deadlineMs =
+					deadlineRaw === undefined ? undefined : Number(deadlineRaw);
+				if (
+					deadlineMs !== undefined &&
+					(!Number.isSafeInteger(deadlineMs) || deadlineMs < 0)
+				)
+					throw new CliError("--deadline-ms requires a non-negative integer");
 				const result = createTask(db, ctx, {
 					taskId: required("task"),
 					kind: required("kind"),
@@ -414,6 +423,7 @@ async function main(): Promise<void> {
 					...(values["depends-on"]?.length
 						? { dependsOn: values["depends-on"] }
 						: {}),
+					...(deadlineMs !== undefined ? { deadlineMs } : {}),
 				});
 				emit(
 					result,

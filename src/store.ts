@@ -639,6 +639,11 @@ const rolesSql = `
   END;
 `;
 
+const deadlinesSql = `
+  ALTER TABLE tasks ADD COLUMN deadline_ms INTEGER
+    CHECK (deadline_ms IS NULL OR (typeof(deadline_ms) = 'integer' AND deadline_ms >= 0));
+`;
+
 function schemaSignature(db: Database): string {
 	return JSON.stringify(
 		db
@@ -680,6 +685,8 @@ const supportedSchemas = (() => {
 		db.exec(tasksSql);
 		const v9 = schemaSignature(db);
 		db.exec(rolesSql);
+		const v10 = schemaSignature(db);
+		db.exec(deadlinesSql);
 		return {
 			empty,
 			legacy,
@@ -691,6 +698,7 @@ const supportedSchemas = (() => {
 			v7,
 			v8,
 			v9,
+			v10,
 			current: schemaSignature(db),
 		};
 	} finally {
@@ -711,6 +719,7 @@ function schemaKind(
 	| "v7"
 	| "v8"
 	| "v9"
+	| "v10"
 	| "current" {
 	const version = db
 		.query<{ user_version: number }, []>("PRAGMA user_version")
@@ -727,7 +736,8 @@ function schemaKind(
 		(version === 7 && signature === supportedSchemas.v7) ||
 		(version === 8 && signature === supportedSchemas.v8) ||
 		(version === 9 && signature === supportedSchemas.v9) ||
-		(version === 10 && signature === supportedSchemas.current)
+		(version === 10 && signature === supportedSchemas.v10) ||
+		(version === 11 && signature === supportedSchemas.current)
 	) {
 		const rows = db
 			.query<{ version: number; applied_at: string }, []>(
@@ -759,7 +769,9 @@ function schemaKind(
 										? "v8"
 										: version === 9
 											? "v9"
-											: "current";
+											: version === 10
+												? "v10"
+												: "current";
 	}
 	throw new Error("Unsupported Loom schema; database left unchanged");
 }
@@ -824,37 +836,44 @@ export function initSchema(db: Database): void {
 					`INSERT INTO schema_migrations (version, applied_at) VALUES (5, strftime('%Y-%m-%dT%H:%M:%fZ','now'));`,
 				);
 			}
-			if (!["v6", "v7", "v8", "v9"].includes(kind)) {
+			if (!["v6", "v7", "v8", "v9", "v10"].includes(kind)) {
 				db.exec(domainsSql);
 				db.exec(`INSERT INTO schema_migrations (version, applied_at)
         VALUES (6, strftime('%Y-%m-%dT%H:%M:%fZ','now'));`);
 			}
-			if (!["v7", "v8", "v9"].includes(kind)) {
+			if (!["v7", "v8", "v9", "v10"].includes(kind)) {
 				db.exec(domainsV2Sql);
 				db.exec(`
       INSERT INTO schema_migrations (version, applied_at)
       VALUES (7, strftime('%Y-%m-%dT%H:%M:%fZ','now'));
     `);
 			}
-			if (!["v8", "v9"].includes(kind)) {
+			if (!["v8", "v9", "v10"].includes(kind)) {
 				db.exec(memorySql);
 				db.exec(`
       INSERT INTO schema_migrations (version, applied_at)
       VALUES (8, strftime('%Y-%m-%dT%H:%M:%fZ','now'));
     `);
 			}
-			if (kind !== "v9") {
+			if (!["v9", "v10"].includes(kind)) {
 				db.exec(tasksSql);
 				db.exec(`
       INSERT INTO schema_migrations (version, applied_at)
       VALUES (9, strftime('%Y-%m-%dT%H:%M:%fZ','now'));
     `);
 			}
-			db.exec(rolesSql);
-			db.exec(`
+			if (kind !== "v10") {
+				db.exec(rolesSql);
+				db.exec(`
       INSERT INTO schema_migrations (version, applied_at)
       VALUES (10, strftime('%Y-%m-%dT%H:%M:%fZ','now'));
-      PRAGMA user_version = 10;
+    `);
+			}
+			db.exec(deadlinesSql);
+			db.exec(`
+      INSERT INTO schema_migrations (version, applied_at)
+      VALUES (11, strftime('%Y-%m-%dT%H:%M:%fZ','now'));
+      PRAGMA user_version = 11;
     `);
 			const violations = db.query("PRAGMA foreign_key_check").all();
 			if (violations.length > 0)
@@ -4334,6 +4353,7 @@ export interface TaskView {
 	threadId: string;
 	kind: string;
 	role: TaskRole;
+	deadlineMs: number | null;
 	dependsOn: string[];
 	state: TaskState;
 }
@@ -4344,6 +4364,7 @@ interface TaskRow {
 	threadId: string;
 	kind: string;
 	role: TaskRole;
+	deadlineMs: number | null;
 }
 
 const TASK_ROLES: readonly TaskRole[] = [
@@ -4413,14 +4434,26 @@ function taskView(db: Database, row: TaskRow): TaskView {
 export function createTask(
 	db: Database,
 	ctx: WriteContext,
-	args: { taskId: string; kind: string; dependsOn?: string[]; role?: TaskRole },
+	args: {
+		taskId: string;
+		kind: string;
+		dependsOn?: string[];
+		role?: TaskRole;
+		deadlineMs?: number | null;
+	},
 ): TaskView {
-	checkFields(args, ["taskId", "kind", "dependsOn", "role"]);
+	checkFields(args, ["taskId", "kind", "dependsOn", "role", "deadlineMs"]);
 	checkWriteContext(ctx);
 	const taskId = checkedText(args.taskId, "task ID", 128);
 	const kind = checkedText(args.kind, "task kind", 128);
 	const role: TaskRole = args.role ?? "worker";
 	if (!TASK_ROLES.includes(role)) throw new Error("Invalid task role");
+	const deadlineMs = args.deadlineMs ?? null;
+	if (
+		deadlineMs !== null &&
+		(!Number.isSafeInteger(deadlineMs) || deadlineMs < 0)
+	)
+		throw new Error("Invalid task deadlineMs bound");
 	const dependsOn = [...new Set(args.dependsOn ?? [])];
 	for (const dep of dependsOn) {
 		checkedText(dep, "task dependency", 128);
@@ -4455,8 +4488,8 @@ export function createTask(
 				`Task depth bound exceeded: depth ${depth} > ${TASK_MAX_DEPTH}`,
 			);
 		db.query(
-			"INSERT INTO tasks (task_id, run_id, thread_id, kind, role) VALUES (?,?,?,?,?)",
-		).run(taskId, ctx.runId, ctx.threadId, kind, role);
+			"INSERT INTO tasks (task_id, run_id, thread_id, kind, role, deadline_ms) VALUES (?,?,?,?,?,?)",
+		).run(taskId, ctx.runId, ctx.threadId, kind, role, deadlineMs);
 		for (const dep of dependsOn)
 			db.query(
 				"INSERT INTO task_dependencies (task_id, depends_on_task_id) VALUES (?,?)",
@@ -4471,7 +4504,7 @@ export function createTask(
 		);
 		const row = db
 			.query<TaskRow, [string]>(
-				"SELECT task_id AS taskId, run_id AS runId, thread_id AS threadId, kind, role FROM tasks WHERE task_id=?",
+				"SELECT task_id AS taskId, run_id AS runId, thread_id AS threadId, kind, role, deadline_ms AS deadlineMs FROM tasks WHERE task_id=?",
 			)
 			.get(taskId);
 		if (!row) throw new Error("Failed to persist task");
@@ -4492,15 +4525,18 @@ export function claimTask(
 		throw new Error("maxParallel must be a positive integer");
 	const actor = args.actor ?? `agent:${ctx.owner}`;
 	checkActor(actor);
+	const now = checkWriteContext(ctx);
 	const run = () => {
 		writeGate(db, ctx);
 		const row = db
 			.query<TaskRow, [string]>(
-				"SELECT task_id AS taskId, run_id AS runId, thread_id AS threadId, kind, role FROM tasks WHERE task_id=?",
+				"SELECT task_id AS taskId, run_id AS runId, thread_id AS threadId, kind, role, deadline_ms AS deadlineMs FROM tasks WHERE task_id=?",
 			)
 			.get(taskId);
 		if (!row) throw new Error("No such task");
 		if (row.runId !== ctx.runId) throw new Error("Task belongs to another run");
+		if (row.deadlineMs !== null && now > row.deadlineMs)
+			throw new Error(`Task deadline passed (${row.deadlineMs})`);
 		const view = taskView(db, row);
 		if (view.state !== "ready")
 			throw new Error(
@@ -4537,7 +4573,7 @@ export function completeTask(
 		writeGate(db, ctx);
 		const row = db
 			.query<TaskRow, [string]>(
-				"SELECT task_id AS taskId, run_id AS runId, thread_id AS threadId, kind, role FROM tasks WHERE task_id=?",
+				"SELECT task_id AS taskId, run_id AS runId, thread_id AS threadId, kind, role, deadline_ms AS deadlineMs FROM tasks WHERE task_id=?",
 			)
 			.get(taskId);
 		if (!row) throw new Error("No such task");
@@ -4583,7 +4619,7 @@ export function listTasks(db: Database, runId: string): TaskView[] {
 	checkScope(runId);
 	const rows = db
 		.query<TaskRow, [string]>(
-			"SELECT task_id AS taskId, run_id AS runId, thread_id AS threadId, kind, role FROM tasks WHERE run_id=? ORDER BY task_id",
+			"SELECT task_id AS taskId, run_id AS runId, thread_id AS threadId, kind, role, deadline_ms AS deadlineMs FROM tasks WHERE run_id=? ORDER BY task_id",
 		)
 		.all(runId);
 	return rows.map((r) => taskView(db, r));
@@ -4593,7 +4629,7 @@ export function getTask(db: Database, taskId: string): TaskView | null {
 	checkedText(taskId, "task ID", 128);
 	const row = db
 		.query<TaskRow, [string]>(
-			"SELECT task_id AS taskId, run_id AS runId, thread_id AS threadId, kind, role FROM tasks WHERE task_id=?",
+			"SELECT task_id AS taskId, run_id AS runId, thread_id AS threadId, kind, role, deadline_ms AS deadlineMs FROM tasks WHERE task_id=?",
 		)
 		.get(taskId);
 	return row ? taskView(db, row) : null;

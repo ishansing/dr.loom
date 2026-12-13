@@ -5067,6 +5067,18 @@ pins; pass-path still mount-blocked. Verification: targeted runner-direct
 9 pass; lint exit 0 (43 files); typecheck exit 0; full suite **217 pass/0
 fail**, coverage 94.74%/91.15%; drill/audit/diff-check exit 0. Committed as 5eca0d2.
 
+#### Golden takeover/tamper variants execution — 2026-12-13
+
+Portable golden extended (in `bun run drill` → CI): `--takeover` closes
+and reopens the store between enqueue and dispatch — resume point and
+pending intent intact, dispatch proceeds once (`takeover:true`);
+`--tampered-after-commit` changes artifact bytes after the review commit
+— reopened store shows recorded evidence unchanged while current hash
+mismatches (`tamper-detected`). Drill lanes: human-flow, verified-fixture,
+fenced, verified-fixture(takeover), tamper-detected — all exit 0. Still
+portable-fixture evidence; physical crash and headless/provider entry
+items unchanged.
+
 #### Scan refresh (2026-12-13) execution
 
 Artifacts rebuilt hash-identical after `/tmp` wipe (Bun `10702245…`,

@@ -72,6 +72,20 @@ try {
 	});
 	db.transaction(() => loom.enqueueOutbox(db, context, intent)).immediate();
 
+	const takeover = process.argv.includes("--takeover");
+	const tamperedAfterCommit = process.argv.includes("--tampered-after-commit");
+	if (takeover) {
+		// Fresh operator: reopen the store before dispatch and resume from
+		// the durable plan/intent record, not from process memory.
+		db.close();
+		db = loom.openExistingDb(path);
+		const resumed = loom.getRunStatus(db, context.runId).threads[0]
+			?.lastCommitted;
+		assert.equal(resumed?.phase, "plan");
+		assert.equal(resumed?.resumePoint, intent.intentId);
+		assert.equal(loom.getOutbox(db, intent.intentId)?.state, "pending");
+	}
+
 	let dispatches = 0;
 	let proposedHash: string | undefined;
 	const interrupted = process.argv.includes("--lost-ack");
@@ -141,7 +155,35 @@ try {
 				?.evidenceRefs,
 			evidenceRefs,
 		);
-		console.log(JSON.stringify({ outcome: "verified-fixture", evidenceRefs }));
+		if (tamperedAfterCommit) {
+			// Changed bytes after commit invalidate the recorded evidence:
+			// reopening must surface hash mismatch, record stays immutable.
+			writeFileSync(artifact, "changed after commit\n");
+			db.close();
+			db = loom.openExistingDb(path);
+			const recorded = loom.getRunStatus(db, context.runId).threads[0]
+				?.lastCommitted?.evidenceRefs;
+			assert.deepEqual(recorded, evidenceRefs);
+			const currentHash = createHash("sha256")
+				.update(readFileSync(artifact))
+				.digest("hex");
+			assert.notEqual(currentHash, hash);
+			console.log(
+				JSON.stringify({
+					outcome: "tamper-detected",
+					recordedHash: hash,
+					currentHash,
+				}),
+			);
+		} else {
+			console.log(
+				JSON.stringify({
+					outcome: "verified-fixture",
+					evidenceRefs,
+					...(takeover ? { takeover: true } : {}),
+				}),
+			);
+		}
 	}
 } finally {
 	db.close();

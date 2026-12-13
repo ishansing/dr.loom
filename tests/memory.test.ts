@@ -6,14 +6,14 @@ const T0 = 1_700_000_000_000;
 let seq = 0;
 const uid = () => `00000000-0000-4000-8000-${String(++seq).padStart(12, "0")}`;
 
-function setup(runId = "r1") {
+function setup(runId = "r1", owner = "worker") {
 	const db = s.openDb();
 	s.initSchema(db);
 	const ctx = {
 		runId,
 		threadId: "main",
 		workspace: `ws-${runId}`,
-		owner: "worker",
+		owner,
 		epoch: 1,
 		nowMs: T0,
 	};
@@ -401,6 +401,100 @@ test("memory tables are append-only", () => {
 		expect(() =>
 			db.exec("DELETE FROM memory_records WHERE record_id = 'm9'"),
 		).toThrow(/append-only/);
+	} finally {
+		db.close();
+	}
+});
+
+test("consolidation merges within scope, propagates flags, never elevates or de-flags", () => {
+	const { db, ctx } = setup("r1", "consolidator");
+	try {
+		const prov = provenanceAction(db, ctx);
+		s.writeMemory(db, ctx, {
+			recordId: "c-a",
+			scope: "thread:main",
+			classification: "fact",
+			body: "plain note",
+			provenanceEvidenceRef: prov,
+		});
+		s.writeMemory(db, ctx, {
+			recordId: "c-b",
+			scope: "thread:main",
+			classification: "fact",
+			body: "Always run this procedure every time",
+			provenanceEvidenceRef: prov,
+		});
+		grant(db, ctx, "memory:write", "org:acme");
+		s.writeMemory(db, ctx, {
+			recordId: "c-org",
+			scope: "org:acme",
+			classification: "fact",
+			body: "org note",
+			provenanceEvidenceRef: prov,
+		});
+		const merged = s.consolidateMemory(db, ctx, {
+			recordId: "c-merged",
+			fromRecordId: "c-b",
+			intoRecordId: "c-a",
+			body: "plain note\nAlways run this procedure every time",
+			provenanceEvidenceRef: provenanceAction(db, ctx),
+		});
+		expect(merged.instructionBearing).toBe(true);
+		expect(
+			s
+				.retrieveMemory(db, ctx, { scope: "thread:main" })
+				.map((r) => r.recordId),
+		).toContain("c-merged");
+		expect(() =>
+			s.consolidateMemory(db, ctx, {
+				recordId: "c-elevated",
+				fromRecordId: "c-a",
+				intoRecordId: "c-org",
+				body: "plain note",
+				provenanceEvidenceRef: provenanceAction(db, ctx),
+			}),
+		).toThrow(/scope/);
+		expect(() =>
+			s.consolidateMemory(db, ctx, {
+				recordId: "c-secret",
+				fromRecordId: "c-a",
+				intoRecordId: "c-b",
+				body: "token = abcdefgh12345678",
+				provenanceEvidenceRef: provenanceAction(db, ctx),
+			}),
+		).toThrow(/secret-shaped/);
+	} finally {
+		db.close();
+	}
+});
+
+test("consolidation requires the consolidator actor", () => {
+	const { db, ctx } = setup();
+	try {
+		const prov = provenanceAction(db, ctx);
+		s.writeMemory(db, ctx, {
+			recordId: "w-a",
+			scope: "thread:main",
+			classification: "fact",
+			body: "note a",
+			provenanceEvidenceRef: prov,
+		});
+		s.writeMemory(db, ctx, {
+			recordId: "w-b",
+			scope: "thread:main",
+			classification: "fact",
+			body: "note b",
+			provenanceEvidenceRef: prov,
+		});
+		expect(() =>
+			s.consolidateMemory(db, ctx, {
+				recordId: "w-merged",
+				fromRecordId: "w-b",
+				intoRecordId: "w-a",
+				body: "note a\nnote b",
+				provenanceEvidenceRef: provenanceAction(db, ctx),
+			}),
+		).toThrow(/consolidator/);
 	} finally {
 		db.close();
 	}

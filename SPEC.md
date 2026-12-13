@@ -5174,7 +5174,11 @@ in `tests/memory.test.ts`.
 
 #### Memory slice execution — 2026-12-13
 
-Implemented ADR-032 packet test-first (`tests/memory.test.ts`, 9 tests):
+Implemented ADR-032 packet test-first (`tests/memory.test.ts`, 9 tests,
+later 11 with consolidation): `consolidateMemory` added — consolidator
+lease-owner gated, same-scope merge only (elevation refused), instruction
+flag propagates (never de-flagged by consolidation), secret-shaped merged
+bodies denied with receipt.
 schema v8 (`memory_records`/`memory_transitions`/`memory_read_receipts`/
 `memory_denials`, append-only triggers; v7→v8 migration in the existing
 chain, `user_version` 8) and store APIs `writeMemory`, `approveMemory`,

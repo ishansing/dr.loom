@@ -3850,18 +3850,17 @@ export function writeMemory(
 		throw new Error(
 			"Invalid memory provenance: trace:action reference must name an existing action",
 		);
-	for (const [name, re] of SECRET_PATTERNS) {
-		if (re.test(body)) {
-			const insertDenial = () =>
-				db
-					.query(
-						"INSERT INTO memory_denials (run_id, thread_id, scope_key, pattern_class, evidence_ref) VALUES (?,?,?,?,?)",
-					)
-					.run(ctx.runId, ctx.threadId, args.scope, name, provenance);
-			if (db.inTransaction) insertDenial();
-			else db.transaction(insertDenial).immediate();
-			throw new Error(`Memory write denied: secret-shaped (${name})`);
-		}
+	const secret = SECRET_PATTERNS.find(([, re]) => re.test(body));
+	if (secret) {
+		const insertDenial = () =>
+			db
+				.query(
+					"INSERT INTO memory_denials (run_id, thread_id, scope_key, pattern_class, evidence_ref) VALUES (?,?,?,?,?)",
+				)
+				.run(ctx.runId, ctx.threadId, args.scope, secret[0], provenance);
+		if (db.inTransaction) insertDenial();
+		else db.transaction(insertDenial).immediate();
+		throw new Error(`Memory write denied: secret-shaped (${secret[0]})`);
 	}
 	const instructionBearing =
 		args.classification === "instruction-bearing" || INSTRUCTION_RE.test(body);
@@ -4029,4 +4028,118 @@ export function retrieveMemory(
 		else db.transaction(insertReceipt).immediate();
 	}
 	return rows;
+}
+
+/**
+ * Governed consolidation (ADR-032/R-24): merge/narrow only. The new record
+ * stays in the target's exact scope (no elevation), classification flags
+ * propagate (instruction-bearing if either source is flagged, never
+ * de-flagged by consolidation), and the consolidator identity is the
+ * caller lease owner. Org targets additionally need a memory:write grant.
+ */
+export function consolidateMemory(
+	db: Database,
+	ctx: WriteContext,
+	args: {
+		recordId: string;
+		fromRecordId: string;
+		intoRecordId: string;
+		body: string;
+		provenanceEvidenceRef: string;
+	},
+): MemoryRecordView {
+	checkFields(args, [
+		"recordId",
+		"fromRecordId",
+		"intoRecordId",
+		"body",
+		"provenanceEvidenceRef",
+	]);
+	checkWriteContext(ctx);
+	if (ctx.owner !== "consolidator")
+		throw new Error(
+			"Memory consolidation requires the consolidator actor (lease owner)",
+		);
+	const recordId = checkedText(args.recordId, "memory record ID", 128);
+	const provenance = checkedEvidence(args.provenanceEvidenceRef);
+	const pm = /^trace:action:([^/\s]+)\/([^/\s]+)\/(\S+)$/.exec(
+		provenance ?? "",
+	);
+	if (
+		!pm ||
+		!getAction(db, { runId: pm[1]!, threadId: pm[2]!, actionId: pm[3]! })
+	)
+		throw new Error(
+			"Invalid memory provenance: trace:action reference must name an existing action",
+		);
+	if (
+		typeof args.body !== "string" ||
+		Buffer.byteLength(args.body, "utf8") > MEMORY_BODY_MAX
+	)
+		throw new Error("Memory body exceeds the 8192 byte bound");
+	const secret = SECRET_PATTERNS.find(([, re]) => re.test(args.body));
+	const scopeKeyOf = (r: MemoryRow) => `${r.scopeType}:${r.scopeId}`;
+	if (secret) {
+		const intoRow = readMemoryRow(db, args.intoRecordId);
+		const insertDenial = () =>
+			db
+				.query(
+					"INSERT INTO memory_denials (run_id, thread_id, scope_key, pattern_class, evidence_ref) VALUES (?,?,?,?,?)",
+				)
+				.run(
+					ctx.runId,
+					ctx.threadId,
+					intoRow ? scopeKeyOf(intoRow) : "unknown",
+					secret[0],
+					provenance,
+				);
+		if (db.inTransaction) insertDenial();
+		else db.transaction(insertDenial).immediate();
+		throw new Error(`Memory write denied: secret-shaped (${secret[0]})`);
+	}
+	const run = () => {
+		writeGate(db, ctx);
+		const from = readMemoryRow(db, args.fromRecordId);
+		const into = readMemoryRow(db, args.intoRecordId);
+		if (!from || !into) throw new Error("No such memory record");
+		if (from.scopeType !== into.scopeType || from.scopeId !== into.scopeId)
+			throw new Error(
+				"Memory consolidation cannot change scope (no elevation)",
+			);
+		if (
+			into.scopeType === "org" &&
+			!memoryGrantValid(db, ctx, "memory:write", scopeKeyOf(into))
+		)
+			throw new Error(
+				"Memory org write requires an unexpired memory:write grant for the scope",
+			);
+		const flagged =
+			memoryStatus(db, from).instructionBearing ||
+			memoryStatus(db, into).instructionBearing ||
+			INSTRUCTION_RE.test(args.body);
+		const bodyHash = createHash("sha256").update(args.body).digest("hex");
+		db.query(
+			`INSERT INTO memory_records (record_id, run_id, thread_id, scope_type, scope_id,
+        classification, instruction_bearing, body, body_hash, provenance_evidence_ref)
+       VALUES (?,?,?,?,?,?,?,?,?,?)`,
+		).run(
+			recordId,
+			into.runId,
+			into.threadId,
+			into.scopeType,
+			into.scopeId,
+			flagged ? "instruction-bearing" : "fact",
+			flagged ? 1 : 0,
+			args.body,
+			bodyHash,
+			provenance,
+		);
+		db.query(
+			"INSERT INTO memory_transitions (record_id, kind, actor, evidence_ref) VALUES (?,?,?,?)",
+		).run(recordId, "created", "agent:consolidator", provenance);
+		const row = readMemoryRow(db, recordId);
+		if (!row) throw new Error("Failed to persist consolidated memory");
+		return memoryView(db, row);
+	};
+	return db.inTransaction ? run() : db.transaction(run).immediate();
 }

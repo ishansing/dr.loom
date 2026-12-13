@@ -5091,6 +5091,17 @@ evidenceRefs:[file:candidate.txt@sha256:3718834f…]}` (duration is fixture
 wall time, not a baseline claim). Portable-fixture evidence; greenfield
 variant and repeated-golden baselines remain G3 work.
 
+#### Greenfield golden execution — 2026-12-13
+
+`tests/evals/p3-greenfield-golden.ts` (in `bun run drill` → CI): empty
+workspace precondition asserted; two creations (candidate, notes) with
+implement-commit binding after step 1, takeover reopen between steps,
+review commit binding both hashes. Output:
+`{"outcome":"verified-greenfield","artifacts":2,"dispatches":2,...}`.
+Small/standard/greenfield portable goldens now all run in drill.
+Repeated-golden baselines (cost/duration/intervention records across
+repeats) and negative runbooks remain G3 work.
+
 #### Physical crash golden execution — 2026-12-13
 
 Lab harness `research/pi/probes/p3-crash-golden/crash-golden.ts` (not a CI

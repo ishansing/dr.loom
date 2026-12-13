@@ -5456,6 +5456,17 @@ candidateShaOk:true`, candidate 165531:165531, no leftover leaf. Run
 workspace dir removed; mount/loop detached after. This closes the
 metered-revision lab-compat item deferred in REV-641a9b8.
 
+#### Full-driver greenfield lab execution — 2026-12-13
+
+Lab harness `research/pi/probes/p3-crash-golden/greenfield-driver.ts`
+(eval-derived, custom two-artifact worker) run through the full
+`runDirectDomain` path on the ext4 workspace at the metering revision:
+exit 0, `failure:null, stopped:true, candidateShaOk:true,
+notesShaOk:true`, candidate 165531-owned, no leftover leaf. This closes
+the full-driver repeat gap for greenfield (standard/demo full-driver
+evidence remains the pinned lab eval + portable goldens). Mount detached
+and run dir removed after.
+
 #### Scan refresh (2026-12-13 later) execution
 
 Fresh DB `b21f25ee…`, NextUpdate `2026-12-14T13:00:50Z`; rescan of

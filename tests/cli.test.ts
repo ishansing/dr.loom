@@ -326,7 +326,12 @@ test("published offline drill runs the operator trajectory without claiming huma
 		stderr: "pipe",
 	});
 	expect(child.exitCode).toBe(0);
-	const result = JSON.parse(child.stdout.toString());
+	const lines = child.stdout.toString().trim().split("\n");
+	const result = JSON.parse(lines[0]!);
+	expect(lines.slice(1).map((l) => JSON.parse(l).outcome)).toEqual([
+		"verified-fixture",
+		"fenced",
+	]);
 	expect(result.mode).toBe("synthetic");
 	expect(result.attestation).toBe("automated-fixture-only");
 	expect(result.events).toEqual([

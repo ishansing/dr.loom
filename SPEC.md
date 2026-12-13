@@ -275,6 +275,102 @@ high-risk taxonomy and audit retention (`research/phase-1/06-r11-audit-vocabular
 
 ## Active phase specification
 
+### P3 / G3 preparation — draft, awaiting activation
+
+1. **Objective and scope.** PR #8 merged at
+   `05a0ba8ac915b17139de39afcda111a6e459d106`. Carry forward the offline
+   direct-crun G2 closure. G3 must demonstrate idea → plan/tasks → bounded
+   implementation → review → trusted verification → reproducible candidate
+   and evidence, including a worker crash and fresh-operator takeover.
+2. **Environment and upstream.** Use the merged revision and existing Pi,
+   framework, and Bun pins as the baseline. Verify them before execution.
+   The G2 lab evidence covers one sessionless host. P3 entry evidence still
+   needs a named headless profile, fresh artifact scan evidence at use time,
+   and separately authorized provider fixture/repository runs with bounded
+   egress, metering, and cancellation evidence.
+3. **Architecture and first work package.** Start with one offline worker
+   and a small-runbook golden: trace intake and planning into a durable task
+   record, trusted verification, and a candidate evidence bundle. Reuse the
+   existing run/store/policy seams; determine the implementation file list
+   after tracing callers and before editing code. This preparation changes
+   only `SPEC.md`.
+4. **Test matrix.** For the first slice, test normal flow, missing or drifted
+   framework inputs, changed final payload, redactor/verifier failure, and
+   resume after worker loss without duplicate effects. For G3, repeat the
+   small, standard, and greenfield goldens and negative runbooks; record
+   duration, cost, human interventions, and failed attempts.
+5. **Security and observability.** Keep providers and egress disabled during
+   the offline slice. Re-prove final-payload authorization and Pi output
+   redaction failures on the direct profile before provider-backed use.
+   Preserve unresolved-domain fences; missing usage is unknown, never free.
+6. **Blast radius and rollback.** Preparation has no runtime or data effects.
+   Roll back by reverting this section. Keep the G2 evidence and inventory
+   history intact when implementing P3.
+7. **Definition of done.** Preparation: `bun run lint` and `git diff --check`.
+   For implementation: `bun run lint`, `bun run check`, `bun test --coverage`,
+   `bun run drill`, `bun audit`, and a trusted secret scan on the candidate.
+   Pin exact golden, crash/takeover, and entry-qualification commands in the
+   execution packet before those runs. G3 closure requires recorded evidence
+   and owner disposition; this draft does not activate P3.
+
+#### First offline golden — execution packet for approval
+
+Owner approved the bounded offline slice. First command:
+`bun tests/evals/p3-offline-golden.ts`, a portable fixture using the existing
+outbox and an independent host-side artifact check. The interruption variant
+models a lost acknowledgement and reopens the database; physical worker crash
+and direct-crun qualification remain separate evidence.
+
+- **Baseline:** `f98b3bc` on `chore/p3-gate-prep` (based on merged PR #8).
+  Keep the first proof portable and use disposable SQLite state. A portable
+  golden does not substitute for the headless or provider entry checks.
+- **First implementation:** Extend `tests/evals/human-flow.ts` or add an
+  adjacent focused eval if keeping the existing drill intact requires it.
+  Reuse `initRun`, `recordRunTransition`, and `getRunStatus` from
+  `src/runs.ts`. For the first golden, use one fixed task and retain its
+  identity across reopening the store; exercise existing effect admission
+  and evidence records. Do not introduce a task-graph schema or enable a
+  provider to make this first proof pass.
+- **Acceptance:** The golden emits a candidate only after an independent
+  check binds it to the artifact bytes. A changed artifact or verifier
+  exception cannot advance the run. Interrupt after durable effect intent,
+  reopen the store as a fresh operator, and assert that ambiguous work
+  remains fenced and is not dispatched twice. Assert these outcomes outside
+  the simulated worker.
+- **Commands:** Use `bun run drill` for the existing baseline. Before
+  adding implementation, bind the first failing case to a specific
+  `bun test <file>` or `bun <eval-file>` command, then run the ordered
+  implementation checks above. Report portable and real-backend results
+  separately.
+- **Owner handoff:** Approve activation of the bounded offline slice.
+  Headless provisioning and provider fixture runs require separate scope
+  and authorization.
+- **Result (2026-12-12):** `bun tests/evals/p3-offline-golden.ts` →
+  `{"outcome":"verified-fixture",...}` exit 0, including a tampered-artifact
+  self-check that fails verification before any completion is recorded.
+  `bun tests/evals/p3-offline-golden.ts --lost-ack` →
+  `{"outcome":"fenced","dispatches":1}` exit 0: intent stays `unknown`
+  across store reopen, relay refuses replay pending reconciliation, and
+  no second dispatch occurs. Lint/typecheck/232-test suite/drill/audit pass.
+  This is portable fixture evidence only; it does not qualify a headless
+  target, provider behavior, or physical worker crash/restart. Both
+  variants are wired into `bun run drill` (hence CI) from `97d0aa7`'s
+  follow-up; a real-`crun` golden variant remains blocked on the
+  interactive workspace mount in agent sessions (sudo password required
+  this session, 2026-12-12).
+- **Direct-backend result (2026-12-12, lab-only harness):** a raw-`crun`
+  adapter variant (worker writes candidate in-container; host verifies
+  hash, drains leaf, returns applied) passed both paths on this host:
+  normal `{"outcome":"verified-direct","state":"applied",hash 605d6989…}`
+  — same candidate hash as the portable golden — and `--lost-ack`
+  `{"state":"unknown","relay":"refused","dispatches":1}` with candidate
+  landed. Limits: harness bypasses `runDirectDomain`'s ext4 workspace
+  proof (tmp work dir + ACLs, like the WP-2b spike), so this evidences
+  real execution + outbox fencing, not the full driver workspace gate;
+  that remains the pinned lab eval's evidence. Harness is under
+  `/tmp/opencode/labrec3/` (not a CI gate); rootfs/seccomp were rebuilt
+  hash-identical after a `/tmp` wipe.
+
 ### 1. Phase Objective & Scope
 
 **Owner decisions execution — 2026-12-11:** owner Decision 1 (scan Option 2)

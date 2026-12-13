@@ -336,6 +336,7 @@ test("published offline drill runs the operator trajectory without claiming huma
 		"verified-standard",
 		"verified-greenfield",
 		"verifier-failed-closed",
+		"demo-verified",
 	]);
 	expect(JSON.parse(lines[3]!).takeover).toBe(true);
 	expect(result.mode).toBe("synthetic");

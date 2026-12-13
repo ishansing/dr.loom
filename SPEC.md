@@ -5091,6 +5091,15 @@ evidenceRefs:[file:candidate.txt@sha256:3718834f…]}` (duration is fixture
 wall time, not a baseline claim). Portable-fixture evidence; greenfield
 variant and repeated-golden baselines remain G3 work.
 
+#### Product demonstration execution — 2026-12-13
+
+`tests/evals/p3-product-demo.ts` (in drill → CI): idea → plan → two-step
+implementation → step-2 crash after effect (intent `unknown`) → fresh
+operator reopen + host byte verification → human reconciliation to
+`applied` → review commit → evidence package written and re-read/re-verified
+(`demo-verified`, dispatches 2). Portable-fixture arc; physical-crash and
+real-`crun` evidence remain the separate lab harnesses recorded above.
+
 #### Repeated-golden baseline execution — 2026-12-13
 
 `bun run baseline` (`tests/evals/p3-baseline.ts`, not a CI gate): 3 reps

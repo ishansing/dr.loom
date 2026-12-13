@@ -10,10 +10,13 @@ import {
 	engageKill,
 	getKillStatus,
 	type KillInput,
+	type MemoryClassification,
 	openExistingDb,
 	prepareKillReset,
 	resetKill,
+	retrieveMemory,
 	type WriteContext,
+	writeMemory,
 } from "./store.ts";
 
 class CliError extends Error {}
@@ -24,6 +27,7 @@ const safeErrors = new Set([
 	"Store requires explicit host migration to current schema",
 	"No such run; init first",
 	"No such database; recovery requires an existing store",
+	"No such database; command requires an existing store",
 	"No such registered run; init first",
 	"Run already exists; start a new run ID",
 	"A phase is still running; close it first",
@@ -78,6 +82,11 @@ async function main(): Promise<void> {
 				domain: { type: "string" },
 				"cgroup-parent": { type: "string" },
 				"controller-gone": { type: "boolean" },
+				record: { type: "string" },
+				classification: { type: "string" },
+				body: { type: "string" },
+				"max-records": { type: "string" },
+				"max-bytes": { type: "string" },
 			},
 		});
 	} catch {
@@ -96,8 +105,9 @@ async function main(): Promise<void> {
 			"kill",
 			"audit",
 			"recover",
+			"memory",
 		].includes(cmd) ||
-		positionals.length > (cmd === "kill" ? 2 : 1)
+		positionals.length > (cmd === "kill" || cmd === "memory" ? 2 : 1)
 	)
 		throw new CliError("Unknown command; run loom help");
 	command = cmd;
@@ -107,6 +117,12 @@ async function main(): Promise<void> {
 		!["engage", "status", "plan-reset", "reset"].includes(killOperation ?? "")
 	)
 		throw new CliError("kill requires engage, status, plan-reset or reset");
+	const memoryOperation = positionals[1];
+	if (
+		cmd === "memory" &&
+		!["retrieve", "write"].includes(memoryOperation ?? "")
+	)
+		throw new CliError("memory requires retrieve or write");
 	const allowed: Record<string, readonly string[]> = {
 		help: ["help", "json"],
 		init: [
@@ -139,6 +155,20 @@ async function main(): Promise<void> {
 		status: ["db", "run", "json"],
 		audit: ["db", "json"],
 		recover: ["db", "domain", "cgroup-parent", "controller-gone", "json"],
+		memory: [
+			"db",
+			"run",
+			"thread",
+			"workspace",
+			"owner",
+			"epoch",
+			"scope",
+			"json",
+			...(memoryOperation === "write"
+				? ["record", "classification", "body", "evidence"]
+				: []),
+			...(memoryOperation === "retrieve" ? ["max-records", "max-bytes"] : []),
+		],
 		"check-framework": ["framework-root", "skills-root", "json"],
 		kill: [
 			"db",
@@ -209,10 +239,11 @@ async function main(): Promise<void> {
 					"kill",
 					"audit",
 					"recover",
+					"memory",
 				],
 				syntheticOnly: true,
 			},
-			"usage: loom <init|record|status|check-framework|kill|audit|recover> [--json]\ninit/record require --db --run --thread --workspace --owner --epoch and a host-prepared live lease.\ninit: --runbook NAME --goal TEXT --skills-root PATH [--framework-root PATH] [--scale small|standard|greenfield|e2e]\nrecord: --phase NAME --status running|committed|failed|interrupted --resume POINT [--evidence REF ...]\nstatus: --db PATH --run ID (read-only); audit: --db PATH (read-only unresolved-domain audit); check-framework: --skills-root PATH [--framework-root PATH]\nkill <status|plan-reset|engage|reset>: --db PATH --scope global|run:ID\nengage/reset require --synthetic --actor human:ID --reason TEXT --evidence REF; reset also --snapshot HASH --cleanup-evidence REF\nrecover: --db PATH --domain ID --cgroup-parent PATH [--controller-gone] (stop-only direct-domain recovery; supervisor-attested)",
+			"usage: loom <init|record|status|check-framework|kill|audit|recover> [--json]\ninit/record require --db --run --thread --workspace --owner --epoch and a host-prepared live lease.\ninit: --runbook NAME --goal TEXT --skills-root PATH [--framework-root PATH] [--scale small|standard|greenfield|e2e]\nrecord: --phase NAME --status running|committed|failed|interrupted --resume POINT [--evidence REF ...]\nstatus: --db PATH --run ID (read-only); audit: --db PATH (read-only unresolved-domain audit); check-framework: --skills-root PATH [--framework-root PATH]\nkill <status|plan-reset|engage|reset>: --db PATH --scope global|run:ID\nengage/reset require --synthetic --actor human:ID --reason TEXT --evidence REF; reset also --snapshot HASH --cleanup-evidence REF\nrecover: --db PATH --domain ID --cgroup-parent PATH [--controller-gone] (stop-only direct-domain recovery; supervisor-attested)\nmemory <write|retrieve>: --db PATH --run ID --thread ID --workspace WS --owner OWNER --epoch N --scope SCOPE [--record ID --classification fact|instruction-bearing --body TEXT --evidence REF | --max-records N --max-bytes N]",
 		);
 		return;
 	}
@@ -271,6 +302,62 @@ async function main(): Promise<void> {
 				},
 				`Recovery ${label(domainId)}: stopped=${result.stopped} failure=${result.failure ?? "none"} unresolved=${result.domain.unresolved}`,
 			);
+		} finally {
+			db.close();
+		}
+		return;
+	}
+	if (cmd === "memory") {
+		if (!existsSync(dbPath))
+			throw new CliError(
+				"No such database; command requires an existing store",
+			);
+		const ctx = context();
+		const intArg = (name: "max-records" | "max-bytes") => {
+			const raw = values[name];
+			if (raw === undefined) return undefined;
+			const n = Number(raw);
+			if (!Number.isSafeInteger(n) || n < 1)
+				throw new CliError(`--${name} requires a positive integer`);
+			return n;
+		};
+		const db = openExistingDb(dbPath);
+		try {
+			if (memoryOperation === "write") {
+				const classification = required("classification");
+				if (
+					classification !== "fact" &&
+					classification !== "instruction-bearing"
+				)
+					throw new CliError(
+						"--classification must be fact or instruction-bearing",
+					);
+				const provenance = values.evidence?.[0];
+				if (!provenance) throw new CliError("--evidence is required");
+				const result = writeMemory(db, ctx, {
+					recordId: required("record"),
+					scope: required("scope"),
+					classification: classification as MemoryClassification,
+					body: required("body"),
+					provenanceEvidenceRef: provenance,
+				});
+				emit(
+					result,
+					`Memory ${label(result.recordId)} written (${result.scope}, ${result.status})`,
+				);
+			} else {
+				const maxRecords = intArg("max-records");
+				const maxBytes = intArg("max-bytes");
+				const records = retrieveMemory(db, ctx, {
+					scope: required("scope"),
+					...(maxRecords !== undefined ? { maxRecords } : {}),
+					...(maxBytes !== undefined ? { maxBytes } : {}),
+				});
+				emit(
+					{ records },
+					`Memory: ${records.length} record(s) in ${label(required("scope"))}`,
+				);
+			}
 		} finally {
 			db.close();
 		}

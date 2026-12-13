@@ -574,3 +574,125 @@ test("recover refuses without controller attestation and with non-sysfs parent",
 		fixture.close();
 	}
 });
+
+test("memory CLI writes and retrieves thread memory; secret body denied", () => {
+	const fixture = frameworkFixture();
+	try {
+		const path = join(fixture.dir, "memory.sqlite");
+		const db = s.openDb(path);
+		s.initSchema(db);
+		const now = Date.now();
+		const ctx = {
+			runId: "r1",
+			threadId: "main",
+			workspace: "fixture:workspace",
+			owner: "worker",
+			epoch: 1,
+			nowMs: now,
+		};
+		expect(
+			s.acquireWorkspaceLease(db, {
+				runId: "r1",
+				workspace: ctx.workspace,
+				owner: "worker",
+				ttlMs: 600_000,
+				nowMs: now,
+			}),
+		).toEqual({ ok: true, epoch: 1 });
+		s.initRun(
+			db,
+			{
+				runId: "r1",
+				runbook: "memory-cli",
+				goal: "memory cli fixture",
+				scale: "small",
+				frameworkCommit: "a".repeat(40),
+				frameworkVersion: "2.1.0",
+				frameworkLockSha256: "b".repeat(64),
+			},
+			ctx,
+		);
+		const actionId = "00000000-0000-4000-8000-000000000777";
+		s.openAction(db, {
+			runId: "r1",
+			threadId: "main",
+			actionId,
+			action: "fixture:source",
+			actor: "agent:fixture",
+			tier: "standard",
+		});
+		db.close();
+		const base = [
+			"--db",
+			path,
+			"--run",
+			"r1",
+			"--thread",
+			"main",
+			"--workspace",
+			"fixture:workspace",
+			"--owner",
+			"worker",
+			"--epoch",
+			"1",
+		];
+		const run = (args: string[]) =>
+			Bun.spawnSync([process.execPath, cli, ...args], {
+				cwd: fixture.dir,
+				env: fixtureEnv,
+				stdout: "pipe",
+				stderr: "pipe",
+			});
+		const written = run([
+			"memory",
+			"write",
+			...base,
+			"--record",
+			"cli-m1",
+			"--scope",
+			"thread:main",
+			"--classification",
+			"fact",
+			"--body",
+			"cli note",
+			"--evidence",
+			`trace:action:r1/main/${actionId}`,
+			"--json",
+		]);
+		expect(written.exitCode).toBe(0);
+		expect(JSON.parse(written.stdout.toString()).recordId).toBe("cli-m1");
+		const read = run([
+			"memory",
+			"retrieve",
+			...base,
+			"--scope",
+			"thread:main",
+			"--json",
+		]);
+		expect(read.exitCode).toBe(0);
+		expect(
+			JSON.parse(read.stdout.toString()).records.map(
+				(r: { recordId: string }) => r.recordId,
+			),
+		).toEqual(["cli-m1"]);
+		const secret = run([
+			"memory",
+			"write",
+			...base,
+			"--record",
+			"cli-m2",
+			"--scope",
+			"thread:main",
+			"--classification",
+			"fact",
+			"--body",
+			"token = abcdefgh12345678",
+			"--evidence",
+			`trace:action:r1/main/${actionId}`,
+			"--json",
+		]);
+		expect(secret.exitCode).toBe(1);
+	} finally {
+		fixture.close();
+	}
+});

@@ -5091,6 +5091,15 @@ evidenceRefs:[file:candidate.txt@sha256:3718834f…]}` (duration is fixture
 wall time, not a baseline claim). Portable-fixture evidence; greenfield
 variant and repeated-golden baselines remain G3 work.
 
+#### Verifier-failure negative golden — 2026-12-13
+
+`p3-offline-golden.ts --verifier-fails` in drill: independent check throws
+after dispatch; no completion recorded and the run remains at the plan
+commit (`verifier-failed-closed`, dispatches 1). Small-golden outputs now
+carry `durationMs` alongside dispatches (single-run fixture timings
+~21–27 ms; not a baseline until repeated — cost/intervention baselines
+remain G3 work).
+
 #### Greenfield golden execution — 2026-12-13
 
 `tests/evals/p3-greenfield-golden.ts` (in `bun run drill` → CI): empty

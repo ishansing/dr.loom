@@ -6,6 +6,7 @@ import * as loom from "../../src/index.ts";
 import { frameworkFixture } from "../fixtures/framework.ts";
 import { relayPolicy } from "../fixtures/relay-policy.ts";
 
+const startedAt = performance.now();
 const fixture = frameworkFixture();
 const path = join(fixture.dir, "golden.sqlite");
 const artifact = join(fixture.dir, "candidate.txt");
@@ -74,6 +75,8 @@ try {
 
 	const takeover = process.argv.includes("--takeover");
 	const tamperedAfterCommit = process.argv.includes("--tampered-after-commit");
+	const verifierFails = process.argv.includes("--verifier-fails");
+	const durationMs = () => Math.round(performance.now() - startedAt);
 	if (takeover) {
 		// Fresh operator: reopen the store before dispatch and resume from
 		// the durable plan/intent record, not from process memory.
@@ -117,7 +120,34 @@ try {
 			loom.getRunStatus(db, context.runId).threads[0]?.lastCommitted?.phase,
 			"plan",
 		);
-		console.log(JSON.stringify({ outcome: "fenced", dispatches }));
+		console.log(
+			JSON.stringify({
+				outcome: "fenced",
+				dispatches,
+				durationMs: durationMs(),
+			}),
+		);
+	} else if (verifierFails) {
+		assert.equal(loom.getOutbox(db, intent.intentId)?.state, "applied");
+		// Verifier exception: the independent check itself fails. No
+		// completion may be recorded; the run stays at the plan commit.
+		assert.throws(() => {
+			const hash = createHash("sha256")
+				.update(readFileSync(artifact))
+				.digest("hex");
+			assert.equal(hash, "0".repeat(64));
+		});
+		assert.equal(
+			loom.getRunStatus(db, context.runId).threads[0]?.lastCommitted?.phase,
+			"plan",
+		);
+		console.log(
+			JSON.stringify({
+				outcome: "verifier-failed-closed",
+				dispatches,
+				durationMs: durationMs(),
+			}),
+		);
 	} else {
 		assert.equal(loom.getOutbox(db, intent.intentId)?.state, "applied");
 		const verify = () => {
@@ -173,6 +203,7 @@ try {
 					outcome: "tamper-detected",
 					recordedHash: hash,
 					currentHash,
+					durationMs: durationMs(),
 				}),
 			);
 		} else {
@@ -180,6 +211,7 @@ try {
 				JSON.stringify({
 					outcome: "verified-fixture",
 					evidenceRefs,
+					durationMs: durationMs(),
 					...(takeover ? { takeover: true } : {}),
 				}),
 			);

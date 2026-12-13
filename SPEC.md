@@ -5182,7 +5182,9 @@ bodies denied with receipt. CLI surface added: `loom memory write|retrieve` supe
 (ctx/lease discipline as other commands), later completed with
 `approve|quarantine|de-flag|consolidate` subcommands (human-verdict and
 consolidator-lease discipline enforced in the store APIs; CLI consolidate
-covered incl. non-consolidator denial). Blast-radius follow-up:
+covered incl. non-consolidator denial; read-only `loom memory
+blast-radius` subcommand lists receipt readers, absent DB stays absent).
+Blast-radius follow-up:
 `memoryBlastRadius` lists reader runs/threads from read receipts;
 cross-run run-scope reads are grant-gated and receipt-logged (12 memory
 tests, suite 247 pass).

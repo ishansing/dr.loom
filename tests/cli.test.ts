@@ -941,3 +941,148 @@ test("memory CLI consolidate merges within scope for the consolidator lease only
 		fixture.close();
 	}
 });
+
+test("memory CLI blast-radius lists cross-run readers from receipts", () => {
+	const fixture = frameworkFixture();
+	try {
+		const path = join(fixture.dir, "memory-blast.sqlite");
+		const db = s.openDb(path);
+		s.initSchema(db);
+		const now = Date.now();
+		const mkCtx = (runId: string) => ({
+			runId,
+			threadId: "main",
+			workspace: `ws-${runId}`,
+			owner: "worker",
+			epoch: 1,
+			nowMs: now,
+		});
+		for (const runId of ["r1", "r2"]) {
+			const c = mkCtx(runId);
+			expect(
+				s.acquireWorkspaceLease(db, {
+					runId,
+					workspace: c.workspace,
+					owner: "worker",
+					ttlMs: 600_000,
+					nowMs: now,
+				}),
+			).toEqual({ ok: true, epoch: 1 });
+			s.initRun(
+				db,
+				{
+					runId,
+					runbook: "memory-blast",
+					goal: "blast radius fixture",
+					scale: "small",
+					frameworkCommit: "a".repeat(40),
+					frameworkVersion: "2.1.0",
+					frameworkLockSha256: "b".repeat(64),
+				},
+				c,
+			);
+		}
+		const ctx1 = mkCtx("r1");
+		const ctx2 = mkCtx("r2");
+		const provAction = "00000000-0000-4000-8000-000000000991";
+		s.openAction(db, {
+			runId: "r1",
+			threadId: "main",
+			actionId: provAction,
+			action: "fixture:source",
+			actor: "agent:fixture",
+			tier: "standard",
+		});
+		s.createGrant(db, {
+			grantId: "00000000-0000-4000-8000-000000000992",
+			runId: "r1",
+			threadId: "main",
+			tool: "memory:write",
+			pattern: "org:acme",
+			expiresAt: now + 3_600_000,
+			actor: "human:operator",
+			evidenceRef: "approval:blast-fixture",
+		});
+		s.writeMemory(db, ctx1, {
+			recordId: "b1",
+			scope: "org:acme",
+			classification: "fact",
+			body: "org blast fact",
+			provenanceEvidenceRef: `trace:action:r1/main/${provAction}`,
+		});
+		const approvalAction = "00000000-0000-4000-8000-000000000993";
+		s.openAction(db, {
+			runId: "r1",
+			threadId: "main",
+			actionId: approvalAction,
+			action: "fixture:approval",
+			actor: "agent:fixture",
+			tier: "high-risk",
+		});
+		s.recordVerdict(db, {
+			runId: "r1",
+			threadId: "main",
+			actionId: approvalAction,
+			actor: "human:operator",
+			decision: "allowed",
+			evidenceRef: "approval:blast-fixture",
+		});
+		s.approveMemory(db, ctx1, {
+			recordId: "b1",
+			approvalActionId: approvalAction,
+			evidenceRef: "approval:blast-fixture",
+		});
+		s.createGrant(db, {
+			grantId: "00000000-0000-4000-8000-000000000994",
+			runId: "r2",
+			threadId: "main",
+			tool: "memory:read",
+			pattern: "org:acme",
+			expiresAt: now + 3_600_000,
+			actor: "human:operator",
+			evidenceRef: "approval:blast-fixture",
+		});
+		expect(
+			s.retrieveMemory(db, ctx2, { scope: "org:acme" }).map((r) => r.recordId),
+		).toEqual(["b1"]);
+		db.close();
+		const blast = Bun.spawnSync(
+			[
+				process.execPath,
+				cli,
+				"memory",
+				"blast-radius",
+				"--db",
+				path,
+				"--record",
+				"b1",
+				"--json",
+			],
+			{ cwd: fixture.dir, env: fixtureEnv, stdout: "pipe", stderr: "pipe" },
+		);
+		expect(blast.exitCode).toBe(0);
+		expect(JSON.parse(blast.stdout.toString())).toEqual({
+			recordId: "b1",
+			readers: [{ readerRunId: "r2", readerThreadId: "main", receiptCount: 1 }],
+		});
+		const absent = join(fixture.dir, "absent-blast.sqlite");
+		const missing = Bun.spawnSync(
+			[
+				process.execPath,
+				cli,
+				"memory",
+				"blast-radius",
+				"--db",
+				absent,
+				"--record",
+				"b1",
+				"--json",
+			],
+			{ cwd: fixture.dir, env: fixtureEnv, stdout: "pipe", stderr: "pipe" },
+		);
+		expect(missing.exitCode).toBe(1);
+		expect(existsSync(absent)).toBe(false);
+	} finally {
+		fixture.close();
+	}
+});

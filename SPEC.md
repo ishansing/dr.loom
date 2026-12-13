@@ -282,6 +282,8 @@ high-risk taxonomy and audit retention (`research/phase-1/06-r11-audit-vocabular
    direct-crun G2 closure. G3 must demonstrate idea → plan/tasks → bounded
    implementation → review → trusted verification → reproducible candidate
    and evidence, including a worker crash and fresh-operator takeover.
+   **G3 CLOSED 2026-12-13 for the offline profile** (Option-A revised exit;
+   closure recording in execution history/decisions.md).
    Memory/retrieval (ROADMAP item 5) is governed by accepted ADR-032
    implementing R-24 (thread/run/org scopes, write-time classification,
    append-only status, logged cross-run reads, concrete limits); its
@@ -5274,7 +5276,13 @@ de-flag←flagged), consume the approval action via `recordFinish`
 caller runs except quarantine; denial receipts now written only after
 `writeGate`/grant preflight; CLI surfaces memory error prefixes and the
 usage header includes `memory`. Suite 249+ tests green (see gates at
-commit). G3 remains open per review (entry-gate items unchanged).
+commit). G3 remains open per review (entry-gate items unchanged). Follow-up
+(2026-12-13): gitleaks 8.30.1 rerun on the candidate tree — git mode and
+`--no-git` both clean after allow-marking two synthetic denial-test
+fixtures and fingerprinted `.gitleaksignore` entries for their historical
+blobs; P4 entry-gate paragraph added and P3-entry supersession annotated
+post-review (R-001), matrix enumeration + handoff qualifier in gate text
+(R-003), baseline wording corrected (R-004).
 
 #### Greenfield-on-crun execution — 2026-12-13
 
@@ -5300,7 +5308,9 @@ Raw-adapter harness still bypasses the ext4 workspace proof.
 each of small/standard/greenfield/demo/demo-memory/demo-tasks/
 demo-memory-tasks/demo-budget-memory asserting stable outcome + dispatch
 counts. Latest result: medians 27/27/26/25/28/28/29/27 ms,
-failedAttempts 0, interventionsPerRun 0/1/1/1/1/1/1/1, cost
+failedAttempts 0 (every rep exited 0 under assertion; intervention counts
+are lane-design expected values, not measured), interventionsPerRun
+0/1/1/1/1/1/1/1, cost
 `unpriced-synthetic` (explicit, never free). These are fixture wall times
 on this host, a starting baseline only; G3 repeat evidence with real
 durations/costs remains pending. The demo `--tasks` lane (14th drill
@@ -5360,6 +5370,36 @@ covered by test). Test-first in `tests/runner-direct.test.ts` (exhausted,
 unconfigured, within-limit launches delivering domain+candidate+stopped,
 time-ms actuals, metering-failure withholding). Relay admission draws in
 goldens are unchanged (separate path).
+
+#### G3 closure recording — 2026-12-13
+
+Owner verdict: APPROVE REV-d52435c-G3preclosure + R-001..R-004 fixes in
+`1576ec7`; sign on behalf ISHAN. Disposition signed on the review
+(agent-recorded per instruction, 2026-12-13T16:30Z). **G3 CLOSED for the
+offline profile** under revised Option-A criteria (decisions.md closure
+entry; ROADMAP closure note): fixture/lab goldens incl. crash/takeover,
+explicit synthetic cost, gitleaks clean both modes, scan DB valid at
+recording (NextUpdate 2026-12-14T13:00:50Z). P4 entry gate carries
+provider repeats, egress/metering, linger/second-host, rows 4–5
+remainders, full-driver repeats. Docs only.
+
+#### G3 gate revision (Option A) execution — 2026-12-13
+
+Owner directed the recommended path from report61: ROADMAP G3 exit
+revised to the offline evidence class (repeated goldens at fixture/lab
+scale, explicit synthetic cost); real-cost/provider repeats and
+linger/second-host provisioning are P4 entry gates. Decision recorded in
+decisions.md + report61. Closure recording follows re-review of this
+revision; G3 not yet recorded closed. Docs only.
+
+#### G3 evidence map draft — 2026-12-13
+
+[Report61](research/pi/61-p3-g3-evidence-map.md) maps ROADMAP G3 exit
+criteria to current evidence (fixture goldens/baseline, lab crash
+harnesses, metering, memory/task slices) and names open gaps: real
+costs (provider-gated), headless/second-host, full-driver repeats, rows
+4–5 remainders. Options recorded: gate revision (Option A) vs authorized
+entry work (Option B); owner decision pending. Docs only; G3 stays open.
 
 #### Lab verify at metering revision — 2026-12-13
 

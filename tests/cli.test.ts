@@ -699,7 +699,7 @@ test("memory CLI writes and retrieves thread memory; secret body denied", () => 
 			"--classification",
 			"fact",
 			"--body",
-			"token = abcdefgh12345678",
+			"token = abcdefgh12345678", // gitleaks:allow (synthetic denial-test fixture)
 			"--evidence",
 			`trace:action:r1/main/${actionId}`,
 			"--json",

@@ -28,6 +28,13 @@ const lanes = [
 		dispatches: 2,
 		interventionsPerRun: 1,
 	},
+	{
+		name: "demo",
+		file: "p3-product-demo.ts",
+		outcome: "demo-verified",
+		dispatches: 2,
+		interventionsPerRun: 1,
+	},
 ] as const;
 
 const REPS = 3;

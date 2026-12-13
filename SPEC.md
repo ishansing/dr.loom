@@ -5218,6 +5218,14 @@ no leaks + `--no-git` working tree no leaks after allow-marking the
 synthetic denial-test fixture. Scan DB validity unchanged (NextUpdate
 2026-12-14T07:11:10Z).
 
+#### Per-task deadlines execution — 2026-12-13
+
+Schema v11 (`tasks.deadline_ms` nullable): `createTask` validates the
+bound; `claimTask` denies past-deadline claims; completion facts remain
+recordable. Test-first case in `tests/tasks.test.ts` (expired claim
+denied, invalid bounds rejected, view exposes deadlineMs). Existing
+schema-version expectations updated to v11.
+
 #### Roles/parallelism execution — 2026-12-13
 
 Schema v10 (`tasks.role` planner/developer/reviewer/worker +

@@ -325,6 +325,52 @@ high-risk taxonomy and audit retention (`research/phase-1/06-r11-audit-vocabular
    execution packet before those runs. G3 closure requires recorded evidence
    and owner disposition; this draft does not activate P3.
 
+#### Rows 4–5 disposition update — 2026-12-13
+
+Packet58 rows 3–5 disposition annotated: entry-gate destinations now read
+P4 (G3 Option A), and direct-profile final-payload re-proof is recorded
+as preflight manifest/config-hash verification at launch
+(tamper-before-launch tested) with the check-to-mount TOCTOU window as an
+accepted residual inside the trusted supervisor process. No code change.
+
+#### P4 entry-gate egress packet — design only (ADR-033)
+
+1. **Objective/scope.** Fixture-only provider calls through a supervisor-side
+   gateway (ADR-033 Option 1). Worker domains stay network-none; no direct
+   egress, no credential material in-domain. Requires prior owner allowance
+   (provider/model identity, fixture identity, spend cap, expiry) recorded
+   in decisions.md — this packet authorizes nothing.
+2. **Environment/upstream.** Gateway runs host-side as a supervisor child
+   with credentials from supervisor-process environment/keyring only
+   (never fixtures, store rows, or domain env/mounts). Provider API shape
+   is pinned at approval time; no SDK dependency is added by this packet.
+3. **Architecture.** Gateway protocol mirrors existing bounded frame rules
+   (versioned JSON lines, byte/frame caps, monotonic seq): worker/supervisor
+   requests are explicit allowlisted operations (exact host + path template
+   + method), never arbitrary sockets or URLs from the worker. Metering:
+   admission `drawBudget(cost-tokens, estimate)` before dispatch,
+   `recordUsage` actuals after response (overshoot recorded, candidate
+   withheld on metering failure, mirroring time-ms actuals semantics).
+   Cancellation stops new dispatches; in-flight overshoot is recorded.
+4. **Test matrix (future implementation, test-first).** Worker direct-egress
+   attempt denied in network-none domain; non-allowlisted destination
+   denied at gateway with audit; over-budget dispatch denied pre-call;
+   actuals recorded incl. over-cap breach row; credential absent from
+   domain mounts/env/config evidence; malformed gateway frames fail closed;
+   lost gateway ack fences intent (unknown) without redispatch.
+5. **Security/observability.** Gateway is the only egress principal; every
+   call binds run/thread/action evidenceRef; allowlist changes are
+   decisions.md amendments, not runtime edits. Blast-radius query pattern
+   from memory receipts applies to gateway call log.
+6. **Blast radius/rollback.** Gateway is additive and off by default
+   (no allowance ⇒ no listener). Rollback removes gateway process wiring;
+   recorded usage/audit history stays.
+7. **DoD (future slice).** Named allowance + ADR approval on record; red
+   tests first; `bun run lint`, `bun run check`, `bun test --coverage`,
+   `bun run drill`, `bun audit`, checksum-verified gitleaks, `git diff --check`;
+   fixture-only provider run evidence with real cost/duration recorded.
+   Until then: Proposed, no gateway code, no allowance consumed.
+
 #### First offline golden — execution packet for approval
 
 Owner approved the bounded offline slice. First command:

@@ -5162,9 +5162,43 @@ sections for the slice; schema/code follow only after it.
    gitleaks on the candidate, `git diff --check`; record exact results in
    the execution log. Memory cannot override transition facts at any point.
 
+#### Budget-metered demo execution — 2026-12-13
+
+`p3-product-demo.ts --budget` (11th drill lane → CI): tool-calls limit 2
+drawn by relay admission per dispatch (`budgetUsed:2`), cost-tokens limit
+explicitly null recorded in the evidence package; post-completion probe
+draw returns over-limit (`budgetExhausted:true`). Manual adapter draws
+were removed during development — relay's effect gate already draws, and
+double-drawing correctly denied step 2 at admission (caught by this lane).
+
+#### Memory-in-demo execution — 2026-12-13
+
+`p3-product-demo.ts --memory` (10th drill lane → CI): after step-1 commit,
+host writes run-scope memory `demo-mem` (provenance = step-1 action),
+human-approves it, and step-2 dispatch retrieves it host-side before the
+crash/reconcile arc — `demo-verified` with `memoryRetrieved:true`, final
+candidate hash unchanged (`783b9927…`). Retrieval here is same-run approved
+scope (no receipt required); org/cross-run receipt paths remain unit-tested
+in `tests/memory.test.ts`.
+
 #### Memory slice execution — 2026-12-13
 
-Implemented ADR-032 packet test-first (`tests/memory.test.ts`, 9 tests):
+Implemented ADR-032 packet test-first (`tests/memory.test.ts`, 9 tests,
+later 11 with consolidation): `consolidateMemory` added — consolidator
+lease-owner gated, same-scope merge only (elevation refused), instruction
+flag propagates (never de-flagged by consolidation), secret-shaped merged
+bodies denied with receipt. CLI surface added: `loom memory write|retrieve` supervisor commands
+(ctx/lease discipline as other commands), later completed with
+`approve|quarantine|de-flag|consolidate` subcommands (human-verdict and
+consolidator-lease discipline enforced in the store APIs; CLI consolidate
+covered incl. non-consolidator denial; read-only `loom memory
+blast-radius` subcommand lists receipt readers, absent DB stays absent).
+Blast-radius follow-up:
+`memoryBlastRadius` lists reader runs/threads from read receipts;
+`promoteMemory` (+ CLI `promote`) returns quarantined records to approved
+via human governance with history retained;
+cross-run run-scope reads are grant-gated and receipt-logged (12 memory
+tests, suite 247 pass).
 schema v8 (`memory_records`/`memory_transitions`/`memory_read_receipts`/
 `memory_denials`, append-only triggers; v7→v8 migration in the existing
 chain, `user_version` 8) and store APIs `writeMemory`, `approveMemory`,
@@ -5184,6 +5218,47 @@ no leaks + `--no-git` working tree no leaks after allow-marking the
 synthetic denial-test fixture. Scan DB validity unchanged (NextUpdate
 2026-12-14T07:11:10Z).
 
+#### Roles/parallelism execution — 2026-12-13
+
+Schema v10 (`tasks.role` planner/developer/reviewer/worker +
+append-only `task_claims`) and APIs: `claimTask` (ready-only, running-count
+bound `maxParallel`, claim-actor ownership), actor-aware `completeTask`
+(reviewer segregation: completer ≠ dependency implementers), creation
+bounds depth ≤8 / fan-out ≤16 dependents. Test-first
+(`tests/tasks.test.ts` 5 cases) + drill lane `p3-roles.ts`
+(`roles-verified`, 13 lanes total). Suite 255 pass, CLI `loom task
+create|claim|complete|list` added after (dependency denial covered).
+Deadline inheritance
+remains via run/domain deadlines (no per-task deadline column this slice).
+
+#### Task graph slice execution — 2026-12-13
+
+Schema v9 (`tasks`, `task_dependencies`, `task_events`; append-only
+triggers; migration chain + `user_version` 9 with existing expectations
+updated) and APIs `createTask`/`completeTask`/`listTasks`/`getTask`
+(dependency-gated completion, derived ready state, same-run enforcement,
+unknown/self-dependency rejected). Test-first (`tests/tasks.test.ts`,
+3 cases) plus drill lane `p3-task-graph.ts`: chain plan→(implement‖side)
+→review, early completion refused, takeover reopen mid-graph,
+`tasks-verified` (12 drill lanes total). Tasks are runtime execution
+records linked by evidenceRefs — no dual-write of framework truth.
+Suite 253 pass at implementation; lint/typecheck/audit clean.
+
+#### Pre-merge review fixes execution — 2026-12-13
+
+Addressed owner review findings 1–5 on `feat/p3-memory-demo`: removed
+`includePending` (pending/quarantined never retrievable; `getMemory`
+added for governance inspection), killed-run retrieval denied, memory
+grants capped at 24 h in `createGrant`; consolidation requires approved
+source+target and persists caller (consolidator) authorship; governance
+transitions enforce state (approve←pending, promote←quarantined,
+de-flag←flagged), consume the approval action via `recordFinish`
+(one verdict = one step, outcome must be pending), and reject killed
+caller runs except quarantine; denial receipts now written only after
+`writeGate`/grant preflight; CLI surfaces memory error prefixes and the
+usage header includes `memory`. Suite 249+ tests green (see gates at
+commit). G3 remains open per review (entry-gate items unchanged).
+
 #### Demo physical-crash execution — 2026-12-13
 
 Lab harness `research/pi/probes/p3-crash-golden/demo-crash.ts` (not a CI
@@ -5197,9 +5272,9 @@ Raw-adapter harness still bypasses the ext4 workspace proof.
 #### Repeated-golden baseline execution — 2026-12-13
 
 `bun run baseline` (`tests/evals/p3-baseline.ts`, not a CI gate): 3 reps
-each of small/standard/greenfield/demo asserting stable outcome +
-dispatch counts. Result: medians 25/25/25/24 ms (demo added later:
-[24,24,25]), failedAttempts 0, interventionsPerRun 0/1/1/1, cost
+each of small/standard/greenfield/demo/demo-memory asserting stable
+outcome + dispatch counts. Result: medians 26/25/26/23/26 ms,
+failedAttempts 0, interventionsPerRun 0/1/1/1/1, cost
 `unpriced-synthetic` (explicit, never free). These are fixture wall
 times on this host, a starting baseline only; G3 repeat evidence with
 real durations/costs remains pending.

@@ -6,14 +6,28 @@ import { checkFrameworkInstallation } from "./framework.ts";
 import { recoverDirectDomain } from "./runner-direct.ts";
 import { getRunStatus, initRun, recordRunTransition } from "./runs.ts";
 import {
+	approveMemory,
 	auditUnresolvedDomains,
+	claimTask,
+	completeTask,
+	consolidateMemory,
+	createTask,
+	deFlagMemory,
 	engageKill,
 	getKillStatus,
 	type KillInput,
+	listTasks,
+	type MemoryClassification,
+	memoryBlastRadius,
 	openExistingDb,
 	prepareKillReset,
+	promoteMemory,
+	quarantineMemory,
 	resetKill,
+	retrieveMemory,
+	type TaskRole,
 	type WriteContext,
+	writeMemory,
 } from "./store.ts";
 
 class CliError extends Error {}
@@ -24,6 +38,7 @@ const safeErrors = new Set([
 	"Store requires explicit host migration to current schema",
 	"No such run; init first",
 	"No such database; recovery requires an existing store",
+	"No such database; command requires an existing store",
 	"No such registered run; init first",
 	"Run already exists; start a new run ID",
 	"A phase is still running; close it first",
@@ -78,6 +93,19 @@ async function main(): Promise<void> {
 				domain: { type: "string" },
 				"cgroup-parent": { type: "string" },
 				"controller-gone": { type: "boolean" },
+				record: { type: "string" },
+				classification: { type: "string" },
+				body: { type: "string" },
+				"approval-action": { type: "string" },
+				"from-record": { type: "string" },
+				"into-record": { type: "string" },
+				task: { type: "string" },
+				kind: { type: "string" },
+				role: { type: "string" },
+				"depends-on": { type: "string", multiple: true },
+				"max-parallel": { type: "string" },
+				"max-records": { type: "string" },
+				"max-bytes": { type: "string" },
 			},
 		});
 	} catch {
@@ -96,8 +124,11 @@ async function main(): Promise<void> {
 			"kill",
 			"audit",
 			"recover",
+			"memory",
+			"task",
 		].includes(cmd) ||
-		positionals.length > (cmd === "kill" ? 2 : 1)
+		positionals.length >
+			(cmd === "kill" || cmd === "memory" || cmd === "task" ? 2 : 1)
 	)
 		throw new CliError("Unknown command; run loom help");
 	command = cmd;
@@ -107,6 +138,29 @@ async function main(): Promise<void> {
 		!["engage", "status", "plan-reset", "reset"].includes(killOperation ?? "")
 	)
 		throw new CliError("kill requires engage, status, plan-reset or reset");
+	const memoryOperation = positionals[1];
+	if (
+		cmd === "memory" &&
+		![
+			"retrieve",
+			"write",
+			"approve",
+			"quarantine",
+			"de-flag",
+			"consolidate",
+			"blast-radius",
+			"promote",
+		].includes(memoryOperation ?? "")
+	)
+		throw new CliError(
+			"memory requires retrieve, write, approve, quarantine, de-flag, consolidate, blast-radius or promote",
+		);
+	const taskOperation = positionals[1];
+	if (
+		cmd === "task" &&
+		!["create", "claim", "complete", "list"].includes(taskOperation ?? "")
+	)
+		throw new CliError("task requires create, claim, complete or list");
 	const allowed: Record<string, readonly string[]> = {
 		help: ["help", "json"],
 		init: [
@@ -139,6 +193,50 @@ async function main(): Promise<void> {
 		status: ["db", "run", "json"],
 		audit: ["db", "json"],
 		recover: ["db", "domain", "cgroup-parent", "controller-gone", "json"],
+		memory: [
+			"db",
+			"run",
+			"thread",
+			"workspace",
+			"owner",
+			"epoch",
+			"scope",
+			"json",
+			...(memoryOperation === "write"
+				? ["record", "classification", "body", "evidence"]
+				: []),
+			...(["approve", "quarantine", "de-flag", "promote"].includes(
+				memoryOperation ?? "",
+			)
+				? ["record", "approval-action", "evidence"]
+				: []),
+			...(memoryOperation === "consolidate"
+				? ["record", "from-record", "into-record", "body", "evidence"]
+				: []),
+			...(memoryOperation === "retrieve" ? ["max-records", "max-bytes"] : []),
+			...(memoryOperation === "blast-radius" ? ["record"] : []),
+		],
+		task:
+			taskOperation === "list"
+				? ["db", "run", "json"]
+				: [
+						"db",
+						"run",
+						"thread",
+						"workspace",
+						"owner",
+						"epoch",
+						"json",
+						...(taskOperation === "create"
+							? ["task", "kind", "role", "depends-on"]
+							: []),
+						...(taskOperation === "claim"
+							? ["task", "max-parallel", "actor"]
+							: []),
+						...(taskOperation === "complete"
+							? ["task", "evidence", "actor"]
+							: []),
+					],
 		"check-framework": ["framework-root", "skills-root", "json"],
 		kill: [
 			"db",
@@ -209,10 +307,12 @@ async function main(): Promise<void> {
 					"kill",
 					"audit",
 					"recover",
+					"memory",
+					"task",
 				],
 				syntheticOnly: true,
 			},
-			"usage: loom <init|record|status|check-framework|kill|audit|recover> [--json]\ninit/record require --db --run --thread --workspace --owner --epoch and a host-prepared live lease.\ninit: --runbook NAME --goal TEXT --skills-root PATH [--framework-root PATH] [--scale small|standard|greenfield|e2e]\nrecord: --phase NAME --status running|committed|failed|interrupted --resume POINT [--evidence REF ...]\nstatus: --db PATH --run ID (read-only); audit: --db PATH (read-only unresolved-domain audit); check-framework: --skills-root PATH [--framework-root PATH]\nkill <status|plan-reset|engage|reset>: --db PATH --scope global|run:ID\nengage/reset require --synthetic --actor human:ID --reason TEXT --evidence REF; reset also --snapshot HASH --cleanup-evidence REF\nrecover: --db PATH --domain ID --cgroup-parent PATH [--controller-gone] (stop-only direct-domain recovery; supervisor-attested)",
+			"usage: loom <init|record|status|check-framework|kill|audit|recover|memory|task> [--json]\ninit/record require --db --run --thread --workspace --owner --epoch and a host-prepared live lease.\ninit: --runbook NAME --goal TEXT --skills-root PATH [--framework-root PATH] [--scale small|standard|greenfield|e2e]\nrecord: --phase NAME --status running|committed|failed|interrupted --resume POINT [--evidence REF ...]\nstatus: --db PATH --run ID (read-only); audit: --db PATH (read-only unresolved-domain audit); check-framework: --skills-root PATH [--framework-root PATH]\nkill <status|plan-reset|engage|reset>: --db PATH --scope global|run:ID\nengage/reset require --synthetic --actor human:ID --reason TEXT --evidence REF; reset also --snapshot HASH --cleanup-evidence REF\nrecover: --db PATH --domain ID --cgroup-parent PATH [--controller-gone] (stop-only direct-domain recovery; supervisor-attested)\ntask <create|claim|complete|list>: --db PATH [--run ID --thread ID --workspace WS --owner OWNER --epoch N] [--task ID --kind KIND --role planner|developer|reviewer|worker --depends-on ID ... | --task ID --max-parallel N [--actor A] | --task ID --evidence REF [--actor A] | (list: --run ID)]\nmemory <write|retrieve|approve|quarantine|de-flag|consolidate|blast-radius|promote>: --db PATH --run ID --thread ID --workspace WS --owner OWNER --epoch N --scope SCOPE [--record ID --classification fact|instruction-bearing --body TEXT --evidence REF | --max-records N --max-bytes N | --record ID --approval-action ID --evidence REF | --record ID --from-record ID --into-record ID --body TEXT --evidence REF]",
 		);
 		return;
 	}
@@ -271,6 +371,183 @@ async function main(): Promise<void> {
 				},
 				`Recovery ${label(domainId)}: stopped=${result.stopped} failure=${result.failure ?? "none"} unresolved=${result.domain.unresolved}`,
 			);
+		} finally {
+			db.close();
+		}
+		return;
+	}
+	if (cmd === "task") {
+		if (!existsSync(dbPath))
+			throw new CliError(
+				"No such database; command requires an existing store",
+			);
+		if (taskOperation === "list") {
+			const runId = required("run");
+			const readDb = openExistingDb(dbPath, true);
+			try {
+				const tasks = listTasks(readDb, runId);
+				emit({ tasks }, `Tasks: ${tasks.length} in ${label(runId)}`);
+			} finally {
+				readDb.close();
+			}
+			return;
+		}
+		const ctx = context();
+		const db = openExistingDb(dbPath);
+		try {
+			if (taskOperation === "create") {
+				const role = values.role;
+				if (
+					role !== undefined &&
+					role !== "planner" &&
+					role !== "developer" &&
+					role !== "reviewer" &&
+					role !== "worker"
+				)
+					throw new CliError(
+						"--role must be planner, developer, reviewer or worker",
+					);
+				const result = createTask(db, ctx, {
+					taskId: required("task"),
+					kind: required("kind"),
+					...(role ? { role: role as TaskRole } : {}),
+					...(values["depends-on"]?.length
+						? { dependsOn: values["depends-on"] }
+						: {}),
+				});
+				emit(
+					result,
+					`Task ${label(result.taskId)}: ${result.state} (${result.role})`,
+				);
+			} else if (taskOperation === "claim") {
+				const raw = required("max-parallel");
+				const maxParallel = Number(raw);
+				if (!Number.isSafeInteger(maxParallel) || maxParallel < 1)
+					throw new CliError("--max-parallel requires a positive integer");
+				const result = claimTask(db, ctx, {
+					taskId: required("task"),
+					maxParallel,
+					...(values.actor ? { actor: values.actor } : {}),
+				});
+				emit(result, `Task ${label(result.taskId)} claimed: ${result.state}`);
+			} else {
+				const evidence = values.evidence?.[0];
+				if (!evidence) throw new CliError("--evidence is required");
+				const result = completeTask(db, ctx, {
+					taskId: required("task"),
+					evidenceRef: evidence,
+					...(values.actor ? { actor: values.actor } : {}),
+				});
+				emit(result, `Task ${label(result.taskId)} completed`);
+			}
+		} finally {
+			db.close();
+		}
+		return;
+	}
+	if (cmd === "memory") {
+		if (!existsSync(dbPath))
+			throw new CliError(
+				"No such database; command requires an existing store",
+			);
+		if (memoryOperation === "blast-radius") {
+			const recordId = required("record");
+			const readDb = openExistingDb(dbPath, true);
+			try {
+				const readers = memoryBlastRadius(readDb, recordId);
+				emit(
+					{ recordId, readers },
+					`Blast radius ${label(recordId)}: ${readers.length} reader(s)`,
+				);
+			} finally {
+				readDb.close();
+			}
+			return;
+		}
+		const ctx = context();
+		const intArg = (name: "max-records" | "max-bytes") => {
+			const raw = values[name];
+			if (raw === undefined) return undefined;
+			const n = Number(raw);
+			if (!Number.isSafeInteger(n) || n < 1)
+				throw new CliError(`--${name} requires a positive integer`);
+			return n;
+		};
+		const db = openExistingDb(dbPath);
+		try {
+			if (
+				["approve", "quarantine", "de-flag", "promote"].includes(
+					memoryOperation ?? "",
+				)
+			) {
+				const provenance = values.evidence?.[0];
+				if (!provenance) throw new CliError("--evidence is required");
+				const fn =
+					memoryOperation === "approve"
+						? approveMemory
+						: memoryOperation === "quarantine"
+							? quarantineMemory
+							: memoryOperation === "promote"
+								? promoteMemory
+								: deFlagMemory;
+				const result = fn(db, ctx, {
+					recordId: required("record"),
+					approvalActionId: required("approval-action"),
+					evidenceRef: provenance,
+				});
+				emit(
+					result,
+					`Memory ${label(result.recordId)}: ${result.status} instructionBearing=${result.instructionBearing}`,
+				);
+			} else if (memoryOperation === "consolidate") {
+				const provenance = values.evidence?.[0];
+				if (!provenance) throw new CliError("--evidence is required");
+				const result = consolidateMemory(db, ctx, {
+					recordId: required("record"),
+					fromRecordId: required("from-record"),
+					intoRecordId: required("into-record"),
+					body: required("body"),
+					provenanceEvidenceRef: provenance,
+				});
+				emit(
+					result,
+					`Memory consolidated ${label(result.recordId)} (${result.scope}, ${result.status})`,
+				);
+			} else if (memoryOperation === "write") {
+				const classification = required("classification");
+				if (
+					classification !== "fact" &&
+					classification !== "instruction-bearing"
+				)
+					throw new CliError(
+						"--classification must be fact or instruction-bearing",
+					);
+				const provenance = values.evidence?.[0];
+				if (!provenance) throw new CliError("--evidence is required");
+				const result = writeMemory(db, ctx, {
+					recordId: required("record"),
+					scope: required("scope"),
+					classification: classification as MemoryClassification,
+					body: required("body"),
+					provenanceEvidenceRef: provenance,
+				});
+				emit(
+					result,
+					`Memory ${label(result.recordId)} written (${result.scope}, ${result.status})`,
+				);
+			} else {
+				const maxRecords = intArg("max-records");
+				const maxBytes = intArg("max-bytes");
+				const records = retrieveMemory(db, ctx, {
+					scope: required("scope"),
+					...(maxRecords !== undefined ? { maxRecords } : {}),
+					...(maxBytes !== undefined ? { maxBytes } : {}),
+				});
+				emit(
+					{ records },
+					`Memory: ${records.length} record(s) in ${label(required("scope"))}`,
+				);
+			}
 		} finally {
 			db.close();
 		}
@@ -439,12 +716,28 @@ async function main(): Promise<void> {
 	}
 }
 
+const memoryErrorPrefixes = [
+	"Memory write denied:",
+	"Memory retrieval",
+	"Memory scope mismatch",
+	"Memory org",
+	"Memory cross-run",
+	"Memory governance",
+	"Memory consolidation",
+	"Memory body exceeds",
+	"Memory record is",
+	"Memory grant lifetime",
+	"Invalid memory",
+];
+
 try {
 	await main();
 } catch (error) {
 	const reason =
 		error instanceof CliError ||
-		(error instanceof Error && safeErrors.has(error.message))
+		(error instanceof Error &&
+			(safeErrors.has(error.message) ||
+				memoryErrorPrefixes.some((p) => error.message.startsWith(p))))
 			? error.message
 			: "Operation failed; check inputs/current schema/live lease and reconcile history with trusted host APIs";
 	console.error(

@@ -582,6 +582,63 @@ const memorySql = `
 		.join("")}
 `;
 
+const tasksSql = `
+  CREATE TABLE tasks (
+    task_id TEXT PRIMARY KEY NOT NULL CHECK (length(trim(task_id)) > 0),
+    run_id TEXT NOT NULL REFERENCES runs(run_id),
+    thread_id TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+  );
+  CREATE TABLE task_dependencies (
+    task_id TEXT NOT NULL REFERENCES tasks(task_id),
+    depends_on_task_id TEXT NOT NULL REFERENCES tasks(task_id),
+    PRIMARY KEY (task_id, depends_on_task_id),
+    CHECK (task_id != depends_on_task_id)
+  );
+  CREATE TABLE task_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    task_id TEXT NOT NULL REFERENCES tasks(task_id),
+    kind TEXT NOT NULL CHECK (kind IN ('created', 'completed')),
+    actor TEXT NOT NULL,
+    evidence_ref TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+  );
+  CREATE INDEX idx_tasks_run ON tasks(run_id, task_id);
+  CREATE INDEX idx_task_events_task ON task_events(task_id, id);
+  ${["tasks", "task_dependencies", "task_events"]
+		.map(
+			(table) => `
+    CREATE TRIGGER ${table}_no_update BEFORE UPDATE ON ${table} BEGIN
+      SELECT RAISE(ABORT, 'task history is append-only');
+    END;
+    CREATE TRIGGER ${table}_no_delete BEFORE DELETE ON ${table} BEGIN
+      SELECT RAISE(ABORT, 'task history is append-only');
+    END;
+  `,
+		)
+		.join("")}
+`;
+
+const rolesSql = `
+  ALTER TABLE tasks ADD COLUMN role TEXT NOT NULL DEFAULT 'worker'
+    CHECK (role IN ('planner', 'developer', 'reviewer', 'worker'));
+  CREATE TABLE task_claims (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    task_id TEXT NOT NULL REFERENCES tasks(task_id),
+    actor TEXT NOT NULL,
+    evidence_ref TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+  );
+  CREATE INDEX idx_task_claims_task ON task_claims(task_id, id);
+  CREATE TRIGGER task_claims_no_update BEFORE UPDATE ON task_claims BEGIN
+    SELECT RAISE(ABORT, 'task history is append-only');
+  END;
+  CREATE TRIGGER task_claims_no_delete BEFORE DELETE ON task_claims BEGIN
+    SELECT RAISE(ABORT, 'task history is append-only');
+  END;
+`;
+
 function schemaSignature(db: Database): string {
 	return JSON.stringify(
 		db
@@ -619,6 +676,10 @@ const supportedSchemas = (() => {
 		db.exec(domainsV2Sql);
 		const v7 = schemaSignature(db);
 		db.exec(memorySql);
+		const v8 = schemaSignature(db);
+		db.exec(tasksSql);
+		const v9 = schemaSignature(db);
+		db.exec(rolesSql);
 		return {
 			empty,
 			legacy,
@@ -628,6 +689,8 @@ const supportedSchemas = (() => {
 			v5,
 			v6,
 			v7,
+			v8,
+			v9,
 			current: schemaSignature(db),
 		};
 	} finally {
@@ -637,7 +700,18 @@ const supportedSchemas = (() => {
 
 function schemaKind(
 	db: Database,
-): "empty" | "legacy" | "v2" | "v3" | "v4" | "v5" | "v6" | "v7" | "current" {
+):
+	| "empty"
+	| "legacy"
+	| "v2"
+	| "v3"
+	| "v4"
+	| "v5"
+	| "v6"
+	| "v7"
+	| "v8"
+	| "v9"
+	| "current" {
 	const version = db
 		.query<{ user_version: number }, []>("PRAGMA user_version")
 		.get()?.user_version;
@@ -651,7 +725,9 @@ function schemaKind(
 		(version === 5 && signature === supportedSchemas.v5) ||
 		(version === 6 && signature === supportedSchemas.v6) ||
 		(version === 7 && signature === supportedSchemas.v7) ||
-		(version === 8 && signature === supportedSchemas.current)
+		(version === 8 && signature === supportedSchemas.v8) ||
+		(version === 9 && signature === supportedSchemas.v9) ||
+		(version === 10 && signature === supportedSchemas.current)
 	) {
 		const rows = db
 			.query<{ version: number; applied_at: string }, []>(
@@ -679,7 +755,11 @@ function schemaKind(
 								? "v6"
 								: version === 7
 									? "v7"
-									: "current";
+									: version === 8
+										? "v8"
+										: version === 9
+											? "v9"
+											: "current";
 	}
 	throw new Error("Unsupported Loom schema; database left unchanged");
 }
@@ -744,23 +824,37 @@ export function initSchema(db: Database): void {
 					`INSERT INTO schema_migrations (version, applied_at) VALUES (5, strftime('%Y-%m-%dT%H:%M:%fZ','now'));`,
 				);
 			}
-			if (kind !== "v6" && kind !== "v7") {
+			if (!["v6", "v7", "v8", "v9"].includes(kind)) {
 				db.exec(domainsSql);
 				db.exec(`INSERT INTO schema_migrations (version, applied_at)
         VALUES (6, strftime('%Y-%m-%dT%H:%M:%fZ','now'));`);
 			}
-			if (kind !== "v7") {
+			if (!["v7", "v8", "v9"].includes(kind)) {
 				db.exec(domainsV2Sql);
 				db.exec(`
       INSERT INTO schema_migrations (version, applied_at)
       VALUES (7, strftime('%Y-%m-%dT%H:%M:%fZ','now'));
     `);
 			}
-			db.exec(memorySql);
-			db.exec(`
+			if (!["v8", "v9"].includes(kind)) {
+				db.exec(memorySql);
+				db.exec(`
       INSERT INTO schema_migrations (version, applied_at)
       VALUES (8, strftime('%Y-%m-%dT%H:%M:%fZ','now'));
-      PRAGMA user_version = 8;
+    `);
+			}
+			if (kind !== "v9") {
+				db.exec(tasksSql);
+				db.exec(`
+      INSERT INTO schema_migrations (version, applied_at)
+      VALUES (9, strftime('%Y-%m-%dT%H:%M:%fZ','now'));
+    `);
+			}
+			db.exec(rolesSql);
+			db.exec(`
+      INSERT INTO schema_migrations (version, applied_at)
+      VALUES (10, strftime('%Y-%m-%dT%H:%M:%fZ','now'));
+      PRAGMA user_version = 10;
     `);
 			const violations = db.query("PRAGMA foreign_key_check").all();
 			if (violations.length > 0)
@@ -1722,6 +1816,11 @@ export function createGrant(
 	checkedText(args.tool, "grant tool");
 	checkedText(args.pattern, "grant pattern", 4096);
 	checkedTime(args.expiresAt);
+	if (
+		args.tool.startsWith("memory:") &&
+		args.expiresAt > Date.now() + 86_400_000
+	)
+		throw new Error("Memory grant lifetime exceeds the 24h bound");
 	checkActor(args.actor);
 	if (!args.actor.startsWith("human:") && args.actor !== "system:supervisor")
 		throw new Error("Grant mint requires trusted supervisor");
@@ -3745,6 +3844,7 @@ function requireHumanVerdict(
 	if (
 		!action ||
 		action.decision !== "allowed" ||
+		action.outcome !== "pending" ||
 		!action.actor.startsWith("human:")
 	)
 		throw new Error("Memory governance requires a human allowed verdict");
@@ -3850,18 +3950,31 @@ export function writeMemory(
 		throw new Error(
 			"Invalid memory provenance: trace:action reference must name an existing action",
 		);
-	for (const [name, re] of SECRET_PATTERNS) {
-		if (re.test(body)) {
-			const insertDenial = () =>
-				db
-					.query(
-						"INSERT INTO memory_denials (run_id, thread_id, scope_key, pattern_class, evidence_ref) VALUES (?,?,?,?,?)",
-					)
-					.run(ctx.runId, ctx.threadId, args.scope, name, provenance);
-			if (db.inTransaction) insertDenial();
-			else db.transaction(insertDenial).immediate();
-			throw new Error(`Memory write denied: secret-shaped (${name})`);
-		}
+	// Preflight (lease/kill/grant) before any denial receipt is written:
+	// killed or expired-lease callers must not append memory_denials.
+	const preflight = () => {
+		writeGate(db, ctx);
+		if (
+			type === "org" &&
+			!memoryGrantValid(db, ctx, "memory:write", args.scope)
+		)
+			throw new Error(
+				"Memory org write requires an unexpired memory:write grant for the scope",
+			);
+	};
+	if (db.inTransaction) preflight();
+	else db.transaction(preflight).immediate();
+	const secret = SECRET_PATTERNS.find(([, re]) => re.test(body));
+	if (secret) {
+		const insertDenial = () =>
+			db
+				.query(
+					"INSERT INTO memory_denials (run_id, thread_id, scope_key, pattern_class, evidence_ref) VALUES (?,?,?,?,?)",
+				)
+				.run(ctx.runId, ctx.threadId, args.scope, secret[0], provenance);
+		if (db.inTransaction) insertDenial();
+		else db.transaction(insertDenial).immediate();
+		throw new Error(`Memory write denied: secret-shaped (${secret[0]})`);
 	}
 	const instructionBearing =
 		args.classification === "instruction-bearing" || INSTRUCTION_RE.test(body);
@@ -3912,13 +4025,34 @@ function governanceTransition(
 	const recordId = checkedText(args.recordId, "memory record ID", 128);
 	checkWriteContext(ctx);
 	const run = () => {
+		if (kind !== "quarantined" && isKilled(db, ctx.runId))
+			throw new Error("Memory governance denied: killed");
 		const actor = requireHumanVerdict(db, ctx, args.approvalActionId);
 		const row = readMemoryRow(db, recordId);
 		if (!row) throw new Error("No such memory record");
+		const current = memoryStatus(db, row);
+		if (kind === "approved" && current.status !== "pending")
+			throw new Error("Memory record is not pending");
+		if (kind === "promoted-back" && current.status !== "quarantined")
+			throw new Error("Memory record is not quarantined");
+		if (kind === "quarantined" && current.status === "quarantined")
+			throw new Error("Memory record is already quarantined");
+		if (kind === "de-flagged" && !current.instructionBearing)
+			throw new Error("Memory record is not instruction-bearing");
 		const evidenceRef = checkedEvidence(args.evidenceRef);
 		db.query(
 			"INSERT INTO memory_transitions (record_id, kind, actor, evidence_ref) VALUES (?,?,?,?)",
 		).run(recordId, kind, actor, evidenceRef);
+		// Consume the approval action: one verdict authorizes exactly one
+		// governance step and cannot be replayed across records.
+		recordFinish(db, {
+			runId: ctx.runId,
+			threadId: ctx.threadId,
+			actionId: args.approvalActionId,
+			actor: "system:memory",
+			outcome: "completed",
+			evidenceRef: evidenceRef ?? args.evidenceRef,
+		});
 		return memoryView(db, row);
 	};
 	// Governance is gated on the caller's human verdict, never on the
@@ -3950,6 +4084,15 @@ export function deFlagMemory(
 	return governanceTransition(db, ctx, "de-flagged", args);
 }
 
+/** Human promotion back from quarantine (false alarm); history retained. */
+export function promoteMemory(
+	db: Database,
+	ctx: WriteContext,
+	args: { recordId: string; approvalActionId: string; evidenceRef: string },
+): MemoryRecordView {
+	return governanceTransition(db, ctx, "promoted-back", args);
+}
+
 export function retrieveMemory(
 	db: Database,
 	ctx: WriteContext,
@@ -3957,11 +4100,12 @@ export function retrieveMemory(
 		scope: string;
 		maxRecords?: number;
 		maxBytes?: number;
-		includePending?: boolean;
 	},
 ): MemoryRecordView[] {
-	checkFields(args, ["scope", "maxRecords", "maxBytes", "includePending"]);
+	checkFields(args, ["scope", "maxRecords", "maxBytes"]);
 	checkWriteContext(ctx);
+	if (isKilled(db, ctx.runId))
+		throw new Error("Memory retrieval denied: killed");
 	const { type, id } = parseMemoryScope(args.scope);
 	const maxRecords = args.maxRecords ?? MEMORY_RETRIEVE_DEFAULT_RECORDS;
 	const maxBytes = args.maxBytes ?? MEMORY_RETRIEVE_DEFAULT_BYTES;
@@ -4000,11 +4144,7 @@ export function retrieveMemory(
 		.all(type, id)
 		.filter((row) => type !== "thread" || row.runId === ctx.runId)
 		.map((row) => memoryView(db, row))
-		.filter(
-			(view) =>
-				view.status === "approved" ||
-				(args.includePending === true && view.status === "pending"),
-		);
+		.filter((view) => view.status === "approved");
 	const totalBytes = rows.reduce(
 		(sum, r) => sum + Buffer.byteLength(r.body, "utf8"),
 		0,
@@ -4029,4 +4169,432 @@ export function retrieveMemory(
 		else db.transaction(insertReceipt).immediate();
 	}
 	return rows;
+}
+
+/**
+ * Governed consolidation (ADR-032/R-24): merge/narrow only. The new record
+ * stays in the target's exact scope (no elevation), classification flags
+ * propagate (instruction-bearing if either source is flagged, never
+ * de-flagged by consolidation), and the consolidator identity is the
+ * caller lease owner. Org targets additionally need a memory:write grant.
+ */
+export function consolidateMemory(
+	db: Database,
+	ctx: WriteContext,
+	args: {
+		recordId: string;
+		fromRecordId: string;
+		intoRecordId: string;
+		body: string;
+		provenanceEvidenceRef: string;
+	},
+): MemoryRecordView {
+	checkFields(args, [
+		"recordId",
+		"fromRecordId",
+		"intoRecordId",
+		"body",
+		"provenanceEvidenceRef",
+	]);
+	checkWriteContext(ctx);
+	if (ctx.owner !== "consolidator")
+		throw new Error(
+			"Memory consolidation requires the consolidator actor (lease owner)",
+		);
+	const recordId = checkedText(args.recordId, "memory record ID", 128);
+	const provenance = checkedEvidence(args.provenanceEvidenceRef);
+	const pm = /^trace:action:([^/\s]+)\/([^/\s]+)\/(\S+)$/.exec(
+		provenance ?? "",
+	);
+	if (
+		!pm ||
+		!getAction(db, { runId: pm[1]!, threadId: pm[2]!, actionId: pm[3]! })
+	)
+		throw new Error(
+			"Invalid memory provenance: trace:action reference must name an existing action",
+		);
+	if (
+		typeof args.body !== "string" ||
+		Buffer.byteLength(args.body, "utf8") > MEMORY_BODY_MAX
+	)
+		throw new Error("Memory body exceeds the 8192 byte bound");
+	const from = readMemoryRow(db, args.fromRecordId);
+	const into = readMemoryRow(db, args.intoRecordId);
+	if (!from || !into) throw new Error("No such memory record");
+	const scopeKeyOf = (r: MemoryRow) => `${r.scopeType}:${r.scopeId}`;
+	if (from.scopeType !== into.scopeType || from.scopeId !== into.scopeId)
+		throw new Error("Memory consolidation cannot change scope (no elevation)");
+	if (
+		memoryStatus(db, from).status !== "approved" ||
+		memoryStatus(db, into).status !== "approved"
+	)
+		throw new Error(
+			"Memory consolidation requires approved source and target records",
+		);
+	const preflight = () => {
+		writeGate(db, ctx);
+		if (
+			into.scopeType === "org" &&
+			!memoryGrantValid(db, ctx, "memory:write", scopeKeyOf(into))
+		)
+			throw new Error(
+				"Memory org write requires an unexpired memory:write grant for the scope",
+			);
+	};
+	if (db.inTransaction) preflight();
+	else db.transaction(preflight).immediate();
+	const secret = SECRET_PATTERNS.find(([, re]) => re.test(args.body));
+	if (secret) {
+		const insertDenial = () =>
+			db
+				.query(
+					"INSERT INTO memory_denials (run_id, thread_id, scope_key, pattern_class, evidence_ref) VALUES (?,?,?,?,?)",
+				)
+				.run(ctx.runId, ctx.threadId, scopeKeyOf(into), secret[0], provenance);
+		if (db.inTransaction) insertDenial();
+		else db.transaction(insertDenial).immediate();
+		throw new Error(`Memory write denied: secret-shaped (${secret[0]})`);
+	}
+	const run = () => {
+		writeGate(db, ctx);
+		const flagged =
+			memoryStatus(db, from).instructionBearing ||
+			memoryStatus(db, into).instructionBearing ||
+			INSTRUCTION_RE.test(args.body);
+		const bodyHash = createHash("sha256").update(args.body).digest("hex");
+		db.query(
+			`INSERT INTO memory_records (record_id, run_id, thread_id, scope_type, scope_id,
+        classification, instruction_bearing, body, body_hash, provenance_evidence_ref)
+       VALUES (?,?,?,?,?,?,?,?,?,?)`,
+		).run(
+			recordId,
+			ctx.runId,
+			ctx.threadId,
+			into.scopeType,
+			into.scopeId,
+			flagged ? "instruction-bearing" : "fact",
+			flagged ? 1 : 0,
+			args.body,
+			bodyHash,
+			provenance,
+		);
+		db.query(
+			"INSERT INTO memory_transitions (record_id, kind, actor, evidence_ref) VALUES (?,?,?,?)",
+		).run(recordId, "created", "agent:consolidator", provenance);
+		const row = readMemoryRow(db, recordId);
+		if (!row) throw new Error("Failed to persist consolidated memory");
+		return memoryView(db, row);
+	};
+	return db.inTransaction ? run() : db.transaction(run).immediate();
+}
+
+export interface MemoryBlastRadiusEntry {
+	readerRunId: string;
+	readerThreadId: string;
+	receiptCount: number;
+}
+
+/** Exposure trail for a record: every reader logged in read receipts
+ * (ADR-032/R-24 blast-radius review after quarantine). Read-only. */
+export function memoryBlastRadius(
+	db: Database,
+	recordId: string,
+): MemoryBlastRadiusEntry[] {
+	checkedText(recordId, "memory record ID", 128);
+	return db
+		.query<MemoryBlastRadiusEntry, [string]>(
+			`SELECT reader_run_id AS readerRunId, reader_thread_id AS readerThreadId,
+        count(*) AS receiptCount
+       FROM memory_read_receipts WHERE record_id=?
+       GROUP BY reader_run_id, reader_thread_id
+       ORDER BY reader_run_id, reader_thread_id`,
+		)
+		.all(recordId);
+}
+
+/** Single-record governance inspection (any status). Retrieval lists never
+ * expose pending/quarantined records; this is the inspect path. */
+export function getMemory(
+	db: Database,
+	recordId: string,
+): MemoryRecordView | null {
+	checkedText(recordId, "memory record ID", 128);
+	const row = readMemoryRow(db, recordId);
+	return row ? memoryView(db, row) : null;
+}
+
+// --- Task graph (P3 ordered work 1-3) ---------------------------------------
+
+export type TaskState = "pending" | "ready" | "running" | "completed";
+export type TaskRole = "planner" | "developer" | "reviewer" | "worker";
+
+export interface TaskView {
+	taskId: string;
+	runId: string;
+	threadId: string;
+	kind: string;
+	role: TaskRole;
+	dependsOn: string[];
+	state: TaskState;
+}
+
+interface TaskRow {
+	taskId: string;
+	runId: string;
+	threadId: string;
+	kind: string;
+	role: TaskRole;
+}
+
+const TASK_ROLES: readonly TaskRole[] = [
+	"planner",
+	"developer",
+	"reviewer",
+	"worker",
+];
+const TASK_MAX_DEPTH = 8;
+const TASK_MAX_FANOUT = 16;
+
+function taskClaimActor(db: Database, taskId: string): string | null {
+	return (
+		db
+			.query<{ actor: string }, [string]>(
+				"SELECT actor FROM task_claims WHERE task_id=? ORDER BY id DESC LIMIT 1",
+			)
+			.get(taskId)?.actor ?? null
+	);
+}
+
+function taskDepth(
+	db: Database,
+	taskId: string,
+	seen = new Set<string>(),
+): number {
+	if (seen.has(taskId)) return 1;
+	seen.add(taskId);
+	const deps = db
+		.query<{ dependsOnTaskId: string }, [string]>(
+			"SELECT depends_on_task_id AS dependsOnTaskId FROM task_dependencies WHERE task_id=?",
+		)
+		.all(taskId)
+		.map((d) => d.dependsOnTaskId);
+	if (deps.length === 0) return 1;
+	return 1 + Math.max(...deps.map((d) => taskDepth(db, d, seen)));
+}
+
+function taskCompleted(db: Database, taskId: string): boolean {
+	return (
+		(db
+			.query<{ n: number }, [string]>(
+				"SELECT count(*) AS n FROM task_events WHERE task_id=? AND kind='completed'",
+			)
+			.get(taskId)?.n ?? 0) > 0
+	);
+}
+
+function taskView(db: Database, row: TaskRow): TaskView {
+	const dependsOn = db
+		.query<{ dependsOnTaskId: string }, [string]>(
+			"SELECT depends_on_task_id AS dependsOnTaskId FROM task_dependencies WHERE task_id=? ORDER BY depends_on_task_id",
+		)
+		.all(row.taskId)
+		.map((d) => d.dependsOnTaskId);
+	const completed = taskCompleted(db, row.taskId);
+	const state: TaskState = completed
+		? "completed"
+		: taskClaimActor(db, row.taskId)
+			? "running"
+			: dependsOn.every((d) => taskCompleted(db, d))
+				? "ready"
+				: "pending";
+	return { ...row, dependsOn, state };
+}
+
+export function createTask(
+	db: Database,
+	ctx: WriteContext,
+	args: { taskId: string; kind: string; dependsOn?: string[]; role?: TaskRole },
+): TaskView {
+	checkFields(args, ["taskId", "kind", "dependsOn", "role"]);
+	checkWriteContext(ctx);
+	const taskId = checkedText(args.taskId, "task ID", 128);
+	const kind = checkedText(args.kind, "task kind", 128);
+	const role: TaskRole = args.role ?? "worker";
+	if (!TASK_ROLES.includes(role)) throw new Error("Invalid task role");
+	const dependsOn = [...new Set(args.dependsOn ?? [])];
+	for (const dep of dependsOn) {
+		checkedText(dep, "task dependency", 128);
+		if (dep === taskId) throw new Error("Task cannot depend on itself");
+	}
+	const run = () => {
+		writeGate(db, ctx);
+		for (const dep of dependsOn) {
+			const depRow = db
+				.query<{ runId: string }, [string]>(
+					"SELECT run_id AS runId FROM tasks WHERE task_id=?",
+				)
+				.get(dep);
+			if (!depRow || depRow.runId !== ctx.runId)
+				throw new Error(`Unknown dependency task: ${dep}`);
+			const dependents = db
+				.query<{ n: number }, [string]>(
+					"SELECT count(*) AS n FROM task_dependencies WHERE depends_on_task_id=?",
+				)
+				.get(dep);
+			if ((dependents?.n ?? 0) >= TASK_MAX_FANOUT)
+				throw new Error(
+					`Task fan-out bound exceeded: ${dep} already has ${TASK_MAX_FANOUT} dependents`,
+				);
+		}
+		const depth =
+			dependsOn.length === 0
+				? 1
+				: 1 + Math.max(...dependsOn.map((d) => taskDepth(db, d)));
+		if (depth > TASK_MAX_DEPTH)
+			throw new Error(
+				`Task depth bound exceeded: depth ${depth} > ${TASK_MAX_DEPTH}`,
+			);
+		db.query(
+			"INSERT INTO tasks (task_id, run_id, thread_id, kind, role) VALUES (?,?,?,?,?)",
+		).run(taskId, ctx.runId, ctx.threadId, kind, role);
+		for (const dep of dependsOn)
+			db.query(
+				"INSERT INTO task_dependencies (task_id, depends_on_task_id) VALUES (?,?)",
+			).run(taskId, dep);
+		db.query(
+			"INSERT INTO task_events (task_id, kind, actor, evidence_ref) VALUES (?,?,?,?)",
+		).run(
+			taskId,
+			"created",
+			`agent:${ctx.owner}`,
+			`trace:task-created:${taskId}`,
+		);
+		const row = db
+			.query<TaskRow, [string]>(
+				"SELECT task_id AS taskId, run_id AS runId, thread_id AS threadId, kind, role FROM tasks WHERE task_id=?",
+			)
+			.get(taskId);
+		if (!row) throw new Error("Failed to persist task");
+		return taskView(db, row);
+	};
+	return db.inTransaction ? run() : db.transaction(run).immediate();
+}
+
+export function claimTask(
+	db: Database,
+	ctx: WriteContext,
+	args: { taskId: string; maxParallel: number; actor?: string },
+): TaskView {
+	checkFields(args, ["taskId", "maxParallel", "actor"]);
+	checkWriteContext(ctx);
+	const taskId = checkedText(args.taskId, "task ID", 128);
+	if (!Number.isSafeInteger(args.maxParallel) || args.maxParallel < 1)
+		throw new Error("maxParallel must be a positive integer");
+	const actor = args.actor ?? `agent:${ctx.owner}`;
+	checkActor(actor);
+	const run = () => {
+		writeGate(db, ctx);
+		const row = db
+			.query<TaskRow, [string]>(
+				"SELECT task_id AS taskId, run_id AS runId, thread_id AS threadId, kind, role FROM tasks WHERE task_id=?",
+			)
+			.get(taskId);
+		if (!row) throw new Error("No such task");
+		if (row.runId !== ctx.runId) throw new Error("Task belongs to another run");
+		const view = taskView(db, row);
+		if (view.state !== "ready")
+			throw new Error(
+				`Task is not ready to claim (state=${view.state}, dependencies incomplete)`,
+			);
+		const running = db
+			.query<{ n: number }, [string]>(
+				"SELECT count(*) AS n FROM tasks t WHERE t.run_id=? AND EXISTS (SELECT 1 FROM task_claims c WHERE c.task_id=t.task_id) AND NOT EXISTS (SELECT 1 FROM task_events e WHERE e.task_id=t.task_id AND e.kind='completed')",
+			)
+			.get(ctx.runId);
+		if ((running?.n ?? 0) >= args.maxParallel)
+			throw new Error(
+				`Parallelism bound exceeded: ${running?.n ?? 0} running >= maxParallel ${args.maxParallel}`,
+			);
+		db.query(
+			"INSERT INTO task_claims (task_id, actor, evidence_ref) VALUES (?,?,?)",
+		).run(taskId, actor, `trace:task-claim:${taskId}`);
+		return taskView(db, row);
+	};
+	return db.inTransaction ? run() : db.transaction(run).immediate();
+}
+
+export function completeTask(
+	db: Database,
+	ctx: WriteContext,
+	args: { taskId: string; evidenceRef: string; actor?: string },
+): TaskView {
+	checkFields(args, ["taskId", "evidenceRef", "actor"]);
+	checkWriteContext(ctx);
+	const taskId = checkedText(args.taskId, "task ID", 128);
+	const actor = args.actor ?? `agent:${ctx.owner}`;
+	checkActor(actor);
+	const run = () => {
+		writeGate(db, ctx);
+		const row = db
+			.query<TaskRow, [string]>(
+				"SELECT task_id AS taskId, run_id AS runId, thread_id AS threadId, kind, role FROM tasks WHERE task_id=?",
+			)
+			.get(taskId);
+		if (!row) throw new Error("No such task");
+		if (row.runId !== ctx.runId) throw new Error("Task belongs to another run");
+		if (taskCompleted(db, taskId)) throw new Error("Task already completed");
+		const deps = db
+			.query<{ dependsOnTaskId: string }, [string]>(
+				"SELECT depends_on_task_id AS dependsOnTaskId FROM task_dependencies WHERE task_id=?",
+			)
+			.all(taskId)
+			.map((d) => d.dependsOnTaskId);
+		if (!deps.every((d) => taskCompleted(db, d)))
+			throw new Error("Task dependencies incomplete");
+		const claimActor = taskClaimActor(db, taskId);
+		if (claimActor && claimActor !== actor)
+			throw new Error("Task was claimed by another actor");
+		if (row.role === "reviewer") {
+			const implementers = new Set(
+				deps.flatMap((d) =>
+					db
+						.query<{ actor: string }, [string]>(
+							"SELECT actor FROM task_events WHERE task_id=? AND kind='completed'",
+						)
+						.all(d)
+						.map((e) => e.actor),
+				),
+			);
+			if (implementers.has(actor))
+				throw new Error(
+					"Reviewer segregation: completer must differ from dependency implementers (same actor)",
+				);
+		}
+		const evidenceRef = checkedEvidence(args.evidenceRef);
+		db.query(
+			"INSERT INTO task_events (task_id, kind, actor, evidence_ref) VALUES (?,?,?,?)",
+		).run(taskId, "completed", actor, evidenceRef);
+		return taskView(db, row);
+	};
+	return db.inTransaction ? run() : db.transaction(run).immediate();
+}
+
+export function listTasks(db: Database, runId: string): TaskView[] {
+	checkScope(runId);
+	const rows = db
+		.query<TaskRow, [string]>(
+			"SELECT task_id AS taskId, run_id AS runId, thread_id AS threadId, kind, role FROM tasks WHERE run_id=? ORDER BY task_id",
+		)
+		.all(runId);
+	return rows.map((r) => taskView(db, r));
+}
+
+export function getTask(db: Database, taskId: string): TaskView | null {
+	checkedText(taskId, "task ID", 128);
+	const row = db
+		.query<TaskRow, [string]>(
+			"SELECT task_id AS taskId, run_id AS runId, thread_id AS threadId, kind, role FROM tasks WHERE task_id=?",
+		)
+		.get(taskId);
+	return row ? taskView(db, row) : null;
 }

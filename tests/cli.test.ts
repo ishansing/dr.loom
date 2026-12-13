@@ -337,7 +337,13 @@ test("published offline drill runs the operator trajectory without claiming huma
 		"verified-greenfield",
 		"verifier-failed-closed",
 		"demo-verified",
+		"demo-verified",
+		"demo-verified",
+		"tasks-verified",
+		"roles-verified",
 	]);
+	expect(JSON.parse(lines.at(-4)!).memoryRetrieved).toBe(true);
+	expect(JSON.parse(lines.at(-3)!).budgetExhausted).toBe(true);
 	expect(JSON.parse(lines[3]!).takeover).toBe(true);
 	expect(result.mode).toBe("synthetic");
 	expect(result.attestation).toBe("automated-fixture-only");
@@ -568,6 +574,692 @@ test("recover refuses without controller attestation and with non-sysfs parent",
 		const missing = run(["recover", "--db", path, "--json"]);
 		expect(missing.exitCode).toBe(1);
 		expect(missing.stderr.toString()).toContain("--domain is required");
+	} finally {
+		fixture.close();
+	}
+});
+
+test("memory CLI writes and retrieves thread memory; secret body denied", () => {
+	const fixture = frameworkFixture();
+	try {
+		const path = join(fixture.dir, "memory.sqlite");
+		const db = s.openDb(path);
+		s.initSchema(db);
+		const now = Date.now();
+		const ctx = {
+			runId: "r1",
+			threadId: "main",
+			workspace: "fixture:workspace",
+			owner: "worker",
+			epoch: 1,
+			nowMs: now,
+		};
+		expect(
+			s.acquireWorkspaceLease(db, {
+				runId: "r1",
+				workspace: ctx.workspace,
+				owner: "worker",
+				ttlMs: 600_000,
+				nowMs: now,
+			}),
+		).toEqual({ ok: true, epoch: 1 });
+		s.initRun(
+			db,
+			{
+				runId: "r1",
+				runbook: "memory-cli",
+				goal: "memory cli fixture",
+				scale: "small",
+				frameworkCommit: "a".repeat(40),
+				frameworkVersion: "2.1.0",
+				frameworkLockSha256: "b".repeat(64),
+			},
+			ctx,
+		);
+		const actionId = "00000000-0000-4000-8000-000000000777";
+		s.openAction(db, {
+			runId: "r1",
+			threadId: "main",
+			actionId,
+			action: "fixture:source",
+			actor: "agent:fixture",
+			tier: "standard",
+		});
+		db.close();
+		const base = [
+			"--db",
+			path,
+			"--run",
+			"r1",
+			"--thread",
+			"main",
+			"--workspace",
+			"fixture:workspace",
+			"--owner",
+			"worker",
+			"--epoch",
+			"1",
+		];
+		const run = (args: string[]) =>
+			Bun.spawnSync([process.execPath, cli, ...args], {
+				cwd: fixture.dir,
+				env: fixtureEnv,
+				stdout: "pipe",
+				stderr: "pipe",
+			});
+		const written = run([
+			"memory",
+			"write",
+			...base,
+			"--record",
+			"cli-m1",
+			"--scope",
+			"thread:main",
+			"--classification",
+			"fact",
+			"--body",
+			"cli note",
+			"--evidence",
+			`trace:action:r1/main/${actionId}`,
+			"--json",
+		]);
+		expect(written.exitCode).toBe(0);
+		expect(JSON.parse(written.stdout.toString()).recordId).toBe("cli-m1");
+		const read = run([
+			"memory",
+			"retrieve",
+			...base,
+			"--scope",
+			"thread:main",
+			"--json",
+		]);
+		expect(read.exitCode).toBe(0);
+		expect(
+			JSON.parse(read.stdout.toString()).records.map(
+				(r: { recordId: string }) => r.recordId,
+			),
+		).toEqual(["cli-m1"]);
+		const secret = run([
+			"memory",
+			"write",
+			...base,
+			"--record",
+			"cli-m2",
+			"--scope",
+			"thread:main",
+			"--classification",
+			"fact",
+			"--body",
+			"token = abcdefgh12345678",
+			"--evidence",
+			`trace:action:r1/main/${actionId}`,
+			"--json",
+		]);
+		expect(secret.exitCode).toBe(1);
+		expect(secret.stderr.toString()).toContain(
+			"secret-shaped (credential-assignment)",
+		);
+	} finally {
+		fixture.close();
+	}
+});
+
+test("memory CLI governance: approve then quarantine; consolidate needs consolidator lease", () => {
+	const fixture = frameworkFixture();
+	try {
+		const path = join(fixture.dir, "memory-gov.sqlite");
+		const db = s.openDb(path);
+		s.initSchema(db);
+		const now = Date.now();
+		const ctx = {
+			runId: "r1",
+			threadId: "main",
+			workspace: "fixture:workspace",
+			owner: "worker",
+			epoch: 1,
+			nowMs: now,
+		};
+		expect(
+			s.acquireWorkspaceLease(db, {
+				runId: "r1",
+				workspace: ctx.workspace,
+				owner: "worker",
+				ttlMs: 600_000,
+				nowMs: now,
+			}),
+		).toEqual({ ok: true, epoch: 1 });
+		s.initRun(
+			db,
+			{
+				runId: "r1",
+				runbook: "memory-cli-gov",
+				goal: "memory governance cli",
+				scale: "small",
+				frameworkCommit: "a".repeat(40),
+				frameworkVersion: "2.1.0",
+				frameworkLockSha256: "b".repeat(64),
+			},
+			ctx,
+		);
+		const provAction = "00000000-0000-4000-8000-000000000881";
+		s.openAction(db, {
+			runId: "r1",
+			threadId: "main",
+			actionId: provAction,
+			action: "fixture:source",
+			actor: "agent:fixture",
+			tier: "standard",
+		});
+		const approvalAction = "00000000-0000-4000-8000-000000000882";
+		s.openAction(db, {
+			runId: "r1",
+			threadId: "main",
+			actionId: approvalAction,
+			action: "fixture:approval",
+			actor: "agent:fixture",
+			tier: "high-risk",
+		});
+		s.recordVerdict(db, {
+			runId: "r1",
+			threadId: "main",
+			actionId: approvalAction,
+			actor: "human:operator",
+			decision: "allowed",
+			evidenceRef: "approval:memory-cli",
+		});
+		const approvalAction2 = "00000000-0000-4000-8000-000000000883";
+		const approvalAction3 = "00000000-0000-4000-8000-000000000884";
+		for (const extra of [approvalAction2, approvalAction3]) {
+			s.openAction(db, {
+				runId: "r1",
+				threadId: "main",
+				actionId: extra,
+				action: "fixture:approval",
+				actor: "agent:fixture",
+				tier: "high-risk",
+			});
+			s.recordVerdict(db, {
+				runId: "r1",
+				threadId: "main",
+				actionId: extra,
+				actor: "human:operator",
+				decision: "allowed",
+				evidenceRef: "approval:memory-cli",
+			});
+		}
+		s.writeMemory(db, ctx, {
+			recordId: "gov-m1",
+			scope: "run:r1",
+			classification: "fact",
+			body: "governed fact",
+			provenanceEvidenceRef: `trace:action:r1/main/${provAction}`,
+		});
+		db.close();
+		const base = [
+			"--db",
+			path,
+			"--run",
+			"r1",
+			"--thread",
+			"main",
+			"--workspace",
+			"fixture:workspace",
+			"--owner",
+			"worker",
+			"--epoch",
+			"1",
+		];
+		const run = (args: string[]) =>
+			Bun.spawnSync([process.execPath, cli, ...args], {
+				cwd: fixture.dir,
+				env: fixtureEnv,
+				stdout: "pipe",
+				stderr: "pipe",
+			});
+		const approved = run([
+			"memory",
+			"approve",
+			...base,
+			"--record",
+			"gov-m1",
+			"--approval-action",
+			approvalAction,
+			"--evidence",
+			"approval:memory-cli",
+			"--json",
+		]);
+		expect(approved.exitCode).toBe(0);
+		expect(JSON.parse(approved.stdout.toString()).status).toBe("approved");
+		const seen = run([
+			"memory",
+			"retrieve",
+			...base,
+			"--scope",
+			"run:r1",
+			"--json",
+		]);
+		expect(
+			JSON.parse(seen.stdout.toString()).records.map(
+				(r: { recordId: string }) => r.recordId,
+			),
+		).toEqual(["gov-m1"]);
+		const quarantined = run([
+			"memory",
+			"quarantine",
+			...base,
+			"--record",
+			"gov-m1",
+			"--approval-action",
+			approvalAction2,
+			"--evidence",
+			"approval:memory-cli",
+			"--json",
+		]);
+		expect(quarantined.exitCode).toBe(0);
+		expect(JSON.parse(quarantined.stdout.toString()).status).toBe(
+			"quarantined",
+		);
+		const promoted = run([
+			"memory",
+			"promote",
+			...base,
+			"--record",
+			"gov-m1",
+			"--approval-action",
+			approvalAction3,
+			"--evidence",
+			"approval:memory-cli",
+			"--json",
+		]);
+		expect(promoted.exitCode).toBe(0);
+		expect(JSON.parse(promoted.stdout.toString()).status).toBe("approved");
+	} finally {
+		fixture.close();
+	}
+});
+
+test("memory CLI consolidate merges within scope for the consolidator lease only", () => {
+	const fixture = frameworkFixture();
+	try {
+		const path = join(fixture.dir, "memory-consol.sqlite");
+		const db = s.openDb(path);
+		s.initSchema(db);
+		const now = Date.now();
+		const ctx = {
+			runId: "r1",
+			threadId: "main",
+			workspace: "fixture:consol",
+			owner: "consolidator",
+			epoch: 1,
+			nowMs: now,
+		};
+		expect(
+			s.acquireWorkspaceLease(db, {
+				runId: "r1",
+				workspace: ctx.workspace,
+				owner: "consolidator",
+				ttlMs: 600_000,
+				nowMs: now,
+			}),
+		).toEqual({ ok: true, epoch: 1 });
+		s.initRun(
+			db,
+			{
+				runId: "r1",
+				runbook: "memory-consol",
+				goal: "consolidate cli fixture",
+				scale: "small",
+				frameworkCommit: "a".repeat(40),
+				frameworkVersion: "2.1.0",
+				frameworkLockSha256: "b".repeat(64),
+			},
+			ctx,
+		);
+		const provAction = "00000000-0000-4000-8000-000000000901";
+		s.openAction(db, {
+			runId: "r1",
+			threadId: "main",
+			actionId: provAction,
+			action: "fixture:source",
+			actor: "agent:fixture",
+			tier: "standard",
+		});
+		const prov = `trace:action:r1/main/${provAction}`;
+		s.writeMemory(db, ctx, {
+			recordId: "n-a",
+			scope: "thread:main",
+			classification: "fact",
+			body: "note a",
+			provenanceEvidenceRef: prov,
+		});
+		s.writeMemory(db, ctx, {
+			recordId: "n-b",
+			scope: "thread:main",
+			classification: "fact",
+			body: "note b",
+			provenanceEvidenceRef: prov,
+		});
+		db.close();
+		const run = (owner: string) =>
+			Bun.spawnSync(
+				[
+					process.execPath,
+					cli,
+					"memory",
+					"consolidate",
+					"--db",
+					path,
+					"--run",
+					"r1",
+					"--thread",
+					"main",
+					"--workspace",
+					"fixture:consol",
+					"--owner",
+					owner,
+					"--epoch",
+					"1",
+					"--record",
+					"n-merged",
+					"--from-record",
+					"n-b",
+					"--into-record",
+					"n-a",
+					"--body",
+					"note a\nnote b",
+					"--evidence",
+					prov,
+					"--json",
+				],
+				{ cwd: fixture.dir, env: fixtureEnv, stdout: "pipe", stderr: "pipe" },
+			);
+		const denied = run("worker");
+		expect(denied.exitCode).toBe(1);
+		const merged = run("consolidator");
+		expect(merged.exitCode).toBe(0);
+		expect(JSON.parse(merged.stdout.toString()).recordId).toBe("n-merged");
+	} finally {
+		fixture.close();
+	}
+});
+
+test("memory CLI blast-radius lists cross-run readers from receipts", () => {
+	const fixture = frameworkFixture();
+	try {
+		const path = join(fixture.dir, "memory-blast.sqlite");
+		const db = s.openDb(path);
+		s.initSchema(db);
+		const now = Date.now();
+		const mkCtx = (runId: string) => ({
+			runId,
+			threadId: "main",
+			workspace: `ws-${runId}`,
+			owner: "worker",
+			epoch: 1,
+			nowMs: now,
+		});
+		for (const runId of ["r1", "r2"]) {
+			const c = mkCtx(runId);
+			expect(
+				s.acquireWorkspaceLease(db, {
+					runId,
+					workspace: c.workspace,
+					owner: "worker",
+					ttlMs: 600_000,
+					nowMs: now,
+				}),
+			).toEqual({ ok: true, epoch: 1 });
+			s.initRun(
+				db,
+				{
+					runId,
+					runbook: "memory-blast",
+					goal: "blast radius fixture",
+					scale: "small",
+					frameworkCommit: "a".repeat(40),
+					frameworkVersion: "2.1.0",
+					frameworkLockSha256: "b".repeat(64),
+				},
+				c,
+			);
+		}
+		const ctx1 = mkCtx("r1");
+		const ctx2 = mkCtx("r2");
+		const provAction = "00000000-0000-4000-8000-000000000991";
+		s.openAction(db, {
+			runId: "r1",
+			threadId: "main",
+			actionId: provAction,
+			action: "fixture:source",
+			actor: "agent:fixture",
+			tier: "standard",
+		});
+		s.createGrant(db, {
+			grantId: "00000000-0000-4000-8000-000000000992",
+			runId: "r1",
+			threadId: "main",
+			tool: "memory:write",
+			pattern: "org:acme",
+			expiresAt: now + 3_600_000,
+			actor: "human:operator",
+			evidenceRef: "approval:blast-fixture",
+		});
+		s.writeMemory(db, ctx1, {
+			recordId: "b1",
+			scope: "org:acme",
+			classification: "fact",
+			body: "org blast fact",
+			provenanceEvidenceRef: `trace:action:r1/main/${provAction}`,
+		});
+		const approvalAction = "00000000-0000-4000-8000-000000000993";
+		s.openAction(db, {
+			runId: "r1",
+			threadId: "main",
+			actionId: approvalAction,
+			action: "fixture:approval",
+			actor: "agent:fixture",
+			tier: "high-risk",
+		});
+		s.recordVerdict(db, {
+			runId: "r1",
+			threadId: "main",
+			actionId: approvalAction,
+			actor: "human:operator",
+			decision: "allowed",
+			evidenceRef: "approval:blast-fixture",
+		});
+		s.approveMemory(db, ctx1, {
+			recordId: "b1",
+			approvalActionId: approvalAction,
+			evidenceRef: "approval:blast-fixture",
+		});
+		s.createGrant(db, {
+			grantId: "00000000-0000-4000-8000-000000000994",
+			runId: "r2",
+			threadId: "main",
+			tool: "memory:read",
+			pattern: "org:acme",
+			expiresAt: now + 3_600_000,
+			actor: "human:operator",
+			evidenceRef: "approval:blast-fixture",
+		});
+		expect(
+			s.retrieveMemory(db, ctx2, { scope: "org:acme" }).map((r) => r.recordId),
+		).toEqual(["b1"]);
+		db.close();
+		const blast = Bun.spawnSync(
+			[
+				process.execPath,
+				cli,
+				"memory",
+				"blast-radius",
+				"--db",
+				path,
+				"--record",
+				"b1",
+				"--json",
+			],
+			{ cwd: fixture.dir, env: fixtureEnv, stdout: "pipe", stderr: "pipe" },
+		);
+		expect(blast.exitCode).toBe(0);
+		expect(JSON.parse(blast.stdout.toString())).toEqual({
+			recordId: "b1",
+			readers: [{ readerRunId: "r2", readerThreadId: "main", receiptCount: 1 }],
+		});
+		const absent = join(fixture.dir, "absent-blast.sqlite");
+		const missing = Bun.spawnSync(
+			[
+				process.execPath,
+				cli,
+				"memory",
+				"blast-radius",
+				"--db",
+				absent,
+				"--record",
+				"b1",
+				"--json",
+			],
+			{ cwd: fixture.dir, env: fixtureEnv, stdout: "pipe", stderr: "pipe" },
+		);
+		expect(missing.exitCode).toBe(1);
+		expect(existsSync(absent)).toBe(false);
+	} finally {
+		fixture.close();
+	}
+});
+
+test("task CLI gates completion on dependencies and claims within bounds", () => {
+	const fixture = frameworkFixture();
+	try {
+		const path = join(fixture.dir, "tasks-cli.sqlite");
+		const db = s.openDb(path);
+		s.initSchema(db);
+		const now = Date.now();
+		const ctx = {
+			runId: "r1",
+			threadId: "main",
+			workspace: "fixture:tasks",
+			owner: "worker",
+			epoch: 1,
+			nowMs: now,
+		};
+		expect(
+			s.acquireWorkspaceLease(db, {
+				runId: "r1",
+				workspace: ctx.workspace,
+				owner: "worker",
+				ttlMs: 600_000,
+				nowMs: now,
+			}),
+		).toEqual({ ok: true, epoch: 1 });
+		s.initRun(
+			db,
+			{
+				runId: "r1",
+				runbook: "tasks-cli",
+				goal: "task cli fixture",
+				scale: "standard",
+				frameworkCommit: "a".repeat(40),
+				frameworkVersion: "2.1.0",
+				frameworkLockSha256: "b".repeat(64),
+			},
+			ctx,
+		);
+		db.close();
+		const base = [
+			"--db",
+			path,
+			"--run",
+			"r1",
+			"--thread",
+			"main",
+			"--workspace",
+			"fixture:tasks",
+			"--owner",
+			"worker",
+			"--epoch",
+			"1",
+		];
+		const run = (args: string[]) =>
+			Bun.spawnSync([process.execPath, cli, ...args], {
+				cwd: fixture.dir,
+				env: fixtureEnv,
+				stdout: "pipe",
+				stderr: "pipe",
+			});
+		const plan = run([
+			"task",
+			"create",
+			...base,
+			"--task",
+			"plan",
+			"--kind",
+			"plan",
+			"--role",
+			"planner",
+			"--json",
+		]);
+		expect(plan.exitCode).toBe(0);
+		expect(JSON.parse(plan.stdout.toString()).state).toBe("ready");
+		const impl = run([
+			"task",
+			"create",
+			...base,
+			"--task",
+			"impl",
+			"--kind",
+			"implement",
+			"--role",
+			"developer",
+			"--depends-on",
+			"plan",
+			"--json",
+		]);
+		expect(impl.exitCode).toBe(0);
+		const early = run([
+			"task",
+			"complete",
+			...base,
+			"--task",
+			"impl",
+			"--evidence",
+			"trace:task-impl",
+			"--json",
+		]);
+		expect(early.exitCode).toBe(1);
+		const done = run([
+			"task",
+			"complete",
+			...base,
+			"--task",
+			"plan",
+			"--evidence",
+			"trace:task-plan",
+			"--json",
+		]);
+		expect(done.exitCode).toBe(0);
+		const claimed = run([
+			"task",
+			"claim",
+			...base,
+			"--task",
+			"impl",
+			"--max-parallel",
+			"2",
+			"--json",
+		]);
+		expect(claimed.exitCode).toBe(0);
+		expect(JSON.parse(claimed.stdout.toString()).state).toBe("running");
+		const listed = run(["task", "list", "--db", path, "--run", "r1", "--json"]);
+		expect(listed.exitCode).toBe(0);
+		expect(
+			JSON.parse(listed.stdout.toString()).tasks.map(
+				(t: { taskId: string; state: string }) => [t.taskId, t.state],
+			),
+		).toEqual([
+			["impl", "running"],
+			["plan", "completed"],
+		]);
 	} finally {
 		fixture.close();
 	}

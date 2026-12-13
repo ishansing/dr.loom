@@ -12,6 +12,8 @@ import { relayPolicy } from "../fixtures/relay-policy.ts";
 // reconciliation against host-verified bytes -> review -> trusted
 // verification -> evidence package, re-read and re-verified host-side.
 const startedAt = performance.now();
+const memoryMode = process.argv.includes("--memory");
+const budgetMode = process.argv.includes("--budget");
 const fixture = frameworkFixture();
 const path = join(fixture.dir, "demo.sqlite");
 const artifact = join(fixture.dir, "candidate.txt");
@@ -105,9 +107,22 @@ try {
 		replay: "reconcile",
 		async execute(row) {
 			dispatches++;
+			// Budget draws happen at relay admission (effect gate); the
+			// exhaustion probe after completion proves the cap binds.
 			const { content } = JSON.parse(row.payload) as { content: string };
 			if (content === PART1) writeFileSync(artifact, content, { flag: "wx" });
-			else appendFileSync(artifact, content);
+			else {
+				if (memoryMode) {
+					const mem = loom.retrieveMemory(db, context, {
+						scope: "run:r1",
+					});
+					assert.ok(
+						mem.some((r) => r.recordId === "demo-mem"),
+						"approved step-1 memory must be retrievable",
+					);
+				}
+				appendFileSync(artifact, content);
+			}
 			if (crashAfterEffect) throw new Error("worker crash after effect");
 			return {
 				outcome: "applied",
@@ -116,6 +131,18 @@ try {
 		},
 	});
 
+	if (budgetMode) {
+		loom.setBudgetLimit(db, {
+			runId: context.runId,
+			kind: "tool-calls",
+			limit: 2,
+		});
+		loom.setBudgetLimit(db, {
+			runId: context.runId,
+			kind: "cost-tokens",
+			limit: null,
+		});
+	}
 	record({ phase: "plan", status: "running", resumePoint: step1.intentId });
 	record({ phase: "plan", status: "committed", resumePoint: step1.intentId });
 	openStep(step1);
@@ -134,6 +161,37 @@ try {
 		resumePoint: step2.intentId,
 		evidenceRefs: [`file:candidate.txt@sha256:${hash1}`],
 	});
+	if (memoryMode) {
+		loom.writeMemory(db, context, {
+			recordId: "demo-mem",
+			scope: "run:r1",
+			classification: "fact",
+			body: `step1 verified ${hash1}`,
+			provenanceEvidenceRef: `trace:action:r1/main/${step1.actionId}`,
+		});
+		const approvalActionId = "00000000-0000-4000-8000-000000000605";
+		loom.openAction(db, {
+			runId: context.runId,
+			threadId: context.threadId,
+			actionId: approvalActionId,
+			action: "fixture:memory-approval",
+			actor: "agent:fixture",
+			tier: "high-risk",
+		});
+		loom.recordVerdict(db, {
+			runId: context.runId,
+			threadId: context.threadId,
+			actionId: approvalActionId,
+			actor: "human:operator",
+			decision: "allowed",
+			evidenceRef: "approval:demo-memory",
+		});
+		loom.approveMemory(db, context, {
+			recordId: "demo-mem",
+			approvalActionId,
+			evidenceRef: "approval:demo-memory",
+		});
+	}
 	openStep(step2);
 	db.transaction(() => loom.enqueueOutbox(db, context, step2)).immediate();
 
@@ -169,6 +227,22 @@ try {
 
 	// Trusted verification + evidence package, re-read and re-verified.
 	assert.equal(hashOf(artifact), finalHash);
+	let budgetUsed: number | null = null;
+	let budgetExhausted = false;
+	if (budgetMode) {
+		budgetUsed = loom.getBudget(db, context.runId, "tool-calls")?.used ?? null;
+		assert.equal(budgetUsed, 2);
+		assert.equal(loom.getBudget(db, context.runId, "cost-tokens")?.limit, null);
+		const over = loom.drawBudget(db, {
+			runId: context.runId,
+			threadId: context.threadId,
+			kind: "tool-calls",
+			amount: 1,
+			evidenceRef: "trace:demo-dispatch-overflow",
+		});
+		budgetExhausted = over.ok === false && over.over === true;
+		assert.equal(budgetExhausted, true);
+	}
 	const pkg = {
 		runId: context.runId,
 		goal: "Idea to verified candidate with crash and takeover",
@@ -177,6 +251,15 @@ try {
 		dispatches,
 		durationMs: Math.round(performance.now() - startedAt),
 		cost: "unpriced-synthetic",
+		...(budgetMode
+			? {
+					budget: {
+						toolCallsLimit: 2,
+						toolCallsUsed: budgetUsed,
+						costTokensLimit: null,
+					},
+				}
+			: {}),
 	};
 	writeFileSync(evidencePackage, `${JSON.stringify(pkg)}\n`);
 	const reread = JSON.parse(readFileSync(evidencePackage, "utf8"));
@@ -190,6 +273,10 @@ try {
 			durationMs: pkg.durationMs,
 			evidencePackageSha256: hashOf(evidencePackage),
 			evidenceRefs,
+			...(memoryMode
+				? { memoryRecordId: "demo-mem", memoryRetrieved: true }
+				: {}),
+			...(budgetMode ? { budgetUsed, budgetExhausted } : {}),
 		}),
 	);
 } finally {

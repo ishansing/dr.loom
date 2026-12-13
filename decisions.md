@@ -2966,6 +2966,14 @@ the canonical-JSON hash; mismatch fails `preflight` before admission.
 Test-first (tamper/wrong-pin red → green); lab eval updated to compute real
 pins (pass-path still mount-blocked). No schema change.
 
+**G3 gate revision (report61 Option A) — 2026-12-13:** owner directed the
+recommended path: G3 exit revised to the offline evidence class (repeated
+goldens at fixture/lab scale, explicit synthetic cost, recorded
+interventions/failed attempts); real-cost/provider repeats and
+linger/second-host provisioning move to the P4 entry gate. No provider,
+egress, or headless authorization granted. G3 closure recording follows
+re-review of the amended revision.
+
 **Scan refresh 2026-12-13 (later):** DB `b21f25ee…` (NextUpdate
 2026-12-14T13:00:50Z), 207 findings, 0 fixable, same 9 named exceptions;
 mechanical extension under unchanged Decision 1 policy (owner disposition via REV-641a9b8 review). Review date 2027-01-11 unchanged.

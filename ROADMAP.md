@@ -592,10 +592,17 @@ redactor/exception paths) land here before any provider-backed alpha claim.
 → trusted verification → reproducible candidate artifact and evidence package.
 Repeat after a worker crash and after a fresh operator takes over.
 
-**G3 exit / internal 0.2:** the declared workflow/runbook matrix passes repeated
-goldens; safety/negative cases pass independently of model quality. Record cost,
-duration, human interventions and failed attempts to establish a real baseline.
-Unsupported work reliably hands off. Do not optimize models before measuring this.
+**G3 exit / internal 0.2 (revised 2026-12-13, owner Option A — see
+report61):** the declared workflow/runbook matrix passes repeated goldens at
+fixture/lab scale on the offline profile; safety/negative cases pass
+independently of model quality. Record cost (explicitly synthetic/unpriced
+offline), duration, human interventions and failed attempts as the starting
+baseline. Unsupported work reliably hands off (kill/reset and fencing paths).
+Repeat goldens with real provider costs/durations, provider-backed alpha
+claims, and production headless provisioning (linger/second host) are P4
+entry-gate work, not G3 exit criteria. Do not optimize models before
+measuring this at the P4 entry gate. G3 closure is recorded separately
+after review of the amended revision.
 
 ### P4 — Controlled staging, production authorization and restore
 

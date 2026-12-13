@@ -62,3 +62,12 @@ Mirror the G2 Option-2 pattern or authorize entry work:
 
 Either path ends with an Ishan review pass on a fixed revision and an
 owner closure recording. This map authorizes neither.
+
+## Owner decision — 2026-12-13
+
+Owner chose **Option A**: ROADMAP G3 exit revised to the offline evidence
+class above (repeated goldens at fixture/lab scale, explicit
+synthetic/unpriced cost, recorded interventions/failed attempts);
+real-cost/provider repeats and linger/second-host provisioning move to
+the P4 entry gate. No provider/egress/headless authorization granted.
+Closure recording follows re-review of the amended revision.

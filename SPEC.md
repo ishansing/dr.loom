@@ -5361,6 +5361,15 @@ unconfigured, within-limit launches delivering domain+candidate+stopped,
 time-ms actuals, metering-failure withholding). Relay admission draws in
 goldens are unchanged (separate path).
 
+#### G3 gate revision (Option A) execution — 2026-12-13
+
+Owner directed the recommended path from report61: ROADMAP G3 exit
+revised to the offline evidence class (repeated goldens at fixture/lab
+scale, explicit synthetic cost); real-cost/provider repeats and
+linger/second-host provisioning are P4 entry gates. Decision recorded in
+decisions.md + report61. Closure recording follows re-review of this
+revision; G3 not yet recorded closed. Docs only.
+
 #### G3 evidence map draft — 2026-12-13
 
 [Report61](research/pi/61-p3-g3-evidence-map.md) maps ROADMAP G3 exit

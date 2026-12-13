@@ -5274,7 +5274,13 @@ de-flag←flagged), consume the approval action via `recordFinish`
 caller runs except quarantine; denial receipts now written only after
 `writeGate`/grant preflight; CLI surfaces memory error prefixes and the
 usage header includes `memory`. Suite 249+ tests green (see gates at
-commit). G3 remains open per review (entry-gate items unchanged).
+commit). G3 remains open per review (entry-gate items unchanged). Follow-up
+(2026-12-13): gitleaks 8.30.1 rerun on the candidate tree — git mode and
+`--no-git` both clean after allow-marking two synthetic denial-test
+fixtures and fingerprinted `.gitleaksignore` entries for their historical
+blobs; P4 entry-gate paragraph added and P3-entry supersession annotated
+post-review (R-001), matrix enumeration + handoff qualifier in gate text
+(R-003), baseline wording corrected (R-004).
 
 #### Greenfield-on-crun execution — 2026-12-13
 
@@ -5300,7 +5306,9 @@ Raw-adapter harness still bypasses the ext4 workspace proof.
 each of small/standard/greenfield/demo/demo-memory/demo-tasks/
 demo-memory-tasks/demo-budget-memory asserting stable outcome + dispatch
 counts. Latest result: medians 27/27/26/25/28/28/29/27 ms,
-failedAttempts 0, interventionsPerRun 0/1/1/1/1/1/1/1, cost
+failedAttempts 0 (every rep exited 0 under assertion; intervention counts
+are lane-design expected values, not measured), interventionsPerRun
+0/1/1/1/1/1/1/1, cost
 `unpriced-synthetic` (explicit, never free). These are fixture wall times
 on this host, a starting baseline only; G3 repeat evidence with real
 durations/costs remains pending. The demo `--tasks` lane (14th drill

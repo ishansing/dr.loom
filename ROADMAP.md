@@ -563,6 +563,8 @@ fixture/repository runs (with the egress and metering design they need),
 production headless provisioning (linger/second host), and the P2 rows 4–5
 remainders (final-payload re-proof for the direct profile; Pi output-path
 redactor/exception paths) land here before any provider-backed alpha claim.
+*(Destination superseded 2026-12-13 by G3 Option A: these items now sit at
+the P4 entry gate; see the revised G3 exit and the P4 entry gate below.)*
 
 **Ordered work:**
 
@@ -593,11 +595,16 @@ redactor/exception paths) land here before any provider-backed alpha claim.
 Repeat after a worker crash and after a fresh operator takes over.
 
 **G3 exit / internal 0.2 (revised 2026-12-13, owner Option A — see
-report61):** the declared workflow/runbook matrix passes repeated goldens at
-fixture/lab scale on the offline profile; safety/negative cases pass
-independently of model quality. Record cost (explicitly synthetic/unpriced
-offline), duration, human interventions and failed attempts as the starting
-baseline. Unsupported work reliably hands off (kill/reset and fencing paths).
+report61):** the declared workflow/runbook matrix (small/standard/
+greenfield/demo variants, task-graph, roles, negative lanes, and
+crash/takeover lanes) passes repeated goldens at fixture/lab scale on the
+offline profile, including repeats after worker crash and fresh-operator
+takeover; safety/negative cases pass independently of model quality.
+Record cost (explicitly synthetic/unpriced offline), duration, expected
+human interventions per lane design, and failed attempts (zero failed reps
+under assertion) as the starting baseline. Unsupported work hands off at
+offline framework level (kill/reset and fencing paths; provider-backed
+handoff unproven until the P4 entry gate).
 Repeat goldens with real provider costs/durations, provider-backed alpha
 claims, and production headless provisioning (linger/second host) are P4
 entry-gate work, not G3 exit criteria. Do not optimize models before
@@ -608,6 +615,15 @@ after review of the amended revision.
 
 **Outcome:** the workflow can deliver to one supported target without ad hoc
 shell deployment or authority hidden in the runner. T-18 lands here.
+
+**Entry gate (owner Option A, 2026-12-13):** repeated goldens with real
+provider costs/durations, declared-provider fixture/repository runs with
+their egress, metering, and cancellation design, production headless
+provisioning (linger/second host), the P2 rows 4–5 remainders
+(final-payload re-proof for the direct profile; Pi output-path
+redactor/exception paths), and full-driver/ext4 repeats beyond raw-adapter
+lab harnesses — all before any provider-backed alpha claim. No provider,
+egress, or headless effect is authorized by the G3 gate revision itself.
 
 **Ordered work:**
 

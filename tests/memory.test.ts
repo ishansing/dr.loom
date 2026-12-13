@@ -568,7 +568,7 @@ test("consolidation merges within scope, propagates flags, never elevates or de-
 				recordId: "c-secret",
 				fromRecordId: "c-a",
 				intoRecordId: "c-b",
-				body: "token = abcdefgh12345678",
+				body: "token = abcdefgh12345678", // gitleaks:allow (synthetic denial-test fixture)
 				provenanceEvidenceRef: provenanceAction(db, ctx),
 			}),
 		).toThrow(/secret-shaped/);

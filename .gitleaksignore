@@ -1,0 +1,4 @@
+# Synthetic secret-shaped denial-test fixtures only (fake token strings in
+# tests exercising secret-detection paths; never real credentials).
+afc359f4524fbe96fbffb7a434d616653ecb2b19:tests/cli.test.ts:generic-api-key:689
+9eac8612a97900d0b44ef66e611576b32be03335:tests/memory.test.ts:generic-api-key:462

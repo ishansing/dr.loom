@@ -28,6 +28,7 @@ import {
 	admitDomain,
 	type DomainLaunchInput,
 	type DomainRecord,
+	drawBudget,
 	type EffectDecision,
 	getDomain,
 	listDomains,
@@ -534,6 +535,22 @@ export async function runDirectDomain(
 		throw new DirectLaunchError("authority");
 	if (input?.profileVersion !== 2) throw new DirectLaunchError("backend");
 	preflightDirect(input, options);
+	// Metering (P3 item 4): a direct launch draws one tool-call against the
+	// run budget before admission. Unconfigured or exhausted budgets fail
+	// closed here — unattended profiles must not masquerade as capped.
+	try {
+		const draw = drawBudget(db, {
+			runId: context.runId,
+			threadId: context.threadId,
+			kind: "tool-calls",
+			amount: 1,
+			evidenceRef: `trace:direct-launch:${input.domainId}`,
+		});
+		if (!draw.ok) throw new DirectLaunchError("budget");
+	} catch (e) {
+		if (e instanceof DirectLaunchError) throw e;
+		throw new DirectLaunchError("budget");
+	}
 	let admitted;
 	try {
 		admitted = db

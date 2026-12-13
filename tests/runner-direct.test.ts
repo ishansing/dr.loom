@@ -394,6 +394,61 @@ function directFixture() {
 			db.close();
 		}
 	};
+	const runBudget = async (
+		mode: string,
+		limit: number | null,
+		preDraws: number,
+	) => {
+		const { db, realCtx } = readyReal();
+		try {
+			if (limit !== null)
+				s.setBudgetLimit(db, {
+					runId: realCtx.runId,
+					kind: "tool-calls",
+					limit,
+				});
+			else
+				db.query(
+					"DELETE FROM budgets WHERE run_id = ? AND kind = 'tool-calls'",
+				).run(realCtx.runId);
+			for (let i = 0; i < preDraws; i++)
+				s.drawBudget(db, {
+					runId: realCtx.runId,
+					threadId: "main",
+					kind: "tool-calls",
+					amount: 1,
+					evidenceRef: "trace:budget-preload",
+				});
+			const result = await runDirectDomain(db, realCtx, input, policy, {
+				artifactRootfs,
+				cgroupParent,
+				seccompProfile: seccomp,
+				seccompSha256: canonicalJsonSha256(seccomp),
+				hostUid: 1000,
+				subuidBase: 100000,
+				stateRoot,
+				spawnProcess: fakeSpawn(mode),
+				timeouts: {
+					readyTimeoutMs: 1500,
+					stopGraceMs: 800,
+					leafEmptyTimeoutMs: 400,
+				},
+			});
+			return {
+				result,
+				domains: s.listDomains(db).length,
+				error: null as string | null,
+			};
+		} catch (e) {
+			return {
+				result: null,
+				domains: s.listDomains(db).length,
+				error: String(e),
+			};
+		} finally {
+			db.close();
+		}
+	};
 	const cleanup = () => rmSync(base, { recursive: true, force: true });
 	return {
 		base,
@@ -401,6 +456,7 @@ function directFixture() {
 		input,
 		run,
 		runPersistent,
+		runBudget,
 		cleanup,
 		spawnState,
 	};
@@ -663,6 +719,20 @@ test("direct driver anchored leaf removed by runtime counts as drained", async (
 	const result = await f.run("vanish-leaf");
 	expect(result.stopped).toBe(true);
 	expect(result.failure).toBeNull();
+	f.cleanup();
+});
+
+test("direct driver refuses launch when tool-calls budget is exhausted or unconfigured", async () => {
+	const f = directFixture();
+	const exhausted = await f.runBudget("happy", 1, 1);
+	expect(exhausted.error).toContain("budget");
+	expect(exhausted.domains).toBe(0);
+	const unconfigured = await f.runBudget("happy", null, 0);
+	expect(unconfigured.error).toContain("budget");
+	expect(unconfigured.domains).toBe(0);
+	const okRun = await f.runBudget("happy", 2, 1);
+	expect(okRun.error).toBeNull();
+	expect(okRun.result?.failure).toBeNull();
 	f.cleanup();
 });
 

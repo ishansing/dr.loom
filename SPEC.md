@@ -5631,6 +5631,17 @@ runId); `gateway reconcile` also verifies intent kind
 (`fixture:gateway-call`) and surfaces `Conflicting terminal
 observation` instead of the generic fallback.
 
+#### Second-host decision — Proxmox VM (2026-12-14)
+
+Owner decision: the P4 second host is a long-lived Ubuntu 24.04 VM
+on the separate Proxmox server (direct LAN SSH, keypair generated on
+this workstation with the private key staying here), doubling as the
+P4 staging target. Provisioning packet + acceptance criteria +
+agent qualification checklist: `research/pi/62-p4-second-host-
+provisioning.md`. VM creation is owner-executed; qualification runs
+agent-executed over SSH once access verifies. No provider effect
+authorized by the decision itself.
+
 #### Domain→supervisor gateway channel execution — 2026-12-14
 
 Implemented per the packet above (direct profile; Docker launch path

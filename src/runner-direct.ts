@@ -795,6 +795,9 @@ export async function runDirectDomain(
 								domain.config.workspaceRoot,
 								callId,
 								body,
+								options.subuidBase
+									? [String(options.subuidBase + CONTAINER_UID - 1)]
+									: [],
 							),
 					})
 				: null;

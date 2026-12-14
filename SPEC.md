@@ -5630,6 +5630,33 @@ runId); `gateway reconcile` also verifies intent kind
 (`fixture:gateway-call`) and surfaces `Conflicting terminal
 observation` instead of the generic fallback.
 
+#### Domain→supervisor gateway channel execution — 2026-12-14
+
+Implemented per the packet above (direct profile; Docker launch path
+unchanged this slice). New `src/gateway-channel.ts`: client encoder
+(`gatewayRequestFrames`, 2048-byte base64 chunks + hash-bound head)
+and supervisor handler (single active call; contiguous-chunk and
+SHA-256 assembly checks under the 128 KiB cap; allowlist + supervisor
+estimate lookup; read-only reserve pre-check; action/verdict →
+outbox intent → `gatewayOutboxAdapter` relay; scrubbed
+applied/denied/failed result frames). `src/runner-direct.ts` accepts
+strictly-shaped `gateway-chunk`/`gateway-request` frames between
+`ready` and the dynamically sequenced `candidate-proposed` (gateway
+bytes accounted by the channel cap, not the 64 KiB candidate budget),
+writes result frames to worker stdin, and delivers applied response
+bodies as hash-named workspace artifacts (`gateway-response-<callId>.json`,
+wx/0640). Absent channel config denies gateway frames (protocol
+failure); candidate during an in-flight call is a protocol failure.
+Tests: handler units (happy/unknown-op/hash/missing/budget/busy/
+transport-failure fence), direct-driver integration with a `gateway`
+fake-worker mode (applied → artifact → candidate; settled once).
+Deferred honestly: real-crun E2E and a live-provider channel call
+(transport was fake in tests; allowance live but unused here).
+Gates: lint, typecheck, 296 tests pass under coverage
+(`gateway-channel.ts` 91.75% lines), drill, audit clean. The
+background provider batch was paused (SIGSTOP) during shared-code
+edits and resumed cleanly after.
+
 #### Allowance extension + intent cancellation path — 2026-12-14
 
 Owner extended the ADR-033 allowance cap 200,000 → **1,000,000,000**

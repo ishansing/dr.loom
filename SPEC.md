@@ -5527,6 +5527,37 @@ evaluation surfaced as JSON; unconfigured budgets fail with the explicit
 reason surfaced by prefix. Covered incl. in-flight reserve denial.
 No provider effect; allowance values still pending.
 
+#### Streaming response cap execution — 2026-12-13
+
+HTTPS transport now streams with a hard byte cap (abort +
+`response-too-large` past the caller's bound, mapped scrubbed by the
+execute layer with estimate settled); execute passes its computed cap to
+the transport. Stubbed-fetch test covers chunk-abort and execute mapping.
+Suite 271 pass.
+
+#### First gateway fixture call execution — 2026-12-14
+
+Owner supplied `OPENROUTER_API_KEY` via supervisor env file
+(`~/.config/loom/openrouter.env`, mode 600; never printed/persisted).
+`bun scripts/gateway-fixture.ts` executed exactly one bounded call under
+the recorded allowance (OpenRouter `meta/muse-ember-1.1:free`,
+max_tokens 2000, estimate 2500 reserve-checked against the 200k cap):
+exit 0, `status:200`, **actual usageTokens 138 settled**, body SHA-256
+`c3bc8853…`, response is a well-formed `chat.completion` from the named
+model. No further provider calls made. Scan DB (`b21f25ee…`) still valid
+at recording (NextUpdate 2026-12-14T13:00:50Z).
+
+#### ADR-033 allowance recorded — 2026-12-13
+
+Owner allowance recorded in ADR-033 (decisions.md): OpenRouter
+`meta/muse-ember-1.1:free`, fixture-only chat completions
+(`POST /api/v1/chat/completions`, max 2000 output tokens/call), local
+cost-tokens cap 200,000, expiry 2026-12-20T00:00:00Z; credential via
+supervisor env `OPENROUTER_API_KEY` only (never chat/repo/store/domain).
+Fixture runner `scripts/gateway-fixture.ts` prepared; first real call
+pending owner-supplied key in the supervisor environment. No provider
+effect has occurred under this allowance yet.
+
 #### Cost reserve-check execution — 2026-12-13
 
 `checkCostBudget` implemented in `src/store.ts` (ADR-033 reserve/settle):

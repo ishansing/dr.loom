@@ -38,6 +38,7 @@ export interface GatewayTransportRequest {
 	method: string;
 	body: string;
 	timeoutMs: number;
+	maxResponseBytes?: number;
 }
 
 export interface GatewayTransportResponse {
@@ -124,6 +125,10 @@ export async function executeGatewayCall(
 			// outcome stays the scrubbed gateway error.
 		}
 	};
+	const resCap = Math.min(
+		op.maxResponseBytes ?? GATEWAY_RESPONSE_MAX_BYTES,
+		GATEWAY_RESPONSE_MAX_BYTES,
+	);
 	try {
 		let resp: GatewayTransportResponse;
 		try {
@@ -134,6 +139,7 @@ export async function executeGatewayCall(
 					method: op.method,
 					body: request.body,
 					timeoutMs,
+					maxResponseBytes: resCap,
 				}),
 				new Promise<never>((_, reject) =>
 					setTimeout(() => reject(new GatewayTimeout()), timeoutMs),
@@ -143,12 +149,12 @@ export async function executeGatewayCall(
 			settle(request.estimateTokens);
 			if (e instanceof GatewayTimeout)
 				throw new Error("Gateway call failed: timeout");
+			if (e instanceof Error && e.message.startsWith("response-too-large"))
+				throw new Error(
+					`Gateway call failed: response-too-large (bound ${resCap})`,
+				);
 			throw new Error("Gateway call failed: transport-error");
 		}
-		const resCap = Math.min(
-			op.maxResponseBytes ?? GATEWAY_RESPONSE_MAX_BYTES,
-			GATEWAY_RESPONSE_MAX_BYTES,
-		);
 		if (Buffer.byteLength(resp.body, "utf8") > resCap) {
 			settle(request.estimateTokens);
 			throw new Error(
@@ -178,8 +184,8 @@ export async function executeGatewayCall(
 /**
  * HTTPS transport for the future approved fixture slice. Credentials come
  * from the supplied header factory (supervisor side only, never persisted).
- * Note: response size is enforced by the caller after `text()` buffering;
- * streaming cap enforcement is future hardening.
+ * Response bodies are read streaming and aborted past the caller's byte
+ * cap (`response-too-large`), so oversized payloads never fully buffer.
  */
 export function createHttpsGatewayTransport(
 	credentialHeaders: () => Record<string, string>,
@@ -191,7 +197,31 @@ export function createHttpsGatewayTransport(
 			body: req.method === "GET" ? undefined : req.body,
 			signal: AbortSignal.timeout(req.timeoutMs),
 		});
-		const body = await res.text();
+		const maxBytes = req.maxResponseBytes ?? GATEWAY_RESPONSE_MAX_BYTES;
+		let body: string;
+		if (res.body) {
+			const reader = res.body.getReader();
+			const dec = new TextDecoder();
+			let text = "";
+			let bytes = 0;
+			for (;;) {
+				const { done, value } = await reader.read();
+				if (done) break;
+				bytes += value.byteLength;
+				if (bytes > maxBytes) {
+					try {
+						await reader.cancel();
+					} catch {}
+					throw new Error("response-too-large");
+				}
+				text += dec.decode(value, { stream: true });
+			}
+			body = text + dec.decode();
+		} else {
+			body = await res.text();
+			if (Buffer.byteLength(body, "utf8") > maxBytes)
+				throw new Error("response-too-large");
+		}
 		let usageTokens: number | undefined;
 		try {
 			const parsed = JSON.parse(body) as {

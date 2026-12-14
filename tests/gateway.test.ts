@@ -223,3 +223,55 @@ test("request byte cap enforced before transport", async () => {
 		db.close();
 	}
 });
+
+test("https transport enforces streaming response cap; execute maps it scrubbed", async () => {
+	const originalFetch = globalThis.fetch;
+	const chunked = () =>
+		new Response(
+			new ReadableStream({
+				start(controller) {
+					controller.enqueue(new TextEncoder().encode("12345"));
+					controller.close();
+				},
+			}),
+			{ status: 200 },
+		);
+	try {
+		globalThis.fetch = (async () => chunked()) as unknown as typeof fetch;
+		const transport = s.createHttpsGatewayTransport(() => ({}));
+		await expect(
+			transport({
+				host: "provider.invalid",
+				path: "/v1/echo",
+				method: "POST",
+				body: "{}",
+				timeoutMs: 1000,
+				maxResponseBytes: 4,
+			}),
+		).rejects.toThrow(/response-too-large/);
+		const { db, ctx } = setup();
+		try {
+			await expect(
+				s.executeGatewayCall(db, ctx, {
+					allowlist: [
+						{
+							operationId: "fixture.echo",
+							host: "provider.invalid",
+							pathTemplate: "/v1/echo",
+							method: "POST",
+							maxResponseBytes: 4,
+						},
+					],
+					allowanceExpiresAt: T0 + 3_600_000,
+					request,
+					transport,
+				}),
+			).rejects.toThrow(/response-too-large/);
+			expect(s.getBudget(db, "r1", "cost-tokens")?.used).toBe(50);
+		} finally {
+			db.close();
+		}
+	} finally {
+		globalThis.fetch = originalFetch;
+	}
+});

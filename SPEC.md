@@ -5535,6 +5535,47 @@ execute layer with estimate settled); execute passes its computed cap to
 the transport. Stubbed-fetch test covers chunk-abort and execute mapping.
 Suite 271 pass.
 
+#### Persistent ledger batch execution — 2026-12-14
+
+Owner directed repeated calls ("as much as you can") under the recorded
+allowance. Ledger `~/.local/share/loom/gateway-ledger.sqlite` (outside
+repo, not committed): **100 intents — 97 applied, 2 unknown, 1 pending
+never-dispatched**. Applied = 2 short smoke calls (75 + 99 tokens),
+94 long calls (~2,030–2,123 tokens each, paced 2 s), 1 short probe in
+thread `main-2`. Transient unknown in thread `main` (~10 s failure,
+cause not preserved by the relay's generic unknown mapping) settled the
+2,500 estimate and fenced that thread pending trusted reconciliation —
+not declared reconciled; batch continued in `main-2` under the same
+run-scoped cap. Final dispatch in `main-2` was reserve-denied
+pre-transport at the cap with no settle. **Final used 198,229 /
+200,000**; `gateway check --estimate 2500` now returns `ok:false`.
+Headroom (1,771) is below the CLI's fixed 2,500 reserve, so no further
+`gateway call` dispatch is possible under this allowance. Also fixed
+in this slice: `executeGatewayCall` timeout timer cleared on settle
+(`finally`), with a subprocess regression test — standalone CLI latency
+dropped 30.1 s → ~1.5 s on a short call. Gates: lint, typecheck, 273
+tests pass (coverage run), drill, `bun audit` clean, pinned gitleaks
+8.30.1 (archive SHA-256 verified) clean in dir + detect modes; scan DB
+valid at recording until 2026-12-15T01:16:37Z.
+
+#### Persistent gateway ledger + `loom gateway call` — 2026-12-14
+
+Slice: one bounded ADR-033 call per invocation against a durable ledger
+DB (`--db` path chosen by the supervisor, outside the repo; no default
+path in code). Key resolved supervisor-side first (`loadGatewayApiKey`:
+env, else `~/.config/loom/openrouter.env`) — missing key fails before
+the DB file is created (test-first, `tests/cli.test.ts`). Ledger setup
+is idempotent: lease acquired per invocation (returned epoch adopted),
+run initialized once with fixture metadata, `cost-tokens` limit 200,000
+and explicit-unpriced `tool-calls` configured once. Each call enqueues a
+fresh `gatewayIntentPayload` intent (random action/intent/call ids) and
+relays via `gatewayOutboxAdapter` + HTTPS transport; output is scrubbed
+JSON only (state, status class, usage, body hash, cumulative cost) —
+response bodies and the key are never persisted or printed by the CLI.
+`scripts/gateway-fixture.ts` now reuses the shared loader/expiry
+constant. DoD: lint, typecheck, cli tests, full suite; real calls only
+within the recorded allowance (cap 200,000, expiry 2026-12-20).
+
 #### Gateway outbox fixture execution — 2026-12-14
 
 One bounded call through `gatewayOutboxAdapter` + real HTTPS transport

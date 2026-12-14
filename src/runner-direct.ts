@@ -620,11 +620,15 @@ export async function runDirectDomain(
 	const containerId = createHash("sha256")
 		.update(domain.domainId)
 		.digest("hex");
-	// systemd-manager crun creates <containerId>.scope under the parent
-	// slice instead of a cgroupfs leaf directory.
+	// systemd-manager crun creates <slice>.scope under the parent slice
+	// instead of a cgroupfs leaf directory (verified on Ubuntu 24.04:
+	// cgroupsPath="app.slice" yields app.slice/app.slice.scope).
 	const leafDir =
 		options.cgroupManager === "systemd"
-			? join(options.cgroupParent, `${containerId}.scope`)
+			? join(
+					options.cgroupParent,
+					`${options.cgroupParent.split("/").at(-1)}.scope`,
+				)
 			: join(options.cgroupParent, leaf);
 	const domainRoot = join(options.stateRoot, domain.domainId);
 	const bundleDir = join(domainRoot, "bundle");
@@ -1221,15 +1225,15 @@ export async function recoverDirectDomain(
 	)?.evidenceRef;
 	const m = /^trace:direct-started:leaf:(\d+):(\d+)$/.exec(startedRef ?? "");
 	if (!m) return refuse(domain, "cleanup");
-	// systemd-manager launches anchor the <containerId>.scope cgroup
-	// instead of the cgroupfs leaf; try that generation when the leaf
-	// is absent (identity is still verified against started evidence).
-	const recoveryContainerId = createHash("sha256")
-		.update(domain.domainId)
-		.digest("hex");
+	// systemd-manager launches anchor the <slice>.scope cgroup instead
+	// of the cgroupfs leaf; try that generation when the leaf is absent
+	// (identity is still verified against started evidence).
 	const leafCandidates = [
 		join(options.cgroupParent, domain.cgroupLeaf),
-		join(options.cgroupParent, `${recoveryContainerId}.scope`),
+		join(
+			options.cgroupParent,
+			`${options.cgroupParent.split("/").at(-1)}.scope`,
+		),
 	];
 	let fd: number | undefined;
 	let leafDir = leafCandidates[0]!;

@@ -5720,7 +5720,13 @@ the screenshot's adjacent 200 rows are the surrounding applied calls.
 V11 ledger backup kept outside the repo
 (`~/.local/share/loom/gateway-ledger-v11.bak`). Paced long-call batch
 resumed in thread `main-3` under the extended cap (background lab
-harness; 206,541 used at recording, batch continues). Gates: lint, typecheck,
+harness). Owner stopped the batch 2026-12-14 at its i=298 (298
+applied, 0 failures this batch — the 2,000-call target was an
+arbitrary lab bound, not a requirement; ~18 s/call paced long
+generations made it ~10 h). Final ledger state at stop: 399 intents
+(397 applied, 2 cancelled incl. the 6 ms cap-denied unknown and the
+never-dispatched pending), **820,132 / 1,000,000,000 tokens used**,
+no unresolved intents. Gates: lint, typecheck,
 288 tests pass under coverage, drill, audit clean.
 
 #### Persistent ledger batch execution — 2026-12-14

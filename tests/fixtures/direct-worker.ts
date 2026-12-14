@@ -61,19 +61,21 @@ if (mode === "bad-protocol") {
 				],
 				{ stdin: "ignore", stdout: "ignore", stderr: "ignore" },
 			);
-			if (mode === "gateway") {
+			if (mode === "gateway" || mode === "gateway-big") {
+				const prompt =
+					mode === "gateway-big"
+						? "x".repeat(100_000)
+						: "Reply with exactly: loom-fixture-ok";
 				const body = JSON.stringify({
 					model: "meta/muse-ember-1.1:free",
-					messages: [
-						{ role: "user", content: "Reply with exactly: loom-fixture-ok" },
-					],
+					messages: [{ role: "user", content: prompt }],
 					max_tokens: 2000,
 				});
 				const bytes = Buffer.from(body, "utf8");
 				const chunks = Math.ceil(bytes.length / 2048);
+				const lines: string[] = [];
 				for (let index = 0; index < chunks; index++) {
-					writeSync(
-						1,
+					lines.push(
 						JSON.stringify({
 							version: 1,
 							type: "gateway-chunk",
@@ -86,8 +88,7 @@ if (mode === "bad-protocol") {
 						}) + "\n",
 					);
 				}
-				writeSync(
-					1,
+				lines.push(
 					JSON.stringify({
 						version: 1,
 						type: "gateway-request",
@@ -99,6 +100,10 @@ if (mode === "bad-protocol") {
 						requestHash: createHash("sha256").update(bytes).digest("hex"),
 					}) + "\n",
 				);
+				// gateway-big flushes every frame in one write (>64KiB in a
+				// single supervisor read) to exercise reader accounting.
+				if (mode === "gateway-big") writeSync(1, lines.join(""));
+				else for (const line of lines) writeSync(1, line);
 				awaitingGateway = true;
 				continue;
 			}

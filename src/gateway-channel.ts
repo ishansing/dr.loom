@@ -12,6 +12,7 @@ import {
 	checkCostBudget,
 	enqueueOutbox,
 	getOutbox,
+	listUnresolvedOutbox,
 	openAction,
 	type RelayPolicy,
 	recordVerdict,
@@ -54,7 +55,9 @@ export type GatewayDeniedReason =
 	| "chunk-index"
 	| "request-too-large"
 	| "busy"
-	| "budget-denied";
+	| "budget-denied"
+	| "duplicate-call"
+	| "unresolved-intent";
 
 export type GatewayResultFrame =
 	| {
@@ -170,8 +173,12 @@ export function createGatewayChannel(deps: GatewayChannelDeps) {
 		bytes: number;
 	} | null = null;
 	let executingCallId: string | null = null;
+	let executingController: AbortController | null = null;
+	const completedCallIds = new Set<string>();
 
 	function handleChunk(frame: GatewayChunkFrame): GatewayResultFrame | null {
+		if (completedCallIds.has(frame.callId))
+			return denied(frame.callId, "duplicate-call");
 		if (executingCallId !== null) return denied(frame.callId, "busy");
 		if (active && active.callId !== frame.callId)
 			return denied(frame.callId, "busy");
@@ -194,6 +201,8 @@ export function createGatewayChannel(deps: GatewayChannelDeps) {
 	async function handleRequest(
 		frame: GatewayRequestFrame,
 	): Promise<GatewayResultFrame> {
+		if (completedCallIds.has(frame.callId))
+			return denied(frame.callId, "duplicate-call");
 		if (executingCallId !== null) return denied(frame.callId, "busy");
 		if (!active || active.callId !== frame.callId)
 			return denied(frame.callId, "missing-chunks");
@@ -232,7 +241,18 @@ export function createGatewayChannel(deps: GatewayChannelDeps) {
 			budgetOk = false;
 		}
 		if (!budgetOk) return denied(frame.callId, "budget-denied");
+		// Fence before creating any action/intent: an earlier unresolved
+		// gateway intent (e.g. lost ack) blocks new dispatch for the run,
+		// mirroring the CLI fence — no orphaned pending intent is created.
+		if (
+			listUnresolvedOutbox(deps.db, { runId: deps.ctx.runId }).some(
+				(row) => row.kind === "fixture:gateway-call",
+			)
+		)
+			return denied(frame.callId, "unresolved-intent");
 		executingCallId = frame.callId;
+		executingController = new AbortController();
+		completedCallIds.add(frame.callId);
 		try {
 			const body = bytes.toString("utf8");
 			const actionId = randomUUID();
@@ -276,7 +296,12 @@ export function createGatewayChannel(deps: GatewayChannelDeps) {
 				operationId: frame.operationId,
 				allowlist: deps.allowlist,
 				allowanceExpiresAt: deps.allowanceExpiresAt,
-				transport: deps.transport,
+				transport: (req) =>
+					deps.transport(
+						executingController
+							? { ...req, signal: executingController.signal }
+							: req,
+					),
 				...(deps.timeoutMs !== undefined ? { timeoutMs: deps.timeoutMs } : {}),
 				callLog,
 			});
@@ -325,8 +350,13 @@ export function createGatewayChannel(deps: GatewayChannelDeps) {
 			};
 		} finally {
 			executingCallId = null;
+			executingController = null;
 		}
 	}
 
-	return { handleChunk, handleRequest };
+	function abortInFlight(): void {
+		executingController?.abort();
+	}
+
+	return { handleChunk, handleRequest, abortInFlight };
 }

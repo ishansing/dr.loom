@@ -1558,6 +1558,8 @@ test("gateway call is denied while an unresolved gateway intent exists for the r
 				1,
 			);
 			expect(s.getBudget(reopened, "gw1", "cost-tokens")?.used).toBe(0);
+			// An existing operator-set limit is honored, never overwritten.
+			expect(s.getBudget(reopened, "gw1", "cost-tokens")?.limit).toBe(200_000);
 		} finally {
 			reopened.close();
 		}

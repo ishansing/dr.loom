@@ -522,46 +522,67 @@ function directFixture() {
 			db.close();
 		}
 	};
-	const runGateway = async () => {
+	const runGateway = async (mode = "gateway", hang = false) => {
 		const { db, realCtx } = readyReal();
 		let transportCalls = 0;
+		let sawAbort = false;
 		try {
-			const result = await runDirectDomain(db, realCtx, input, policy, {
-				artifactRootfs,
-				cgroupParent,
-				seccompProfile: seccomp,
-				seccompSha256: canonicalJsonSha256(seccomp),
-				hostUid: 1000,
-				subuidBase: 100000,
-				stateRoot,
-				spawnProcess: fakeSpawn("gateway"),
-				timeouts: {
-					readyTimeoutMs: 1500,
-					stopGraceMs: 800,
-					leafEmptyTimeoutMs: 400,
-				},
-				gateway: {
-					transport: async () => {
-						transportCalls++;
-						return { status: 200, body: '{"echo":"ok"}', usageTokens: 40 };
+			const result = await runDirectDomain(
+				db,
+				realCtx,
+				hang ? { ...input, deadlineMs: Date.now() + 2500 } : input,
+				policy,
+				{
+					artifactRootfs,
+					cgroupParent,
+					seccompProfile: seccomp,
+					seccompSha256: canonicalJsonSha256(seccomp),
+					hostUid: 1000,
+					subuidBase: 100000,
+					stateRoot,
+					spawnProcess: fakeSpawn(mode),
+					timeouts: {
+						readyTimeoutMs: 1500,
+						stopGraceMs: 800,
+						leafEmptyTimeoutMs: 400,
 					},
-					allowlist: [
-						{
-							operationId: "fixture.chat",
-							host: "openrouter.ai",
-							pathTemplate: "/api/v1/chat/completions",
-							method: "POST",
-						},
-					],
-					estimates: { "fixture.chat": 2500 },
-					allowanceExpiresAt: Date.now() + 3_600_000,
-					approver: "human:operator",
-					supervisorActor: "agent:gateway-channel",
+					gateway: {
+						transport: hang
+							? (req) =>
+									new Promise((_resolve, reject) => {
+										transportCalls++;
+										req.signal?.addEventListener("abort", () => {
+											sawAbort = true;
+											reject(new Error("transport aborted"));
+										});
+									})
+							: async () => {
+									transportCalls++;
+									return {
+										status: 200,
+										body: '{"echo":"ok"}',
+										usageTokens: 40,
+									};
+								},
+						allowlist: [
+							{
+								operationId: "fixture.chat",
+								host: "openrouter.ai",
+								pathTemplate: "/api/v1/chat/completions",
+								method: "POST",
+							},
+						],
+						estimates: { "fixture.chat": 2500 },
+						allowanceExpiresAt: Date.now() + 3_600_000,
+						approver: "human:operator",
+						supervisorActor: "agent:gateway-channel",
+					},
 				},
-			});
+			);
 			return {
 				result,
 				transportCalls,
+				sawAbort,
 				costUsed: s.getBudget(db, realCtx.runId, "cost-tokens")?.used ?? null,
 			};
 		} finally {
@@ -603,6 +624,38 @@ test("direct gateway channel: worker call applies, settles, delivers artifact, c
 		f.cleanup();
 	}
 });
+
+test("direct gateway channel: >64KiB single-flush chunk stream within envelope applies", async () => {
+	const f = directFixture();
+	try {
+		const { result, transportCalls, costUsed } =
+			await f.runGateway("gateway-big");
+		expect(result.failure).toBeNull();
+		expect(result.candidate).not.toBeNull();
+		expect(transportCalls).toBe(1);
+		expect(costUsed).toBe(40);
+	} finally {
+		f.cleanup();
+	}
+});
+
+test("direct gateway channel: deadline aborts and drains the in-flight call before returning", async () => {
+	const f = directFixture();
+	try {
+		const { result, transportCalls, sawAbort, costUsed } = await f.runGateway(
+			"gateway",
+			true,
+		);
+		expect(result.failure).toBe("deadline");
+		expect(result.stopped).toBe(true);
+		expect(transportCalls).toBe(1);
+		expect(sawAbort).toBe(true);
+		// Estimate settle landed before runDirectDomain returned (drained).
+		expect(costUsed).toBe(2500);
+	} finally {
+		f.cleanup();
+	}
+}, 30_000);
 
 test("direct driver happy path: candidate, stopped, unqualified unknown recorded", async () => {
 	const f = directFixture();

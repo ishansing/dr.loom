@@ -83,7 +83,10 @@ function makeChannel(db: ReturnType<typeof s.openDb>, ctx: s.WriteContext) {
 		delivered,
 		calls: () => calls,
 		setTransport: (t: s.GatewayTransport) => {
-			transportImpl = t;
+			transportImpl = async (req) => {
+				calls++;
+				return t(req);
+			};
 		},
 	};
 }
@@ -258,6 +261,84 @@ test("transport failure surfaces a scrubbed failed result and fences the intent 
 		const unresolved = s.listUnresolvedOutbox(db, { runId: "r1" });
 		expect(unresolved).toHaveLength(1);
 		expect(unresolved[0]?.state).toBe("unknown");
+	} finally {
+		db.close();
+	}
+});
+
+test("reused callId after completion is denied duplicate without redispatch", async () => {
+	const { db, ctx } = setup();
+	try {
+		const { channel, calls } = makeChannel(db, ctx);
+		expect(
+			(await drive(channel, "call-dup", "fixture.chat", BODY)).outcome,
+		).toBe("applied");
+		const frames = s.gatewayRequestFrames("call-dup", "fixture.chat", BODY, 2);
+		const firstChunk = frames[0] as s.GatewayChunkFrame;
+		const denied = channel.handleChunk(firstChunk);
+		expect(denied?.outcome).toBe("denied");
+		if (denied?.outcome === "denied")
+			expect(denied.reason).toBe("duplicate-call");
+		expect(calls()).toBe(1);
+		expect(s.getBudget(db, "r1", "cost-tokens")?.used).toBe(40);
+		expect(s.listUnresolvedOutbox(db, { runId: "r1" })).toHaveLength(0);
+	} finally {
+		db.close();
+	}
+});
+
+test("unresolved intent fences new calls before action or intent creation", async () => {
+	const { db, ctx } = setup();
+	try {
+		const { channel, calls, setTransport } = makeChannel(db, ctx);
+		setTransport(async () => ({
+			status: 500,
+			body: "provider exploded",
+			usageTokens: 40,
+		}));
+		expect(
+			(await drive(channel, "call-fail", "fixture.chat", BODY)).outcome,
+		).toBe("failed");
+		const result = await drive(channel, "call-next", "fixture.chat", BODY);
+		expect(result.outcome).toBe("denied");
+		if (result.outcome === "denied")
+			expect(result.reason).toBe("unresolved-intent");
+		expect(calls()).toBe(1);
+		expect(s.listUnresolvedOutbox(db, { runId: "r1" })).toHaveLength(1);
+		expect(s.getBudget(db, "r1", "cost-tokens")?.used).toBe(40);
+	} finally {
+		db.close();
+	}
+});
+
+test("abortInFlight aborts the in-flight transport signal", async () => {
+	const { db, ctx } = setup();
+	try {
+		const { channel, setTransport } = makeChannel(db, ctx);
+		let seenSignal: AbortSignal | undefined;
+		setTransport(
+			(req) =>
+				new Promise((_resolve, reject) => {
+					seenSignal = req.signal;
+					req.signal?.addEventListener("abort", () =>
+						reject(new Error("transport aborted")),
+					);
+				}),
+		);
+		const frames = s.gatewayRequestFrames(
+			"call-abort",
+			"fixture.chat",
+			BODY,
+			2,
+		);
+		for (const f of frames)
+			if (f.type === "gateway-chunk") channel.handleChunk(f);
+		const pending = channel.handleRequest(
+			frames.at(-1) as s.GatewayRequestFrame,
+		);
+		channel.abortInFlight();
+		expect(seenSignal?.aborted).toBe(true);
+		expect((await pending).outcome).toBe("failed");
 	} finally {
 		db.close();
 	}

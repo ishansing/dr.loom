@@ -17,8 +17,10 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { isAbsolute, join, normalize } from "node:path";
+import { GATEWAY_REQUEST_MAX_BYTES } from "./gateway.ts";
 import {
 	createGatewayChannel,
+	GATEWAY_CHUNK_BYTES,
 	type GatewayChannelOptions,
 	type GatewayChunkFrame,
 	type GatewayRequestFrame,
@@ -762,7 +764,12 @@ export async function runDirectDomain(
 				if (wallTimer) clearTimeout(wallTimer);
 				if (stopTimer) clearTimeout(stopTimer);
 				if (watch) clearInterval(watch);
-				resolve({ candidate, failure: f });
+				// Abort any in-flight gateway call and drain its settle
+				// (usage recording) before resolving, while the DB is open.
+				gatewayChannel?.abortInFlight();
+				if (gatewayPromise)
+					void gatewayPromise.finally(() => resolve({ candidate, failure: f }));
+				else resolve({ candidate, failure: f });
 			};
 			const writeLine = (value: unknown) => {
 				try {
@@ -784,10 +791,15 @@ export async function runDirectDomain(
 						...options.gateway,
 						deliverResponse: (callId, body) => {
 							const artifact = `gateway-response-${callId}.json`;
-							writeFileSync(join(domain.config.workspaceRoot, artifact), body, {
-								flag: "wx",
-								mode: 0o640,
-							});
+							const path = join(domain.config.workspaceRoot, artifact);
+							try {
+								writeFileSync(path, body, { flag: "wx", mode: 0o640 });
+							} catch (e) {
+								// Same callId+body redelivery (hash-bound): reuse the
+								// existing artifact instead of failing after settle.
+								if ((e as { code?: string }).code !== "EEXIST") throw e;
+								if (readFileSync(path, "utf8") !== body) throw e;
+							}
 							return {
 								artifact,
 								sha256: createHash("sha256").update(body).digest("hex"),
@@ -796,6 +808,15 @@ export async function runDirectDomain(
 					})
 				: null;
 			let gatewayInFlight = false;
+			let gatewayPromise: Promise<unknown> | null = null;
+			// Cumulative stdout accounting: gateway envelopes get their own
+			// cap (128 KiB assembled + per-frame framing), control frames
+			// keep the profile output budget. Neither resets per line.
+			let controlBytes = 0;
+			let gatewayBytes = 0;
+			const gatewayEnvelopeMaxBytes =
+				(Math.ceil(GATEWAY_REQUEST_MAX_BYTES / GATEWAY_CHUNK_BYTES) + 1) *
+				(profile.maxFrameBytes + 1);
 			readyTimer = setTimeout(
 				() => finish("ready"),
 				Math.max(0, readyTimeoutMs - (performance.now() - startedAt)),
@@ -833,6 +854,13 @@ export async function runDirectDomain(
 					return;
 				}
 				const v = value as Record<string, unknown>;
+				if (v.type === "gateway-chunk" || v.type === "gateway-request") {
+					gatewayBytes += text.length + 1;
+					if (gatewayBytes > gatewayEnvelopeMaxBytes) return finish("protocol");
+				} else {
+					controlBytes += text.length + 1;
+					if (controlBytes > profile.maxOutputBytes) return finish("protocol");
+				}
 				if (
 					sequence === 0 &&
 					v.version === 1 &&
@@ -924,8 +952,8 @@ export async function runDirectDomain(
 						requestHash: v.requestHash,
 					};
 					gatewayInFlight = true;
-					void gatewayChannel
-						.handleRequest(frame)
+					gatewayPromise = gatewayChannel.handleRequest(frame);
+					void gatewayPromise
 						.then((result) => {
 							gatewayInFlight = false;
 							if (!finished) writeLine(result);
@@ -989,10 +1017,6 @@ export async function runDirectDomain(
 							return;
 						}
 						buffer += decoder.decode(value, { stream: true });
-						if (buffer.length > profile.maxOutputBytes) {
-							finish("protocol");
-							return;
-						}
 						let idx = buffer.indexOf("\n");
 						while (idx >= 0) {
 							const text = buffer.slice(0, idx);
@@ -1004,6 +1028,12 @@ export async function runDirectDomain(
 							handleLine(text);
 							if (finished) return;
 							idx = buffer.indexOf("\n");
+						}
+						// Residual partial line already exceeds the frame cap:
+						// it can never become a valid frame.
+						if (buffer.length > profile.maxFrameBytes) {
+							finish("protocol");
+							return;
 						}
 					}
 				} catch {

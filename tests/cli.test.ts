@@ -1688,3 +1688,65 @@ test("gateway reconcile applies a trusted human outcome to an unknown intent", a
 		fixture.close();
 	}
 });
+
+test("gateway cancel abandons a pending gateway intent for a human actor only", () => {
+	const fixture = frameworkFixture();
+	try {
+		const path = join(fixture.dir, "gw-cancel.sqlite");
+		const { db, intent } = gatewayLedgerSetup(
+			path,
+			"gw1",
+			"fixture:gateway-ledger",
+			"00000000-0000-4000-8000-000000000907",
+			"00000000-0000-4000-8000-000000000908",
+			"cancel-1",
+		);
+		db.close();
+		const run = (actor: string) =>
+			Bun.spawnSync(
+				[
+					process.execPath,
+					cli,
+					"gateway",
+					"cancel",
+					"--db",
+					path,
+					"--run",
+					"gw1",
+					"--thread",
+					"main",
+					"--workspace",
+					"fixture:gateway-ledger",
+					"--owner",
+					"worker",
+					"--epoch",
+					"1",
+					"--intent",
+					intent.intentId,
+					"--actor",
+					actor,
+					"--evidence",
+					"trace:gateway-cancel:test",
+					"--json",
+				],
+				{ cwd: fixture.dir, env: fixtureEnv, stdout: "pipe", stderr: "pipe" },
+			);
+		const forged = run("agent:fixture");
+		expect(forged.exitCode).toBe(1);
+		expect(forged.stderr.toString()).toContain("Trusted human");
+		const cancelled = run("human:operator");
+		expect(cancelled.exitCode).toBe(0);
+		expect(JSON.parse(cancelled.stdout.toString()).state).toBe("cancelled");
+		const reopened = s.openExistingDb(path, true);
+		try {
+			expect(s.getOutbox(reopened, intent.intentId)?.state).toBe("cancelled");
+			expect(s.listUnresolvedOutbox(reopened, { runId: "gw1" })).toHaveLength(
+				0,
+			);
+		} finally {
+			reopened.close();
+		}
+	} finally {
+		fixture.close();
+	}
+});

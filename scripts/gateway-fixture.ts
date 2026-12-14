@@ -55,7 +55,7 @@ try {
 	loom.setBudgetLimit(db, {
 		runId: ctx.runId,
 		kind: "cost-tokens",
-		limit: 200_000,
+		limit: loom.GATEWAY_FIXTURE_TOKEN_CAP,
 	});
 	const body = JSON.stringify({
 		model: "meta/muse-ember-1.1:free",

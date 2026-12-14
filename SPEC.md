@@ -391,6 +391,57 @@ accepted residual inside the trusted supervisor process. No code change.
    fixture-only provider run evidence with real cost/duration recorded.
    Until then: Proposed, no gateway code, no allowance consumed.
 
+#### Domain→supervisor gateway channel packet — design only (2026-12-14)
+
+1. **Objective/scope.** Wire the worker domain to the host gateway so
+   in-domain code can request provider calls without any domain egress
+   or credential material. Transport is the existing direct-runner
+   control protocol: bounded frames carry only call refs (operationId,
+   chunk hashes, callId, outcome class); prompt chunks (≤4 KiB frames)
+   reassemble supervisor-side under the 128 KiB request cap and are
+   hash-bound into the outbox intent; responses return as supervisor-
+   written workspace artifacts (≤256 KiB gateway cap, domain output
+   ceiling respected by file delivery, not frame payloads). No worker
+   code path gains sockets, URLs, model names, or estimates — the
+   supervisor derives body/estimate from the allowlisted operation
+   template and the recorded allowance.
+2. **Environment/upstream.** Existing direct-crun profile + host
+   gateway (`src/gateway.ts`) + store outbox; no new dependencies.
+   Requires a live recorded allowance at execution time (the current
+   1B-token allowance expires 2026-12-20).
+3. **Architecture/files (planned, no code in this packet).**
+   `src/runner-direct.ts`: new bounded frame kinds (gateway-request
+   head/chunks, gateway-result ref) reusing profile caps;
+   host-side supervisor handler enqueues `gatewayIntentPayload`
+   intents and relays via `gatewayOutboxAdapter`, writing the response
+   artifact into the workspace on applied; `src/gateway.ts`: operation
+   templates (allowlist entries gain body-builder/estimate policy);
+   `src/store.ts`: unchanged (outbox/budget seams suffice). Worker-side
+   client is a thin frame writer in the domain profile, never a
+   credential holder.
+4. **Test matrix (test-first when activated).** In-domain fixture
+   worker completes one echo op end-to-end (applied, actual settled
+   once); non-allowlisted op and hash-mismatch chunks denied at the
+   supervisor before dispatch; oversize prompt denied at cap; kill
+   mid-transfer fences new dispatch and records the in-flight outcome;
+   lost ack ⇒ unknown ⇒ fence + reconcile/cancel paths; credential
+   absent from domain env/mounts/frames and from all error returns;
+   response artifact hash verified before domain pickup.
+5. **Security/observability.** Supervisor revalidates op, hash, lease
+   epoch, kill state, and allowance expiry at dispatch (existing
+   store/gateway checks); provider response text is untrusted data in
+   the domain (existing output redaction applies; never instructions);
+   every transfer binds run/thread/action evidence refs.
+6. **Blast radius/rollback.** Additive frame kinds behind an op
+   registry that defaults to deny (no registry ⇒ no channel). Rollback
+   removes the wiring; ledger/outbox history stays.
+7. **DoD (future slice).** Red tests first; `bun run lint`,
+   `bun run check`, `bun test --coverage`, `bun run drill`,
+   `bun audit`, checksum-verified gitleaks, `git diff --check`; lab
+   direct-profile run with fake transport, then one bounded real call
+   only if the allowance is live and recorded. This packet authorizes
+   no code change by itself.
+
 #### First offline golden — execution packet for approval
 
 Owner approved the bounded offline slice. First command:
@@ -5578,6 +5629,41 @@ CLI (resolution is host `reconcileOutbox` + `relayBatch`, or a fresh
 runId); `gateway reconcile` also verifies intent kind
 (`fixture:gateway-call`) and surfaces `Conflicting terminal
 observation` instead of the generic fallback.
+
+#### Allowance extension + intent cancellation path — 2026-12-14
+
+Owner extended the ADR-033 allowance cap 200,000 → **1,000,000,000**
+tokens (decisions.md; expiry 2026-12-20 unchanged). Shared constant
+`GATEWAY_FIXTURE_TOKEN_CAP` now drives the CLI/fixture-script budget
+setup (existing ledgers are raised to the recorded cap on next call;
+the live ledger was raised explicitly, used preserved).
+
+Schema **v12** adds append-only `outbox_cancellations` (CREATE-only
+migration; v11→v12 regression-tested with a simulated v11 store —
+the first attempt caught missing `v11` migration guards, fixed).
+`cancelOutbox` (human actor, write-gated, context-bound, idempotent,
+applied refused) records operator abandonment without replay and
+without claiming target state; derived state is `cancelled` unless an
+attempt applied. `loom gateway cancel` scopes it to
+`fixture:gateway-call` intents. The three fenced ledger intents were
+cancelled owner-directed (transient unknown `f238424e…`, never-
+dispatched pending `6a68b524…`, cap-denied unknown `6912ab09…`;
+evidence `trace:gateway-cancel:…`), clearing the fence:
+`gateway check` → `ok:true`, used 198,229 / 1,000,000,000 at unblock.
+Correction same day: owner verified via the provider dashboard that
+the transient-unknown call (`f238424e…`, 10.2 s in flight, estimate
+already settled) did go through; reconciled `applied` via
+`gateway reconcile` (evidence
+`trace:gateway-reconcile:provider-dashboard-owner-verified`, no
+double settle). The cap-denied unknown (`6912ab09…`) remains
+cancelled: dispatched→unknown in 6 ms (pre-transport budget denial),
+so no provider call occurred for it despite matching dashboard
+entries from adjacent applied calls.
+V11 ledger backup kept outside the repo
+(`~/.local/share/loom/gateway-ledger-v11.bak`). Paced long-call batch
+resumed in thread `main-3` under the extended cap (background lab
+harness; 206,541 used at recording, batch continues). Gates: lint, typecheck,
+288 tests pass under coverage, drill, audit clean.
 
 #### Persistent ledger batch execution — 2026-12-14
 

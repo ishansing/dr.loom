@@ -644,6 +644,21 @@ const deadlinesSql = `
     CHECK (deadline_ms IS NULL OR (typeof(deadline_ms) = 'integer' AND deadline_ms >= 0));
 `;
 
+const cancellationsSql = `
+  CREATE TABLE outbox_cancellations (
+    intent_id TEXT PRIMARY KEY REFERENCES outbox(intent_id),
+    actor TEXT NOT NULL,
+    evidence_ref TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+  );
+  CREATE TRIGGER outbox_cancellations_no_update BEFORE UPDATE ON outbox_cancellations BEGIN
+    SELECT RAISE(ABORT, 'outbox is append-only');
+  END;
+  CREATE TRIGGER outbox_cancellations_no_delete BEFORE DELETE ON outbox_cancellations BEGIN
+    SELECT RAISE(ABORT, 'outbox is append-only');
+  END;
+`;
+
 function schemaSignature(db: Database): string {
 	return JSON.stringify(
 		db
@@ -687,6 +702,8 @@ const supportedSchemas = (() => {
 		db.exec(rolesSql);
 		const v10 = schemaSignature(db);
 		db.exec(deadlinesSql);
+		const v11 = schemaSignature(db);
+		db.exec(cancellationsSql);
 		return {
 			empty,
 			legacy,
@@ -699,6 +716,7 @@ const supportedSchemas = (() => {
 			v8,
 			v9,
 			v10,
+			v11,
 			current: schemaSignature(db),
 		};
 	} finally {
@@ -720,6 +738,7 @@ function schemaKind(
 	| "v8"
 	| "v9"
 	| "v10"
+	| "v11"
 	| "current" {
 	const version = db
 		.query<{ user_version: number }, []>("PRAGMA user_version")
@@ -737,7 +756,8 @@ function schemaKind(
 		(version === 8 && signature === supportedSchemas.v8) ||
 		(version === 9 && signature === supportedSchemas.v9) ||
 		(version === 10 && signature === supportedSchemas.v10) ||
-		(version === 11 && signature === supportedSchemas.current)
+		(version === 11 && signature === supportedSchemas.v11) ||
+		(version === 12 && signature === supportedSchemas.current)
 	) {
 		const rows = db
 			.query<{ version: number; applied_at: string }, []>(
@@ -771,7 +791,9 @@ function schemaKind(
 											? "v9"
 											: version === 10
 												? "v10"
-												: "current";
+												: version === 11
+													? "v11"
+													: "current";
 	}
 	throw new Error("Unsupported Loom schema; database left unchanged");
 }
@@ -836,44 +858,52 @@ export function initSchema(db: Database): void {
 					`INSERT INTO schema_migrations (version, applied_at) VALUES (5, strftime('%Y-%m-%dT%H:%M:%fZ','now'));`,
 				);
 			}
-			if (!["v6", "v7", "v8", "v9", "v10"].includes(kind)) {
+			if (!["v6", "v7", "v8", "v9", "v10", "v11"].includes(kind)) {
 				db.exec(domainsSql);
 				db.exec(`INSERT INTO schema_migrations (version, applied_at)
         VALUES (6, strftime('%Y-%m-%dT%H:%M:%fZ','now'));`);
 			}
-			if (!["v7", "v8", "v9", "v10"].includes(kind)) {
+			if (!["v7", "v8", "v9", "v10", "v11"].includes(kind)) {
 				db.exec(domainsV2Sql);
 				db.exec(`
       INSERT INTO schema_migrations (version, applied_at)
       VALUES (7, strftime('%Y-%m-%dT%H:%M:%fZ','now'));
     `);
 			}
-			if (!["v8", "v9", "v10"].includes(kind)) {
+			if (!["v8", "v9", "v10", "v11"].includes(kind)) {
 				db.exec(memorySql);
 				db.exec(`
       INSERT INTO schema_migrations (version, applied_at)
       VALUES (8, strftime('%Y-%m-%dT%H:%M:%fZ','now'));
     `);
 			}
-			if (!["v9", "v10"].includes(kind)) {
+			if (!["v9", "v10", "v11"].includes(kind)) {
 				db.exec(tasksSql);
 				db.exec(`
       INSERT INTO schema_migrations (version, applied_at)
       VALUES (9, strftime('%Y-%m-%dT%H:%M:%fZ','now'));
     `);
 			}
-			if (kind !== "v10") {
+			if (kind !== "v10" && kind !== "v11") {
 				db.exec(rolesSql);
 				db.exec(`
       INSERT INTO schema_migrations (version, applied_at)
       VALUES (10, strftime('%Y-%m-%dT%H:%M:%fZ','now'));
     `);
 			}
-			db.exec(deadlinesSql);
-			db.exec(`
+			if (kind !== "v11") {
+				db.exec(deadlinesSql);
+				db.exec(`
       INSERT INTO schema_migrations (version, applied_at)
       VALUES (11, strftime('%Y-%m-%dT%H:%M:%fZ','now'));
       PRAGMA user_version = 11;
+    `);
+			}
+			db.exec(cancellationsSql);
+			db.exec(`
+      INSERT INTO schema_migrations (version, applied_at)
+      VALUES (12, strftime('%Y-%m-%dT%H:%M:%fZ','now'));
+      PRAGMA user_version = 12;
     `);
 			const violations = db.query("PRAGMA foreign_key_check").all();
 			if (violations.length > 0)
@@ -2321,6 +2351,15 @@ export function getOutbox(db: Database, intentId: string): OutboxRecord | null {
 		});
 		state = "cancelled";
 	}
+	if (
+		state !== "applied" &&
+		db
+			.query<unknown, [string]>(
+				"SELECT 1 FROM outbox_cancellations WHERE intent_id = ?",
+			)
+			.get(row.intentId)
+	)
+		state = "cancelled";
 	return { ...row, state, attempts: values };
 }
 
@@ -2502,6 +2541,45 @@ export function reconcileOutbox(
 		actionId: args.attemptId,
 	});
 	return observeOutbox(db, args);
+}
+
+/**
+ * Trusted-human cancellation of an unresolved intent: records that the
+ * operator abandons the intent without replay. Cancellation makes no
+ * claim about target state (unlike applied/not-applied reconciliation);
+ * applied intents refuse. Idempotent once derived-cancelled.
+ */
+export function cancelOutbox(
+	db: Database,
+	ctx: WriteContext,
+	args: { intentId: string; actor: string; evidenceRef: string },
+): OutboxRecord {
+	checkFields(args, ["intentId", "actor", "evidenceRef"]);
+	checkActor(args.actor);
+	if (!args.actor.startsWith("human:"))
+		throw new Error("Trusted human cancellation required");
+	if (!checkedEvidence(args.evidenceRef))
+		throw new Error("Invalid evidence reference");
+	const evidenceRef = args.evidenceRef;
+	return db
+		.transaction(() => {
+			writeGate(db, ctx);
+			const row = requireOutbox(db, args.intentId);
+			if (
+				row.runId !== ctx.runId ||
+				row.threadId !== ctx.threadId ||
+				row.workspace !== ctx.workspace
+			)
+				throw new Error("Intent does not belong to the gate context");
+			if (row.attempts.some((a) => a.state === "applied"))
+				throw new Error("Intent already applied; cancellation refused");
+			if (row.state === "cancelled") return row;
+			db.query(
+				"INSERT INTO outbox_cancellations (intent_id, actor, evidence_ref) VALUES (?, ?, ?)",
+			).run(row.intentId, args.actor, evidenceRef);
+			return requireOutbox(db, row.intentId);
+		})
+		.immediate();
 }
 
 export interface SyntheticOutboxAdapter {

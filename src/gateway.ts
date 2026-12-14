@@ -1,6 +1,6 @@
 import type { Database } from "bun:sqlite";
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import {
@@ -78,14 +78,30 @@ export function loadGatewayApiKey(
 	if (env.OPENROUTER_API_KEY) return env.OPENROUTER_API_KEY;
 	const path = join(homeDir, ".config", "loom", "openrouter.env");
 	if (!existsSync(path)) return undefined;
+	try {
+		// Credential file must not be group/world accessible.
+		if ((statSync(path).mode & 0o077) !== 0) return undefined;
+	} catch {
+		return undefined;
+	}
 	for (const line of readFileSync(path, "utf8").split("\n")) {
-		const m = /^OPENROUTER_API_KEY=(.*)$/.exec(line.trim());
+		const m = /^(?:export\s+)?OPENROUTER_API_KEY=(.*)$/.exec(line.trim());
 		if (m?.[1]) return m[1].trim().replace(/^["']|["']$/g, "");
 	}
 	return undefined;
 }
 
-const inFlightByRun = new Map<string, number>();
+// In-flight reserves scoped per Database instance: two stores sharing a
+// runId in one process must not share reservation state.
+const inFlightByDb = new WeakMap<Database, Map<string, number>>();
+function inFlightFor(db: Database): Map<string, number> {
+	let byRun = inFlightByDb.get(db);
+	if (!byRun) {
+		byRun = new Map();
+		inFlightByDb.set(db, byRun);
+	}
+	return byRun;
+}
 
 class GatewayTimeout extends Error {}
 
@@ -123,7 +139,7 @@ export async function executeGatewayCall(
 		);
 	const timeoutMs = args.timeoutMs ?? GATEWAY_TIMEOUT_MS;
 	const reserved =
-		(inFlightByRun.get(ctx.runId) ?? 0) + (args.inFlightReserved ?? 0);
+		(inFlightFor(db).get(ctx.runId) ?? 0) + (args.inFlightReserved ?? 0);
 	const check = checkCostBudget(db, ctx, {
 		estimate: request.estimateTokens,
 		inFlightReserved: reserved,
@@ -132,11 +148,14 @@ export async function executeGatewayCall(
 		throw new Error(
 			"Gateway budget denied: cost-tokens estimate exceeds limit",
 		);
-	inFlightByRun.set(
+	inFlightFor(db).set(
 		ctx.runId,
-		(inFlightByRun.get(ctx.runId) ?? 0) + request.estimateTokens,
+		(inFlightFor(db).get(ctx.runId) ?? 0) + request.estimateTokens,
 	);
-	const settle = (amount: number) => {
+	// Strict settle (success path) fails closed: a metering write failure
+	// withholds the result. Best-effort settle (scrubbed error paths)
+	// keeps the caller-visible outcome the gateway error itself.
+	const settle = (amount: number, mode: "strict" | "best-effort") => {
 		if (amount <= 0) return;
 		try {
 			recordUsage(db, {
@@ -148,8 +167,8 @@ export async function executeGatewayCall(
 				nowMs: now,
 			});
 		} catch {
-			// Settle is best-effort on scrubbed-error paths; the caller-visible
-			// outcome stays the scrubbed gateway error.
+			if (mode === "strict")
+				throw new Error("Gateway call failed: metering-error");
 		}
 	};
 	const resCap = Math.min(
@@ -174,7 +193,7 @@ export async function executeGatewayCall(
 				}),
 			]);
 		} catch (e) {
-			settle(request.estimateTokens);
+			settle(request.estimateTokens, "best-effort");
 			if (e instanceof GatewayTimeout)
 				throw new Error("Gateway call failed: timeout");
 			if (e instanceof Error && e.message.startsWith("response-too-large"))
@@ -186,17 +205,26 @@ export async function executeGatewayCall(
 			if (timer !== undefined) clearTimeout(timer);
 		}
 		if (Buffer.byteLength(resp.body, "utf8") > resCap) {
-			settle(request.estimateTokens);
+			settle(request.estimateTokens, "best-effort");
 			throw new Error(
 				`Gateway call failed: response-too-large (bound ${resCap})`,
 			);
 		}
-		const actual = resp.usageTokens ?? request.estimateTokens;
+		const usageValid =
+			resp.usageTokens === undefined ||
+			(Number.isSafeInteger(resp.usageTokens) && resp.usageTokens > 0);
+		const actual = usageValid
+			? (resp.usageTokens ?? request.estimateTokens)
+			: request.estimateTokens;
 		if (resp.status >= 400) {
-			settle(actual);
+			settle(actual, "best-effort");
 			throw new Error(`Gateway call failed: http-${resp.status}`);
 		}
-		settle(actual);
+		if (!usageValid) {
+			settle(actual, "best-effort");
+			throw new Error("Gateway call failed: metering-error");
+		}
+		settle(actual, "strict");
 		return {
 			callId: request.callId,
 			status: resp.status,
@@ -204,9 +232,12 @@ export async function executeGatewayCall(
 			usageTokens: actual,
 		};
 	} finally {
-		inFlightByRun.set(
+		inFlightFor(db).set(
 			ctx.runId,
-			Math.max(0, (inFlightByRun.get(ctx.runId) ?? 0) - request.estimateTokens),
+			Math.max(
+				0,
+				(inFlightFor(db).get(ctx.runId) ?? 0) - request.estimateTokens,
+			),
 		);
 	}
 }
@@ -219,14 +250,23 @@ export async function executeGatewayCall(
  */
 export function createHttpsGatewayTransport(
 	credentialHeaders: () => Record<string, string>,
+	fetchFn?: typeof fetch,
 ): GatewayTransport {
 	return async (req) => {
-		const res = await fetch(`https://${req.host}${req.path}`, {
-			method: req.method,
-			headers: { ...credentialHeaders(), "content-type": "application/json" },
-			body: req.method === "GET" ? undefined : req.body,
-			signal: AbortSignal.timeout(req.timeoutMs),
-		});
+		const res = await (fetchFn ?? globalThis.fetch)(
+			`https://${req.host}${req.path}`,
+			{
+				method: req.method,
+				headers: {
+					...credentialHeaders(),
+					"content-type": "application/json",
+				},
+				body: req.method === "GET" ? undefined : req.body,
+				// Credentialed requests must never follow a redirect off-allowlist.
+				redirect: "error",
+				signal: AbortSignal.timeout(req.timeoutMs),
+			},
+		);
 		const maxBytes = req.maxResponseBytes ?? GATEWAY_RESPONSE_MAX_BYTES;
 		let body: string;
 		if (res.body) {

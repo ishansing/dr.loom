@@ -219,3 +219,76 @@ test("payload hash mismatch never reaches transport", async () => {
 		db.close();
 	}
 });
+
+test("adapter cached callLog hit returns applied without redispatch or double settle", async () => {
+	const { db, ctx, actionId } = setup();
+	try {
+		const intent = enqueue(
+			db,
+			ctx,
+			actionId,
+			"call-cache",
+			'{"hello":"world"}',
+		);
+		let calls = 0;
+		const callLog = new Map<string, s.GatewayCallResult>();
+		const adapter = s.gatewayOutboxAdapter({
+			db,
+			ctx,
+			operationId: "fixture.echo",
+			allowlist,
+			allowanceExpiresAt: T0 + 3_600_000,
+			callLog,
+			transport: async () => {
+				calls++;
+				return { status: 200, body: "ok", usageTokens: 40 };
+			},
+		});
+		const row = s.getOutbox(db, intent.intentId);
+		if (!row) throw new Error("missing intent");
+		expect(await adapter.execute(row, "attempt-1")).toEqual({
+			outcome: "applied",
+			evidenceRef: "trace:gateway-call:call-cache",
+		});
+		expect(await adapter.execute(row, "attempt-2")).toEqual({
+			outcome: "applied",
+			evidenceRef: "trace:gateway-call:call-cache",
+		});
+		expect(calls).toBe(1);
+		expect(s.getBudget(db, "r1", "cost-tokens")?.used).toBe(40);
+	} finally {
+		db.close();
+	}
+});
+
+test("adapter rejects malformed payloads without reaching transport", async () => {
+	const { db, ctx } = setup();
+	try {
+		let calls = 0;
+		const adapter = s.gatewayOutboxAdapter({
+			db,
+			ctx,
+			operationId: "fixture.echo",
+			allowlist,
+			allowanceExpiresAt: T0 + 3_600_000,
+			transport: async () => {
+				calls++;
+				return { status: 200, body: "ok", usageTokens: 1 };
+			},
+		});
+		const bogus = { payload: "not-json" } as unknown as s.OutboxRecord;
+		await expect(adapter.execute(bogus, "attempt-1")).rejects.toThrow(
+			/payload/,
+		);
+		const wrongShape = {
+			payload: JSON.stringify({ gatewayCallId: 42 }),
+		} as unknown as s.OutboxRecord;
+		await expect(adapter.execute(wrongShape, "attempt-2")).rejects.toThrow(
+			/payload/,
+		);
+		expect(calls).toBe(0);
+		expect(s.getBudget(db, "r1", "cost-tokens")?.used).toBe(0);
+	} finally {
+		db.close();
+	}
+});

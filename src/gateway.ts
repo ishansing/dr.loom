@@ -1,5 +1,8 @@
 import type { Database } from "bun:sqlite";
 import { createHash } from "node:crypto";
+import { existsSync, readFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
 import {
 	checkCostBudget,
 	isKilled,
@@ -56,6 +59,30 @@ export interface GatewayCallResult {
 	status: number;
 	body: string;
 	usageTokens: number;
+}
+
+/** Recorded ADR-033 allowance expiry (decisions.md, 2026-12-13). */
+export const GATEWAY_FIXTURE_ALLOWANCE_EXPIRES_AT = Date.parse(
+	"2026-12-20T00:00:00Z",
+);
+
+/**
+ * Resolve the OpenRouter key supervisor-side only: process environment
+ * first, else the mode-600 env file `~/.config/loom/openrouter.env`.
+ * Never persisted or logged by callers.
+ */
+export function loadGatewayApiKey(
+	env: NodeJS.ProcessEnv = process.env,
+	homeDir: string = homedir(),
+): string | undefined {
+	if (env.OPENROUTER_API_KEY) return env.OPENROUTER_API_KEY;
+	const path = join(homeDir, ".config", "loom", "openrouter.env");
+	if (!existsSync(path)) return undefined;
+	for (const line of readFileSync(path, "utf8").split("\n")) {
+		const m = /^OPENROUTER_API_KEY=(.*)$/.exec(line.trim());
+		if (m?.[1]) return m[1].trim().replace(/^["']|["']$/g, "");
+	}
+	return undefined;
 }
 
 const inFlightByRun = new Map<string, number>();
@@ -131,6 +158,7 @@ export async function executeGatewayCall(
 	);
 	try {
 		let resp: GatewayTransportResponse;
+		let timer: ReturnType<typeof setTimeout> | undefined;
 		try {
 			resp = await Promise.race([
 				args.transport({
@@ -141,9 +169,9 @@ export async function executeGatewayCall(
 					timeoutMs,
 					maxResponseBytes: resCap,
 				}),
-				new Promise<never>((_, reject) =>
-					setTimeout(() => reject(new GatewayTimeout()), timeoutMs),
-				),
+				new Promise<never>((_, reject) => {
+					timer = setTimeout(() => reject(new GatewayTimeout()), timeoutMs);
+				}),
 			]);
 		} catch (e) {
 			settle(request.estimateTokens);
@@ -154,6 +182,8 @@ export async function executeGatewayCall(
 					`Gateway call failed: response-too-large (bound ${resCap})`,
 				);
 			throw new Error("Gateway call failed: transport-error");
+		} finally {
+			if (timer !== undefined) clearTimeout(timer);
 		}
 		if (Buffer.byteLength(resp.body, "utf8") > resCap) {
 			settle(request.estimateTokens);

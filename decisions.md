@@ -2998,6 +2998,11 @@ linger/second-host provisioning move to the P4 entry gate. No provider,
 egress, or headless authorization granted. G3 closure recording follows
 re-review of the amended revision.
 
+**Scan refresh 2026-12-14:** DB `364d7b6c…` (NextUpdate
+2026-12-15T01:16:37Z), 207 findings, 0 fixable, same 9 named exceptions;
+mechanical extension under unchanged Decision 1 policy. Review date
+2027-01-11 unchanged.
+
 **Scan refresh 2026-12-13 (later):** DB `b21f25ee…` (NextUpdate
 2026-12-14T13:00:50Z), 207 findings, 0 fixable, same 9 named exceptions;
 mechanical extension under unchanged Decision 1 policy (owner disposition via REV-641a9b8 review). Review date 2027-01-11 unchanged.
@@ -3530,7 +3535,16 @@ budget cap **200,000** tokens for the allowance period, expiry
 `~/.config/loom/openrouter.env` outside the repo (fixture script resolves
 env first) — never in chat, repo, store rows, or domain mounts; the key is
 created/rotated by the owner in the OpenRouter dashboard. No other
-provider, model, or destination is within this allowance.
+provider, model, or destination is within this allowance. Metering
+accumulates in a supervisor-chosen persistent ledger DB via
+`loom gateway call` (same key resolution, key checked before any DB
+creation); throwaway fixture DBs from the first two calls are not
+counted against the cap. **Execution 2026-12-14:** owner-directed
+repeated calls exhausted the ledger to 198,229/200,000 tokens (97
+applied intents; 1 transient unknown estimate-settled and fenced in its
+thread, 1 pending never-dispatched, 1 cap-denied dispatch with no
+settle); further calls require a new/extended allowance and trusted
+reconciliation disposition for the unknown intents.
 Implementation notes carried forward: (1) concurrent gateway calls sharing
 one run's cost-tokens budget must track in-flight reserved estimates
 (`used + inFlightReserved + estimate <= limit`), not `budgets.used` alone;

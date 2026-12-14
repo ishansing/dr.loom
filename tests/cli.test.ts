@@ -1385,3 +1385,44 @@ test("gateway check CLI evaluates reserve bounds read-only", () => {
 		fixture.close();
 	}
 });
+
+test("gateway call without a key fails before creating the ledger database", () => {
+	const fixture = frameworkFixture();
+	try {
+		const path = join(fixture.dir, "gateway-ledger.sqlite");
+		const child = Bun.spawnSync(
+			[
+				process.execPath,
+				cli,
+				"gateway",
+				"call",
+				"--db",
+				path,
+				"--run",
+				"gw1",
+				"--thread",
+				"main",
+				"--workspace",
+				"fixture:gateway-ledger",
+				"--owner",
+				"worker",
+				"--epoch",
+				"1",
+				"--actor",
+				"human:operator",
+				"--json",
+			],
+			{
+				cwd: fixture.dir,
+				env: { ...fixtureEnv, HOME: fixture.dir },
+				stdout: "pipe",
+				stderr: "pipe",
+			},
+		);
+		expect(child.exitCode).toBe(1);
+		expect(child.stderr.toString()).toContain("OPENROUTER_API_KEY not set");
+		expect(existsSync(path)).toBe(false);
+	} finally {
+		fixture.close();
+	}
+});

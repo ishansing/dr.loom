@@ -3563,6 +3563,14 @@ target; provisioning packet and acceptance criteria in
 `research/pi/62-p4-second-host-provisioning.md`. The gate item is met
 only when the packet's qualification criteria are evidenced on the
 target; VM creation is owner-executed and qualification agent-run.
+**Qualification executed 2026-12-14:** headless greenfield workload,
+crun + Docker channel smokes (fake transport), full gates (309 tests,
+drill), fresh scan, and reboot persistence all pass on the VM
+(Ubuntu 24.04, HWE kernel 7.0, crun systemd cgroup manager required,
+Docker CE pinned 29.9.2). The linger/second-host P4 entry item is
+evidenced; provider-backed alpha still requires the remaining P4
+entry items (repeated real-cost goldens, rows 4–5 remainders,
+full-driver repeats) and a live allowance.
 Implementation notes carried forward: (1) concurrent gateway calls sharing
 one run's cost-tokens budget must track in-flight reserved estimates
 (`used + inFlightReserved + estimate <= limit`), not `budgets.used` alone;

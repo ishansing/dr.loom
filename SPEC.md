@@ -320,7 +320,8 @@ high-risk taxonomy and audit retention (`research/phase-1/06-r11-audit-vocabular
    history intact when implementing P3.
 7. **Definition of done.** Preparation: `bun run lint` and `git diff --check`.
    For implementation: `bun run lint`, `bun run check`, `bun test --coverage`,
-   `bun run drill`, `bun audit`, and a trusted secret scan on the candidate.
+   `bun run drill`, `bun audit`, a trusted secret scan on the candidate, and
+   a PR carrying at least five commits (owner preference, 2026-12-14).
    Pin exact golden, crash/takeover, and entry-qualification commands in the
    execution packet before those runs. G3 closure requires recorded evidence
    and owner disposition; this draft does not activate P3.

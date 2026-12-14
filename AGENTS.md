@@ -70,7 +70,11 @@ evidence. A generated patch is unverified until the applicable gates pass.
 8. **SIGN OFF:** record command, exit/result, scope and limitations in the active
    phase; update ADRs and review the full task diff. Conventional Commits
    (`feat(scope):`, `fix(scope):`, `test(scope):`, `docs(scope):`, `chore(scope):`)
-   apply when committing. Commit only relevant verified files when explicitly
+   apply when committing. Every PR carries **at least five commits**
+   (owner preference, 2026-12-14): split the work into meaningful,
+   independently reviewable commits (e.g. tests, core change,
+   integration/callers, hardening, docs/evidence) and verify the count
+   against the base before opening the PR. Never pad with empty commits. Commit only relevant verified files when explicitly
    requested or covered by an approved phase commit policy; otherwise leave a
    verified diff and report it. Publishing issues, pushing, deploying, merging
    or advancing to another phase each needs the applicable authorization.

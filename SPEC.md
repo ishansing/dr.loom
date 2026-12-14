@@ -5674,7 +5674,25 @@ Bun's 5 s default under VM disk contention and now carry explicit
 CPUs without AVX2 (`no_avx2` feature panic; in-domain worker died
 ~12 ms after start, chroot repro). The VM was created with the
 default qemu64 CPU (no AVX2 flags); fix is hypervisor-side CPU type
-`host` + restart, after which qualification resumes.
+`host` + restart, after which qualification resumes. Resumed:
+Ubuntu HWE kernel 7.0.0-44 (AVX2 present), linger/workspace/rootless
+Docker all persisted across the CPU-change reboot and a user-manager
+restart; VM `/tmp` is tmpfs (wiped at reboot), so artifacts were
+rebuilt under persistent home paths (manifest again `9f233466…`
+after pinned CA copy). Cgroupfs leaf writes are denied on Ubuntu
+systemd 255 even with `Delegate=yes` (kernel 6.8 and 7.0 alike;
+Arch host1 unaffected) — the driver gained an opt-in systemd
+cgroup-manager mode (slice `cgroupsPath`, `<slice>.scope` anchoring,
+recovery fallback, D-Bus env) under which the headless greenfield
+workload passes (candidate UID/GID 165531, full event sequence) and
+the crun channel smoke passes. Docker preflight pins daemon 29.9.2
+exactly; VM Docker CE was downgraded 29.10.2 → 29.9.2 and held
+(rootless daemon verified). Docker channel smoke passes (40 tokens,
+artifact ACL `user:165531:r--` verified, worker read cross-UID).
+Full suite on the VM: 309 pass (incl. the 60 s snapshot budgets);
+drill passes. Fresh scan on the VM-built rootfs with a newer DB
+(`7f6115ba…`, NextUpdate 2026-12-15T13:06:27Z): 207 findings,
+0 fixable, same 9 named exceptions (scan JSON `259dccf0…`).
 
 #### Domain→supervisor gateway channel execution — 2026-12-14
 

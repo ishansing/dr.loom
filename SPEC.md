@@ -5650,15 +5650,23 @@ cancelled owner-directed (transient unknown `f238424e…`, never-
 dispatched pending `6a68b524…`, cap-denied unknown `6912ab09…`;
 evidence `trace:gateway-cancel:…`), clearing the fence:
 `gateway check` → `ok:true`, used 198,229 / 1,000,000,000 at unblock.
-Correction same day: owner verified via the provider dashboard that
-the transient-unknown call (`f238424e…`, 10.2 s in flight, estimate
-already settled) did go through; reconciled `applied` via
-`gateway reconcile` (evidence
+Correction same day: the transient-unknown call (`f238424e…`,
+10.2 s in flight, estimate settled) was first reconciled `applied`
+via `gateway reconcile` (evidence
 `trace:gateway-reconcile:provider-dashboard-owner-verified`, no
-double settle). The cap-denied unknown (`6912ab09…`) remains
-cancelled: dispatched→unknown in 6 ms (pre-transport budget denial),
-so no provider call occurred for it despite matching dashboard
-entries from adjacent applied calls.
+double settle) after the owner reported it had reached the provider.
+The owner's dashboard screenshot then showed that call **failed**:
+HTTP 429 via Google Vertex after 10.1 s (12:58 IST = 07:28Z,
+gen-1797233301-W522mGDtiPsIYdufDKK8), matching the ledger's
+dispatched→unknown interval (07:28:21.893Z→07:28:32.136Z). The
+append-only `applied` observation cannot be rewritten without
+falsifying history; this entry is the corrected record — provider
+outcome was rejection (rate limit), no successful generation, and
+the 2,500-token estimate settle stands as the conservative recorded
+charge for the failed dispatch. The cap-denied unknown
+(`6912ab09…`) remains cancelled: dispatched→unknown in 6 ms
+(pre-transport budget denial), so no provider call occurred for it;
+the screenshot's adjacent 200 rows are the surrounding applied calls.
 V11 ledger backup kept outside the repo
 (`~/.local/share/loom/gateway-ledger-v11.bak`). Paced long-call batch
 resumed in thread `main-3` under the extended cap (background lab

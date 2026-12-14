@@ -5689,6 +5689,22 @@ as a non-cloned `runSyntheticDomain` parameter). Launch-path coverage
 in portable tests is payload-only (supervise runs under Docker lab
 evals), so Docker channel E2E remains lab-deferred; shared handler
 and protocol behavior are unit-proven. Gates: 304 tests pass.
+**ACL + Docker smoke follow-up (PR #34 review):** artifacts are
+created 0640 as the supervisor UID, unreadable by the mapped
+container UID (65532 inside; host 165531 rootless) without an ACL
+grant — the earlier crun worker only checked existence. Delivery now
+grants named-user read (`setfacl u:<hostUid>:r--`, failing closed on
+grant failure) to the mapped UID from each supervisor (direct:
+`subuidBase+65531`; launch: profile uid plus the `/etc/subuid` range
+mapping), and the fake worker fixture now actually reads/parses the
+artifact. `supervise()` gained mocked-socket unit tests (applied
+loop, no-config denial; launch coverage 42.76%→59.94%).
+Docker lab smoke then ran on rootless Docker 29.9.2
+(`/run/user/1000/docker.sock`, pinned oven/bun image present):
+fake transport applied (40 tokens, ACL `user:165531:r--` verified via
+getfacl, worker read the artifact cross-UID) and live transport
+applied (1 call, 100 tokens in throwaway lab DB, 2,467-byte artifact).
+Gates: 308 tests pass.
 
 #### Allowance extension + intent cancellation path — 2026-12-14
 

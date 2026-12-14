@@ -2998,6 +2998,11 @@ linger/second-host provisioning move to the P4 entry gate. No provider,
 egress, or headless authorization granted. G3 closure recording follows
 re-review of the amended revision.
 
+**Scan refresh 2026-12-14:** DB `364d7b6c…` (NextUpdate
+2026-12-15T01:16:37Z), 207 findings, 0 fixable, same 9 named exceptions;
+mechanical extension under unchanged Decision 1 policy. Review date
+2027-01-11 unchanged.
+
 **Scan refresh 2026-12-13 (later):** DB `b21f25ee…` (NextUpdate
 2026-12-14T13:00:50Z), 207 findings, 0 fixable, same 9 named exceptions;
 mechanical extension under unchanged Decision 1 policy (owner disposition via REV-641a9b8 review). Review date 2027-01-11 unchanged.

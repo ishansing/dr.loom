@@ -5594,6 +5594,16 @@ reconcile without redispatch/double-settle, hash-mismatch never reaches
 transport. No allowance values recorded yet; transport remains injected
 (fake in tests, HTTPS factory unwired to any provider).
 
+#### Scan refresh (2026-12-14) execution
+
+Artifacts rebuilt hash-identical after `/tmp` wipe (Bun `10702245…`,
+seccomp `ecae3b49…`/`4d3230dc…`, rootfs `9f233466…`; Trivy tarball
+`c9504e6f…`/binary `ced1c210…` verified). Fresh DB `364d7b6c…`,
+NextUpdate `2026-12-15T01:16:37Z`; rescan: 207 findings, 0 fixable —
+CRITICAL 1 + HIGH 8 (same 9 named exceptions), MEDIUM 93, LOW 89,
+UNKNOWN 16. Mechanical extension under unchanged Decision 1 policy;
+scan JSON SHA-256 `f6cfceeb…`. Review date 2027-01-11 unchanged.
+
 #### Scan refresh (2026-12-13 later) execution
 
 Fresh DB `b21f25ee…`, NextUpdate `2026-12-14T13:00:50Z`; rescan of

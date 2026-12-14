@@ -20,6 +20,7 @@ import { isAbsolute, join, normalize } from "node:path";
 import { GATEWAY_REQUEST_MAX_BYTES } from "./gateway.ts";
 import {
 	createGatewayChannel,
+	deliverWorkspaceResponse,
 	GATEWAY_CHUNK_BYTES,
 	type GatewayChannelOptions,
 	type GatewayChunkFrame,
@@ -789,22 +790,12 @@ export async function runDirectDomain(
 						db,
 						ctx: context,
 						...options.gateway,
-						deliverResponse: (callId, body) => {
-							const artifact = `gateway-response-${callId}.json`;
-							const path = join(domain.config.workspaceRoot, artifact);
-							try {
-								writeFileSync(path, body, { flag: "wx", mode: 0o640 });
-							} catch (e) {
-								// Same callId+body redelivery (hash-bound): reuse the
-								// existing artifact instead of failing after settle.
-								if ((e as { code?: string }).code !== "EEXIST") throw e;
-								if (readFileSync(path, "utf8") !== body) throw e;
-							}
-							return {
-								artifact,
-								sha256: createHash("sha256").update(body).digest("hex"),
-							};
-						},
+						deliverResponse: (callId, body) =>
+							deliverWorkspaceResponse(
+								domain.config.workspaceRoot,
+								callId,
+								body,
+							),
 					})
 				: null;
 			let gatewayInFlight = false;

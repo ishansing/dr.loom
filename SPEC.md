@@ -5650,8 +5650,15 @@ failure); candidate during an in-flight call is a protocol failure.
 Tests: handler units (happy/unknown-op/hash/missing/budget/busy/
 transport-failure fence), direct-driver integration with a `gateway`
 fake-worker mode (applied → artifact → candidate; settled once).
-Deferred honestly: real-crun E2E and a live-provider channel call
-(transport was fake in tests; allowance live but unused here).
+Deferred at first recording, completed same day as lab runs
+(`/tmp/opencode/gwlab/channel-crun.ts`, throwaway state/DBs): real
+crun domain worker → supervisor channel with fake transport (applied,
+40 tokens settled, artifact delivered and read in-domain, candidate
+flowed, clean stop) and with live HTTPS transport under the recorded
+allowance (1 call, 133 tokens settled in the lab DB — parallel batch
+ledger accounting unaffected — 2,469-byte chat-completion artifact,
+candidate flowed, clean stop). No credentials were present in the
+domain in either run (key resolved host-side only).
 Gates: lint, typecheck, 296 tests pass under coverage
 (`gateway-channel.ts` 91.75% lines), drill, audit clean. The
 background provider batch was paused (SIGSTOP) during shared-code

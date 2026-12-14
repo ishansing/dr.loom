@@ -117,6 +117,13 @@ export interface DirectBundleOptions {
 	hostUid: number;
 	/** First subordinate host UID from /etc/subuid for this operator. */
 	subuidBase: number;
+	/**
+	 * Cgroup manager for real spawns. "systemd" (default "cgroupfs")
+	 * creates the container scope via the user manager — required on
+	 * hosts (e.g. Ubuntu systemd 255) where unprivileged cgroupfs
+	 * procs writes to a user-created leaf are denied.
+	 */
+	cgroupManager?: "cgroupfs" | "systemd";
 }
 
 const CGROUP_MOUNT = "/sys/fs/cgroup";
@@ -187,6 +194,16 @@ export function buildDirectBundleConfig(
 		!cgroupParent.startsWith(`${CGROUP_MOUNT}/`)
 			? `/${domain.cgroupLeaf}`
 			: `${cgroupParent.slice(CGROUP_MOUNT.length)}/${domain.cgroupLeaf}`;
+	// Systemd-manager crun interprets cgroupsPath as a parent slice
+	// unit name and creates the container scope beneath it.
+	const systemdSlice = cgroupParent.split("/").at(-1);
+	if (
+		options.cgroupManager === "systemd" &&
+		(!systemdSlice || !systemdSlice.endsWith(".slice"))
+	)
+		throw new Error("Invalid direct bundle cgroup parent for systemd manager");
+	const effectiveCgroupsPath =
+		options.cgroupManager === "systemd" ? systemdSlice : leafPath;
 	const mapping = [
 		{ containerID: 0, hostID: hostUid, size: 1 },
 		{ containerID: CONTAINER_UID, hostID: subordinateHostId, size: 1 },
@@ -306,7 +323,7 @@ export function buildDirectBundleConfig(
 				cpu: { quota: profile.cpus * 100000, period: 100000 },
 				pids: { limit: profile.pids },
 			},
-			cgroupsPath: leafPath,
+			cgroupsPath: effectiveCgroupsPath,
 			rootfsPropagation: "private",
 			seccomp,
 			maskedPaths: [
@@ -600,10 +617,15 @@ export async function runDirectDomain(
 		options.timeouts?.readyTimeoutMs ?? profile.readyTimeoutMs;
 	const stopGraceMs = options.timeouts?.stopGraceMs ?? profile.stopGraceMs;
 	const leaf = domain.cgroupLeaf!;
-	const leafDir = join(options.cgroupParent, leaf);
 	const containerId = createHash("sha256")
 		.update(domain.domainId)
 		.digest("hex");
+	// systemd-manager crun creates <containerId>.scope under the parent
+	// slice instead of a cgroupfs leaf directory.
+	const leafDir =
+		options.cgroupManager === "systemd"
+			? join(options.cgroupParent, `${containerId}.scope`)
+			: join(options.cgroupParent, leaf);
 	const domainRoot = join(options.stateRoot, domain.domainId);
 	const bundleDir = join(domainRoot, "bundle");
 	const crunState = join(domainRoot, "crun-state");
@@ -681,12 +703,23 @@ export async function runDirectDomain(
 			crunPath,
 			"--root",
 			crunState,
+			...(options.cgroupManager === "systemd"
+				? ["--cgroup-manager=systemd"]
+				: []),
 			"run",
 			"--bundle",
 			bundleDir,
 			containerId,
 		];
-		const env = { PATH: "/usr/local/bin:/usr/bin:/bin" };
+		const env = {
+			PATH: "/usr/local/bin:/usr/bin:/bin",
+			...(options.cgroupManager === "systemd"
+				? {
+						XDG_RUNTIME_DIR: `/run/user/${options.hostUid}`,
+						DBUS_SESSION_BUS_ADDRESS: `unix:path=/run/user/${options.hostUid}/bus`,
+					}
+				: {}),
+		};
 		// The leaf must not pre-exist: anchoring a stale generation would
 		// prove stop for the wrong domain (review R-001).
 		if (existsSync(leafDir)) throw new DirectLaunchError("cleanup");
@@ -1188,16 +1221,29 @@ export async function recoverDirectDomain(
 	)?.evidenceRef;
 	const m = /^trace:direct-started:leaf:(\d+):(\d+)$/.exec(startedRef ?? "");
 	if (!m) return refuse(domain, "cleanup");
-	const leafDir = join(options.cgroupParent, domain.cgroupLeaf);
-	let fd: number;
-	try {
-		fd = openSync(
-			leafDir,
-			constants.O_RDONLY | constants.O_DIRECTORY | constants.O_NOFOLLOW,
-		);
-	} catch {
-		return refuse(domain, "cleanup");
+	// systemd-manager launches anchor the <containerId>.scope cgroup
+	// instead of the cgroupfs leaf; try that generation when the leaf
+	// is absent (identity is still verified against started evidence).
+	const recoveryContainerId = createHash("sha256")
+		.update(domain.domainId)
+		.digest("hex");
+	const leafCandidates = [
+		join(options.cgroupParent, domain.cgroupLeaf),
+		join(options.cgroupParent, `${recoveryContainerId}.scope`),
+	];
+	let fd: number | undefined;
+	let leafDir = leafCandidates[0]!;
+	for (const candidate of leafCandidates) {
+		try {
+			fd = openSync(
+				candidate,
+				constants.O_RDONLY | constants.O_DIRECTORY | constants.O_NOFOLLOW,
+			);
+			leafDir = candidate;
+			break;
+		} catch {}
 	}
+	if (fd === undefined) return refuse(domain, "cleanup");
 	try {
 		const st = fstatSync(fd, { bigint: true });
 		if (String(st.dev) !== m[1] || String(st.ino) !== m[2])

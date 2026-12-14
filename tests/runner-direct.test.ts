@@ -161,6 +161,30 @@ test("bundle builder emits exact OCI config for an admitted v2 domain", () => {
 	}
 });
 
+test("bundle builder emits slice cgroupsPath for the systemd cgroup manager", () => {
+	const db = ready();
+	try {
+		const domain = s.admitDomain(db, ctx, v2Input, policy).domain!;
+		const cfg = buildDirectBundleConfig(domain, {
+			...options,
+			cgroupManager: "systemd",
+		}) as Record<string, any>;
+		// systemd-manager crun derives the transient scope from the
+		// parent slice name (Ubuntu hosts where cgroupfs procs writes
+		// to a user-created leaf are denied).
+		expect(cfg.linux.cgroupsPath).toBe("app.slice");
+		expect(() =>
+			buildDirectBundleConfig(domain, {
+				...options,
+				cgroupManager: "systemd",
+				cgroupParent: "/sys/fs/cgroup/user.slice/user-1000.slice/app",
+			}),
+		).toThrow();
+	} finally {
+		db.close();
+	}
+});
+
 test("bundle builder rejects v1 domains and invalid options", () => {
 	const db = ready();
 	try {

@@ -46,3 +46,68 @@ on the target. It authorizes no provider-backed alpha claim by itself.
    target clone; fresh Trivy DB scan at use time under Decision 1.
 8. **Evidence hygiene:** committed evidence is sanitized (no LAN IPs,
    hostnames, usernames, or key material); raw logs stay off-repo.
+
+## VM parameters (owner-provisioned)
+
+| Setting | Value |
+|---|---|
+| Name / ID | `loom-second` / next free VMID |
+| CPU | 4 cores, type `host` (enables nested virt features guest kernel may use) |
+| Memory | 8192 MiB |
+| Disk | 30 GB virtio-scsi/qcow2 on the Proxmox datastore |
+| Machine | q35 |
+| Network | virtio on the LAN bridge (`vmbr0`), DHCP; requires outbound internet (apt, image pulls, later gateway HTTPS) |
+| Boot | Ubuntu 24.04 cloud image (`ubuntu-24.04-server-cloudimg-amd64.img`) imported as the boot disk + a cloud-init drive |
+
+CLI equivalent on the Proxmox host (adjust datastore name to the
+local one, e.g. `local-lvm`):
+
+```sh
+qm create 210 --name loom-second --machine q35 --cpu host --cores 4 --memory 8192
+qm importdisk 210 ubuntu-24.04-server-cloudimg-amd64.img local-lvm
+qm set 210 --scsihw virtio-scsi-pci --scsi0 local-lvm:vm-210-disk-1 --boot order=scsi0
+qm set 210 --net0 virtio,bridge=vmbr0
+qm set 210 --cicustom "user=/root/loom-second-cloud-init.yaml"
+qm set 210 --ipconfig0 ip=dhcp
+qm start 210
+```
+
+Cloud-init (`loom-second-cloud-init.yaml`; the public key below is
+safe to commit — the private key never leaves the workstation):
+
+```yaml
+#cloud-config
+users:
+  - name: loom
+    groups: sudo
+    shell: /bin/bash
+    sudo: ALL=(ALL) NOPASSWD:ALL
+    ssh_authorized_keys:
+      - ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIArZADfhH03pXSjIYWrB3unQARTgVC/hEBzc4AE85cre loom-second-host
+ssh_pwauth: false
+packages:
+  - openssh-server
+  - curl
+  - ca-certificates
+  - acl
+  - uidmap
+  - dbus-user-session
+package_update: true
+package_upgrade: false
+runcmd:
+  - loginctl enable-linger loom
+```
+
+Notes: passwordless sudo is a provisioning convenience for the
+single-purpose staging host — tighten after qualification (interactive
+password or scoped sudoers) once agent provisioning is done. After
+first boot, take a Proxmox snapshot (`pre-provision`) before any
+further changes. Find the VM's LAN address from the Proxmox summary
+page or the LAN DHCP table, then from this workstation verify:
+
+```sh
+ssh -i ~/.ssh/loom-second loom@<vm-lan-ip> true
+```
+
+Hand the agent that LAN address (chat is fine for an IP; key material
+never transits chat).

@@ -3556,6 +3556,13 @@ run and `loom gateway reconcile` (human actor) exposes the existing
 reconciliation API; credential env files with group/world permission
 bits are refused. Hardcoded fixture allowance values in the CLI remain
 an accepted limitation until a second provider/model is recorded.
+**Second-host decision (owner, 2026-12-14):** the P4 second host is a
+long-lived Ubuntu 24.04 VM on the separate Proxmox server (direct LAN
+SSH, dedicated workstation-held keypair), doubling as the P4 staging
+target; provisioning packet and acceptance criteria in
+`research/pi/62-p4-second-host-provisioning.md`. The gate item is met
+only when the packet's qualification criteria are evidenced on the
+target; VM creation is owner-executed and qualification agent-run.
 Implementation notes carried forward: (1) concurrent gateway calls sharing
 one run's cost-tokens budget must track in-flight reserved estimates
 (`used + inFlightReserved + estimate <= limit`), not `budgets.used` alone;

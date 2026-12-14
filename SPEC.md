@@ -5535,6 +5535,50 @@ execute layer with estimate settled); execute passes its computed cap to
 the transport. Stubbed-fetch test covers chunk-abort and execute mapping.
 Suite 271 pass.
 
+#### Post-ADR-033 review hardening — 2026-12-14
+
+External review at `691fa1f` (REQUEST CHANGES) dispositioned on
+`fix/p4-gateway-review-hardening`, test-first:
+
+1. **Metering fail-closed:** `settle` is strict on the success path — a
+   `recordUsage` failure throws scrubbed `metering-error` and withholds
+   the result; non-positive/non-integer `usageTokens` on a 200 is
+   rejected the same way (estimate settled best-effort). Best-effort
+   settle retained only on scrubbed error paths (timeout, transport,
+   too-large, HTTP ≥400 — HTTP now covered asserting actual settles).
+2. **Redirects:** HTTPS transport sets `redirect: "error"`; fetch is
+   injectable (optional factory arg) so tests no longer mutate
+   `globalThis.fetch` (streaming-cap test migrated too).
+3. **Receipts across restarts:** `inFlightByRun` is now
+   `WeakMap<Database, Map<runId, number>>` (per-store scoping, tested
+   with two DBs sharing a runId). `loom gateway call` refuses dispatch
+   while any unresolved `fixture:gateway-call` intent exists for the
+   run (persistent ledger rows are the receipt store), and new
+   `loom gateway reconcile` (human actor enforced, latest attempt)
+   surfaces the existing `reconcileOutbox` host API. Limitation
+   accepted: a pending intent with no dispatch attempt has no cancel
+   API yet and keeps the fence closed until host-level disposition.
+4. **Loader:** `loadGatewayApiKey` strips an `export ` prefix and
+   refuses env files with group/world bits (`mode & 0o077`); covered
+   incl. env precedence and quoted values.
+5. **Drill test timeout:** the published-drill CLI test (17 Bun
+   subprocesses) gets an explicit 30s budget; it timed out at the 5s
+   default under coverage/load (passes standalone at ~4.2s).
+
+Accepted limitations (review should-fixes): CLI allowance values stay
+hardcoded for the bounded fixture (200k cap, model, estimate 2500) —
+flag/config deferred until a second provider/model is recorded;
+`runner-launch.ts`/`runner-direct.ts` coverage stays lab-gated
+(rootless crun paths). Gates at recording: lint, typecheck, 284 tests
+pass under `--coverage` (`gateway.ts` 100% funcs / 97.29% lines),
+drill, audit clean. Follow-up from the PR review (APPROVE with notes):
+CLI `--outcome not-applied` is rejected as host-only — a not-applied
+attempt derives state `pending`, which would fence the run forever via
+CLI (resolution is host `reconcileOutbox` + `relayBatch`, or a fresh
+runId); `gateway reconcile` also verifies intent kind
+(`fixture:gateway-call`) and surfaces `Conflicting terminal
+observation` instead of the generic fallback.
+
 #### Persistent ledger batch execution — 2026-12-14
 
 Owner directed repeated calls ("as much as you can") under the recorded

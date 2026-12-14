@@ -10,6 +10,7 @@ import { fileURLToPath } from "node:url";
 import * as s from "../src/index.ts";
 import { recordTransitionForMigration } from "../src/store.ts";
 import { fixtureEnv, frameworkFixture } from "./fixtures/framework.ts";
+import { relayPolicy } from "./fixtures/relay-policy.ts";
 
 const cli = fileURLToPath(new URL("../src/cli.ts", import.meta.url));
 
@@ -320,6 +321,8 @@ test("synthetic kill CLI requires explicit attribution and consumes only a fresh
 });
 
 test("published offline drill runs the operator trajectory without claiming human or production qualification", () => {
+	// Spawns the full 17-script drill (17 Bun subprocesses); the default
+	// 5s test timeout is too tight under coverage/load.
 	const child = Bun.spawnSync([process.execPath, "run", "drill"], {
 		env: fixtureEnv,
 		stdout: "pipe",
@@ -368,7 +371,7 @@ test("published offline drill runs the operator trajectory without claiming huma
 		"reset-recorded",
 		"stale-lease-denied",
 	]);
-});
+}, 30_000);
 
 test("strict CLI rejects duplicate, misplaced and malformed flags without leaking values or creating stores", () => {
 	const fixture = frameworkFixture();
@@ -1422,6 +1425,265 @@ test("gateway call without a key fails before creating the ledger database", () 
 		expect(child.exitCode).toBe(1);
 		expect(child.stderr.toString()).toContain("OPENROUTER_API_KEY not set");
 		expect(existsSync(path)).toBe(false);
+	} finally {
+		fixture.close();
+	}
+});
+
+function gatewayLedgerSetup(
+	path: string,
+	runId: string,
+	workspace: string,
+	actionId: string,
+	intentId: string,
+	callId: string,
+) {
+	const db = s.openDb(path);
+	s.initSchema(db);
+	const ctx = {
+		runId,
+		threadId: "main",
+		workspace,
+		owner: "worker",
+		epoch: 1,
+		nowMs: Date.now(),
+	};
+	expect(
+		s.acquireWorkspaceLease(db, {
+			runId,
+			workspace,
+			owner: "worker",
+			ttlMs: 600_000,
+			nowMs: ctx.nowMs,
+		}),
+	).toEqual({ ok: true, epoch: 1 });
+	s.initRun(
+		db,
+		{
+			runId,
+			runbook: "gateway-ledger",
+			goal: "gateway cli fence/reconcile fixture",
+			scale: "small",
+			frameworkCommit: "a".repeat(40),
+			frameworkVersion: "2.1.0",
+			frameworkLockSha256: "b".repeat(64),
+		},
+		ctx,
+	);
+	s.setBudgetLimit(db, { runId, kind: "cost-tokens", limit: 200_000 });
+	s.openAction(db, {
+		runId,
+		threadId: "main",
+		actionId,
+		action: "fixture:gateway",
+		actor: "agent:fixture",
+		tier: "standard",
+	});
+	s.recordVerdict(db, {
+		runId,
+		threadId: "main",
+		actionId,
+		actor: "human:operator",
+		decision: "allowed",
+		evidenceRef: "approval:gateway-fixture",
+	});
+	const intent: s.OutboxIntent = {
+		intentId,
+		actionId,
+		kind: "fixture:gateway-call",
+		target: "fixture:gateway:fixture.chat",
+		payload: s.gatewayIntentPayload({
+			callId,
+			operationId: "fixture.chat",
+			body: "{}",
+			estimateTokens: 50,
+		}),
+		replay: "reconcile",
+	};
+	db.transaction(() => s.enqueueOutbox(db, ctx, intent)).immediate();
+	return { db, ctx, intent };
+}
+
+test("gateway call is denied while an unresolved gateway intent exists for the run", () => {
+	const fixture = frameworkFixture();
+	try {
+		const path = join(fixture.dir, "gw-fence.sqlite");
+		const { db } = gatewayLedgerSetup(
+			path,
+			"gw1",
+			"fixture:gateway-ledger",
+			"00000000-0000-4000-8000-000000000901",
+			"00000000-0000-4000-8000-000000000902",
+			"fence-1",
+		);
+		db.close();
+		const child = Bun.spawnSync(
+			[
+				process.execPath,
+				cli,
+				"gateway",
+				"call",
+				"--db",
+				path,
+				"--run",
+				"gw1",
+				"--thread",
+				"main",
+				"--workspace",
+				"fixture:gateway-ledger",
+				"--owner",
+				"worker",
+				"--epoch",
+				"1",
+				"--actor",
+				"human:operator",
+				"--json",
+			],
+			{
+				cwd: fixture.dir,
+				env: {
+					...fixtureEnv,
+					HOME: fixture.dir,
+					OPENROUTER_API_KEY: "sk-or-fake-for-fence-test",
+				},
+				stdout: "pipe",
+				stderr: "pipe",
+			},
+		);
+		expect(child.exitCode).toBe(1);
+		expect(child.stderr.toString()).toContain("unresolved gateway intent");
+		const reopened = s.openExistingDb(path, true);
+		try {
+			expect(s.listUnresolvedOutbox(reopened, { runId: "gw1" })).toHaveLength(
+				1,
+			);
+			expect(s.getBudget(reopened, "gw1", "cost-tokens")?.used).toBe(0);
+		} finally {
+			reopened.close();
+		}
+	} finally {
+		fixture.close();
+	}
+});
+
+test("gateway reconcile applies a trusted human outcome to an unknown intent", async () => {
+	const fixture = frameworkFixture();
+	try {
+		const path = join(fixture.dir, "gw-reconcile.sqlite");
+		const { db, ctx, intent } = gatewayLedgerSetup(
+			path,
+			"r1",
+			"ws-r1",
+			"00000000-0000-4000-8000-000000000903",
+			"00000000-0000-4000-8000-000000000904",
+			"rec-1",
+		);
+		// A non-gateway intent in the same DB must be refused by kind.
+		s.openAction(db, {
+			runId: "r1",
+			threadId: "main",
+			actionId: "00000000-0000-4000-8000-000000000906",
+			action: "fixture:other",
+			actor: "agent:fixture",
+			tier: "standard",
+		});
+		s.recordVerdict(db, {
+			runId: "r1",
+			threadId: "main",
+			actionId: "00000000-0000-4000-8000-000000000906",
+			actor: "human:operator",
+			decision: "allowed",
+			evidenceRef: "approval:gateway-fixture",
+		});
+		const otherIntent: s.OutboxIntent = {
+			intentId: "00000000-0000-4000-8000-000000000905",
+			actionId: "00000000-0000-4000-8000-000000000906",
+			kind: "fixture:other",
+			target: "fixture:other:thing",
+			payload: "{}",
+			replay: "idempotent",
+		};
+		db.transaction(() => s.enqueueOutbox(db, ctx, otherIntent)).immediate();
+		let calls = 0;
+		const base = s.gatewayOutboxAdapter({
+			db,
+			ctx,
+			operationId: "fixture.chat",
+			allowlist: [
+				{
+					operationId: "fixture.chat",
+					host: "openrouter.ai",
+					pathTemplate: "/api/v1/chat/completions",
+					method: "POST",
+				},
+			],
+			allowanceExpiresAt: ctx.nowMs + 3_600_000,
+			transport: async () => {
+				calls++;
+				return { status: 200, body: "ok", usageTokens: 40 };
+			},
+		});
+		const crashing: s.SyntheticOutboxAdapter = {
+			...base,
+			execute: async (row, attemptId) => {
+				await base.execute(row, attemptId);
+				throw new Error("lost ack");
+			},
+		};
+		await s.relayBatch(db, ctx, relayPolicy(db), crashing);
+		expect(s.getOutbox(db, intent.intentId)?.state).toBe("unknown");
+		db.close();
+		const run = (
+			actor: string,
+			outcome = "applied",
+			intentId = intent.intentId,
+		) =>
+			Bun.spawnSync(
+				[
+					process.execPath,
+					cli,
+					"gateway",
+					"reconcile",
+					"--db",
+					path,
+					"--intent",
+					intentId,
+					"--outcome",
+					outcome,
+					"--actor",
+					actor,
+					"--evidence",
+					"trace:gateway-reconcile:test",
+					"--json",
+				],
+				{ cwd: fixture.dir, env: fixtureEnv, stdout: "pipe", stderr: "pipe" },
+			);
+		const forged = run("agent:fixture");
+		expect(forged.exitCode).toBe(1);
+		expect(forged.stderr.toString()).toContain("Trusted human");
+		const wrongKind = run("human:operator", "applied", otherIntent.intentId);
+		expect(wrongKind.exitCode).toBe(1);
+		expect(wrongKind.stderr.toString()).toContain("fixture:gateway-call");
+		// not-applied via CLI would leave the intent pending forever (its
+		// derived state stays pending and fences the run); host-only path.
+		const notApplied = run("human:operator", "not-applied");
+		expect(notApplied.exitCode).toBe(1);
+		expect(notApplied.stderr.toString()).toContain("host");
+		const reconciled = run("human:operator");
+		expect(reconciled.exitCode).toBe(0);
+		expect(JSON.parse(reconciled.stdout.toString()).state).toBe("applied");
+		const conflicting = run("human:operator", "unknown");
+		expect(conflicting.exitCode).toBe(1);
+		expect(conflicting.stderr.toString()).toContain(
+			"Conflicting terminal observation",
+		);
+		expect(calls).toBe(1);
+		const reopened = s.openExistingDb(path, true);
+		try {
+			expect(s.getOutbox(reopened, intent.intentId)?.state).toBe("applied");
+		} finally {
+			reopened.close();
+		}
 	} finally {
 		fixture.close();
 	}

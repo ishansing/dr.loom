@@ -1,4 +1,13 @@
 import { expect, test } from "bun:test";
+import {
+	chmodSync,
+	mkdirSync,
+	mkdtempSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import * as s from "../src/index.ts";
 
 const T0 = 1_700_000_000_000;
@@ -225,7 +234,6 @@ test("request byte cap enforced before transport", async () => {
 });
 
 test("https transport enforces streaming response cap; execute maps it scrubbed", async () => {
-	const originalFetch = globalThis.fetch;
 	const chunked = () =>
 		new Response(
 			new ReadableStream({
@@ -236,43 +244,39 @@ test("https transport enforces streaming response cap; execute maps it scrubbed"
 			}),
 			{ status: 200 },
 		);
+	const transport = s.createHttpsGatewayTransport(() => ({}), (async () =>
+		chunked()) as unknown as typeof fetch);
+	await expect(
+		transport({
+			host: "provider.invalid",
+			path: "/v1/echo",
+			method: "POST",
+			body: "{}",
+			timeoutMs: 1000,
+			maxResponseBytes: 4,
+		}),
+	).rejects.toThrow(/response-too-large/);
+	const { db, ctx } = setup();
 	try {
-		globalThis.fetch = (async () => chunked()) as unknown as typeof fetch;
-		const transport = s.createHttpsGatewayTransport(() => ({}));
 		await expect(
-			transport({
-				host: "provider.invalid",
-				path: "/v1/echo",
-				method: "POST",
-				body: "{}",
-				timeoutMs: 1000,
-				maxResponseBytes: 4,
+			s.executeGatewayCall(db, ctx, {
+				allowlist: [
+					{
+						operationId: "fixture.echo",
+						host: "provider.invalid",
+						pathTemplate: "/v1/echo",
+						method: "POST",
+						maxResponseBytes: 4,
+					},
+				],
+				allowanceExpiresAt: T0 + 3_600_000,
+				request,
+				transport,
 			}),
 		).rejects.toThrow(/response-too-large/);
-		const { db, ctx } = setup();
-		try {
-			await expect(
-				s.executeGatewayCall(db, ctx, {
-					allowlist: [
-						{
-							operationId: "fixture.echo",
-							host: "provider.invalid",
-							pathTemplate: "/v1/echo",
-							method: "POST",
-							maxResponseBytes: 4,
-						},
-					],
-					allowanceExpiresAt: T0 + 3_600_000,
-					request,
-					transport,
-				}),
-			).rejects.toThrow(/response-too-large/);
-			expect(s.getBudget(db, "r1", "cost-tokens")?.used).toBe(50);
-		} finally {
-			db.close();
-		}
+		expect(s.getBudget(db, "r1", "cost-tokens")?.used).toBe(50);
 	} finally {
-		globalThis.fetch = originalFetch;
+		db.close();
 	}
 });
 
@@ -304,4 +308,200 @@ test("executeGatewayCall does not keep the process alive past a fast transport",
 	expect(child.exitCode).toBe(0);
 	expect(child.stdout.toString()).toContain("gateway-timer-ok");
 	expect(Date.now() - startedAt).toBeLessThan(2500);
+});
+
+test("metering failure on the success path withholds the result", async () => {
+	const { db, ctx } = setup();
+	try {
+		await expect(
+			s.executeGatewayCall(db, ctx, {
+				allowlist,
+				allowanceExpiresAt: T0 + 3_600_000,
+				request,
+				transport: async () => {
+					db.exec("DROP TABLE usage");
+					return { status: 200, body: "ok", usageTokens: 40 };
+				},
+			}),
+		).rejects.toThrow(/metering/);
+	} finally {
+		db.close();
+	}
+});
+
+test("invalid usageTokens on a 200 response is rejected and settles the estimate", async () => {
+	for (const bad of [0, -1, 1.5, Number.NaN]) {
+		const { db, ctx } = setup();
+		try {
+			await expect(
+				s.executeGatewayCall(db, ctx, {
+					allowlist,
+					allowanceExpiresAt: T0 + 3_600_000,
+					request,
+					transport: async () => ({
+						status: 200,
+						body: "ok",
+						usageTokens: bad,
+					}),
+				}),
+			).rejects.toThrow(/metering/);
+			expect(s.getBudget(db, "r1", "cost-tokens")?.used).toBe(50);
+		} finally {
+			db.close();
+		}
+	}
+});
+
+test("http error status settles actual usage and throws scrubbed status", async () => {
+	const { db, ctx } = setup();
+	try {
+		await expect(
+			s.executeGatewayCall(db, ctx, {
+				allowlist,
+				allowanceExpiresAt: T0 + 3_600_000,
+				request,
+				transport: async () => ({
+					status: 500,
+					body: "provider exploded",
+					usageTokens: 40,
+				}),
+			}),
+		).rejects.toThrow(/http-500/);
+		expect(s.getBudget(db, "r1", "cost-tokens")?.used).toBe(40);
+	} finally {
+		db.close();
+	}
+});
+
+test("transport timeout settles the estimate and throws scrubbed timeout", async () => {
+	const { db, ctx } = setup();
+	try {
+		await expect(
+			s.executeGatewayCall(db, ctx, {
+				allowlist,
+				allowanceExpiresAt: T0 + 3_600_000,
+				timeoutMs: 50,
+				request,
+				transport: () => new Promise(() => {}),
+			}),
+		).rejects.toThrow(/timeout/);
+		expect(s.getBudget(db, "r1", "cost-tokens")?.used).toBe(50);
+	} finally {
+		db.close();
+	}
+});
+
+test("in-flight reservations are scoped per database, not globally per runId", async () => {
+	const a = setup();
+	const b = setup();
+	let release = () => {};
+	const gate = new Promise<void>((r) => {
+		release = r;
+	});
+	try {
+		const first = s.executeGatewayCall(a.db, a.ctx, {
+			allowlist,
+			allowanceExpiresAt: T0 + 3_600_000,
+			request: { ...request, estimateTokens: 60 },
+			transport: async () => {
+				await gate;
+				return { status: 200, body: "ok", usageTokens: 60 };
+			},
+		});
+		const second = await s.executeGatewayCall(b.db, b.ctx, {
+			allowlist,
+			allowanceExpiresAt: T0 + 3_600_000,
+			request: { ...request, callId: "call-other-db", estimateTokens: 60 },
+			transport: async () => ({ status: 200, body: "ok", usageTokens: 10 }),
+		});
+		expect(second.usageTokens).toBe(10);
+		release();
+		expect((await first).usageTokens).toBe(60);
+	} finally {
+		release();
+		a.db.close();
+		b.db.close();
+	}
+});
+
+test("https transport sends credentials, forbids redirects, and parses usage without global fetch", async () => {
+	let seenUrl = "";
+	let seenInit: RequestInit | undefined;
+	const fakeFetch = (async (url: string | URL, init?: RequestInit) => {
+		seenUrl = String(url);
+		seenInit = init;
+		return new Response(JSON.stringify({ usage: { total_tokens: 7 } }), {
+			status: 200,
+		});
+	}) as unknown as typeof fetch;
+	const transport = s.createHttpsGatewayTransport(
+		() => ({ Authorization: "Bearer test-key" }),
+		fakeFetch,
+	);
+	const res = await transport({
+		host: "provider.invalid",
+		path: "/v1/echo",
+		method: "POST",
+		body: "{}",
+		timeoutMs: 1000,
+	});
+	expect(seenUrl).toBe("https://provider.invalid/v1/echo");
+	expect(seenInit?.redirect).toBe("error");
+	expect((seenInit?.headers as Record<string, string>).Authorization).toBe(
+		"Bearer test-key",
+	);
+	expect(res).toEqual({
+		status: 200,
+		body: JSON.stringify({ usage: { total_tokens: 7 } }),
+		usageTokens: 7,
+	});
+	const emptyTransport = s.createHttpsGatewayTransport(
+		() => ({}),
+		(async () =>
+			new Response(null, { status: 204 })) as unknown as typeof fetch,
+	);
+	const empty = await emptyTransport({
+		host: "provider.invalid",
+		path: "/v1/echo",
+		method: "POST",
+		body: "{}",
+		timeoutMs: 1000,
+	});
+	expect(empty.status).toBe(204);
+	expect(empty.body).toBe("");
+	expect(empty.usageTokens).toBeUndefined();
+});
+
+function homeWithEnvFile(contents: string, mode = 0o600): string {
+	const dir = mkdtempSync(join(tmpdir(), "loom-key-"));
+	mkdirSync(join(dir, ".config", "loom"), { recursive: true });
+	const path = join(dir, ".config", "loom", "openrouter.env");
+	writeFileSync(path, contents);
+	chmodSync(path, mode);
+	return dir;
+}
+
+test("loadGatewayApiKey prefers env, parses the env file, and refuses loose permissions", () => {
+	const homes: string[] = [];
+	try {
+		const withFile = homeWithEnvFile("OPENROUTER_API_KEY=file-key\n");
+		homes.push(withFile);
+		expect(
+			s.loadGatewayApiKey({ OPENROUTER_API_KEY: "env-key" }, withFile),
+		).toBe("env-key");
+		expect(s.loadGatewayApiKey({}, withFile)).toBe("file-key");
+		const exported = homeWithEnvFile(
+			'export OPENROUTER_API_KEY="quoted-key"\n',
+		);
+		homes.push(exported);
+		expect(s.loadGatewayApiKey({}, exported)).toBe("quoted-key");
+		const loose = homeWithEnvFile("OPENROUTER_API_KEY=file-key\n", 0o644);
+		homes.push(loose);
+		expect(s.loadGatewayApiKey({}, loose)).toBeUndefined();
+		const empty = mkdtempSync(join(tmpdir(), "loom-key-empty-"));
+		homes.push(empty);
+		expect(s.loadGatewayApiKey({}, empty)).toBeUndefined();
+	} finally {
+		for (const home of homes) rmSync(home, { recursive: true, force: true });
+	}
 });

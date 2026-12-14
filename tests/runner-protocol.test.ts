@@ -10,6 +10,7 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
+import { gatewayRequestFrames } from "../src/gateway-channel.ts";
 import {
 	encodeRunnerCommand,
 	type RunnerFrame,
@@ -107,20 +108,14 @@ test("rejects malformed headers, foreign streams, stderr and oversized announced
 		);
 	}
 	const parser = new RunnerOutput();
-	expect(parser.push(header(65536))).toEqual([]);
+	expect(parser.push(header(4096))).toEqual([]);
 	expect(() => parser.finish()).toThrow("runner-output:invalid");
 });
 
-test("aggregate output budget includes previous Docker payloads before accepting a new header", () => {
+test("announced frame length is bounded by the frame cap, not a cumulative header budget", () => {
 	const parser = new RunnerOutput();
 	parser.push(wire(line(ready)));
-	expect(() => parser.push(header(65536 - line(ready).length + 1))).toThrow(
-		"runner-output:invalid",
-	);
-	const exact = new RunnerOutput();
-	exact.push(wire(line(ready)));
-	expect(exact.push(header(65536 - line(ready).length))).toEqual([]);
-	expect(() => exact.finish()).toThrow("runner-output:invalid");
+	expect(() => parser.push(header(4097))).toThrow("runner-output:invalid");
 });
 
 test("strict JSON schema, UTF-8, sequence, identity and proposal fields fail closed", () => {
@@ -454,4 +449,54 @@ test("native worker waits for host start, proposes once, and accepts a later coo
 		await child.exited;
 		rmSync(dir, { recursive: true, force: true });
 	}
+});
+
+test("gateway frames sequence dynamically between ready and candidate", () => {
+	const body = '{"hello":"world"}';
+	const gwFrames = gatewayRequestFrames("call-1", "fixture.chat", body, 2);
+	const candidateAfter = { ...candidate, seq: 2 + gwFrames.length };
+	const parser = new RunnerOutput();
+	const frames = parser.push(
+		Buffer.concat([
+			wire(line(ready)),
+			...gwFrames.map((f) => wire(line(f))),
+			wire(line(candidateAfter)),
+		]),
+	);
+	expect(frames).toEqual([ready, ...gwFrames, candidateAfter]);
+	parser.finish();
+});
+
+test("single push over 64KiB of gateway frames parses within the gateway envelope", () => {
+	const gwFrames = gatewayRequestFrames(
+		"call-big",
+		"fixture.chat",
+		"x".repeat(100_000),
+		2,
+	);
+	const parser = new RunnerOutput();
+	const frames = parser.push(
+		Buffer.concat([wire(line(ready)), ...gwFrames.map((f) => wire(line(f)))]),
+	);
+	expect(frames).toHaveLength(1 + gwFrames.length);
+	expect(frames.at(-1)?.type).toBe("gateway-request");
+	const candidateAfter = { ...candidate, seq: 2 + gwFrames.length };
+	expect(parser.push(wire(line(candidateAfter)))).toEqual([candidateAfter]);
+	parser.finish();
+});
+
+test("gateway envelope cumulative cap fails closed", () => {
+	const parser = new RunnerOutput();
+	parser.push(wire(line(ready)));
+	const chunks = Array.from({ length: 67 }, (_, index) => ({
+		version: 1,
+		type: "gateway-chunk",
+		seq: index + 2,
+		callId: "call-flood",
+		index,
+		data: "A".repeat(3900),
+	}));
+	expect(() =>
+		parser.push(Buffer.concat(chunks.map((f) => wire(line(f))))),
+	).toThrow("runner-output:invalid");
 });

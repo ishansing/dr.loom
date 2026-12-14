@@ -42,6 +42,7 @@ export interface GatewayTransportRequest {
 	body: string;
 	timeoutMs: number;
 	maxResponseBytes?: number;
+	signal?: AbortSignal;
 }
 
 export interface GatewayTransportResponse {
@@ -256,6 +257,11 @@ export function createHttpsGatewayTransport(
 	fetchFn?: typeof fetch,
 ): GatewayTransport {
 	return async (req) => {
+		const timeoutSignal = AbortSignal.timeout(req.timeoutMs);
+		const signal =
+			req.signal && typeof AbortSignal.any === "function"
+				? AbortSignal.any([timeoutSignal, req.signal])
+				: (req.signal ?? timeoutSignal);
 		const res = await (fetchFn ?? globalThis.fetch)(
 			`https://${req.host}${req.path}`,
 			{
@@ -267,7 +273,7 @@ export function createHttpsGatewayTransport(
 				body: req.method === "GET" ? undefined : req.body,
 				// Credentialed requests must never follow a redirect off-allowlist.
 				redirect: "error",
-				signal: AbortSignal.timeout(req.timeoutMs),
+				signal,
 			},
 		);
 		const maxBytes = req.maxResponseBytes ?? GATEWAY_RESPONSE_MAX_BYTES;

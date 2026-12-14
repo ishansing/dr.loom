@@ -682,7 +682,7 @@ test("validation refuses unsafe adapters, invalid intent shapes and unknown reco
 		for (const patch of [
 			{ intentId: "invalid" },
 			{ payload: "{" },
-			{ payload: '"' + "x".repeat(65_536) + '"' },
+			{ payload: '"' + "x".repeat(266_240) + '"' },
 			{ target: "https://example.invalid" },
 			{ replay: "blind" },
 			{ extra: true },

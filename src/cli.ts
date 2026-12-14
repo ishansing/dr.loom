@@ -581,11 +581,10 @@ async function main(): Promise<void> {
 						},
 						ctx,
 					);
-				const existingBudget = getBudget(db, ctx.runId, "cost-tokens");
-				if (
-					!existingBudget ||
-					existingBudget.limit !== GATEWAY_FIXTURE_TOKEN_CAP
-				)
+				// Configure the recorded cap only for a fresh run; an existing
+				// operator-set limit is honored, never silently overwritten.
+				// Raising an existing ledger is an explicit host operation.
+				if (!getBudget(db, ctx.runId, "cost-tokens"))
 					setBudgetLimit(db, {
 						runId: ctx.runId,
 						kind: "cost-tokens",

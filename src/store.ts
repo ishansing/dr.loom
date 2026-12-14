@@ -2231,8 +2231,16 @@ function checkFixture(value: string): void {
 		throw new Error("Invalid synthetic target identity");
 }
 
+// Payload bound sized for the largest legitimate intent: a gateway
+// request body up to the 128 KiB gateway cap, JSON-escaped inside the
+// hash-bound intent wrapper (worst case ~2x expansion + overhead).
+const OUTBOX_PAYLOAD_MAX_BYTES = 266_240;
+
 function payloadHash(payload: string): string {
-	if (typeof payload !== "string" || Buffer.byteLength(payload) > 65_536)
+	if (
+		typeof payload !== "string" ||
+		Buffer.byteLength(payload) > OUTBOX_PAYLOAD_MAX_BYTES
+	)
 		throw new Error("Invalid outbox payload");
 	try {
 		JSON.parse(payload);

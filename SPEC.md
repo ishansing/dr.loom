@@ -5662,15 +5662,31 @@ domain in either run (key resolved host-side only).
 Gates: lint, typecheck, 296 tests pass under coverage
 (`gateway-channel.ts` 91.75% lines), drill, audit clean. The
 background provider batch was paused (SIGSTOP) during shared-code
-edits and resumed cleanly after.
+edits and resumed cleanly after. **Hardening follow-up (PR #29
+review):** reader accounting split — control frames capped
+cumulatively at the 64 KiB profile budget, gateway envelopes at
+(64+1)×(frame+1) bytes derived from the 128 KiB/2048-byte chunking,
+plus a residual partial-line cap (the pre-split buffer check both
+rejected legitimate >64 KiB flushed chunk streams and failed to bound
+cumulative control output); outbox payload bound raised
+65,536 → 266,240 bytes so 128 KiB gateway bodies fit the hash-bound
+intent envelope; duplicate callIds denied `duplicate-call` and
+unresolved gateway intents denied `unresolved-intent` **before**
+action/intent creation (no orphaned pending intents, no redispatch);
+artifact redelivery tolerates same-body EEXIST; `finish()` aborts the
+in-flight transport (per-call AbortController combined into the HTTPS
+fetch signal) and drains its settle before resolving while the DB is
+open. Tests: big single-flush stream applies, deadline aborts+drains
+(estimate settle lands before return), CLI honors existing limits.
+Gates after hardening: 301 tests pass under coverage, drill, audit.
 
 #### Allowance extension + intent cancellation path — 2026-12-14
 
 Owner extended the ADR-033 allowance cap 200,000 → **1,000,000,000**
 tokens (decisions.md; expiry 2026-12-20 unchanged). Shared constant
-`GATEWAY_FIXTURE_TOKEN_CAP` now drives the CLI/fixture-script budget
-setup (existing ledgers are raised to the recorded cap on next call;
-the live ledger was raised explicitly, used preserved).
+`GATEWAY_FIXTURE_TOKEN_CAP` drives CLI/fixture budget setup for fresh
+runs only; existing operator-set limits are honored (the live ledger
+was raised explicitly by host `setBudgetLimit`, used preserved).
 
 Schema **v12** adds append-only `outbox_cancellations` (CREATE-only
 migration; v11→v12 regression-tested with a simulated v11 store —

@@ -3545,6 +3545,16 @@ applied intents; 1 transient unknown estimate-settled and fenced in its
 thread, 1 pending never-dispatched, 1 cap-denied dispatch with no
 settle); further calls require a new/extended allowance and trusted
 reconciliation disposition for the unknown intents.
+**Review hardening 2026-12-14:** post-implementation review at
+`691fa1f` required success-path metering to fail closed (strict
+`recordUsage` settle, invalid usage rejected, result withheld),
+`redirect: "error"` on the HTTPS transport, per-Database in-flight
+reservation scoping, and persistent cross-restart receipts —
+`loom gateway call` now fences on unresolved gateway intents for the
+run and `loom gateway reconcile` (human actor) exposes the existing
+reconciliation API; credential env files with group/world permission
+bits are refused. Hardcoded fixture allowance values in the CLI remain
+an accepted limitation until a second provider/model is recorded.
 Implementation notes carried forward: (1) concurrent gateway calls sharing
 one run's cost-tokens budget must track in-flight reserved estimates
 (`used + inFlightReserved + estimate <= limit`), not `budgets.used` alone;

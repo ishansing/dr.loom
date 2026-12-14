@@ -6,3 +6,4 @@ dist/
 .loom/
 coverage/
 .obsidian/
+.env.local

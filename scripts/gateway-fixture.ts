@@ -1,19 +1,32 @@
 #!/usr/bin/env bun
 // Fixture-only OpenRouter gateway call (ADR-033 allowance, recorded
 // 2026-12-13): one bounded chat completion through executeGatewayCall
-// with reserve/settle metering. Requires OPENROUTER_API_KEY in the
-// supervisor environment; the key is never printed or persisted.
-// Usage: OPENROUTER_API_KEY=... bun scripts/gateway-fixture.ts
+// with reserve/settle metering. Key resolution (first hit wins, never
+// printed or persisted): OPENROUTER_API_KEY env, else the supervisor-side
+// env file ~/.config/loom/openrouter.env (mode 600, outside the repo).
+// Usage: bun scripts/gateway-fixture.ts
 import { createHash } from "node:crypto";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import * as loom from "../src/index.ts";
 
 const ALLOWANCE_EXPIRES_AT = Date.parse("2026-12-20T00:00:00Z");
-const key = process.env.OPENROUTER_API_KEY;
+function loadKey(): string | undefined {
+	if (process.env.OPENROUTER_API_KEY) return process.env.OPENROUTER_API_KEY;
+	const path = join(homedir(), ".config", "loom", "openrouter.env");
+	if (!existsSync(path)) return undefined;
+	for (const line of readFileSync(path, "utf8").split("\n")) {
+		const m = /^OPENROUTER_API_KEY=(.*)$/.exec(line.trim());
+		if (m?.[1]) return m[1].trim().replace(/^["']|["']$/g, "");
+	}
+	return undefined;
+}
+const key = loadKey();
 if (!key) {
-	console.error("OPENROUTER_API_KEY is not set in the supervisor environment");
+	console.error(
+		"OPENROUTER_API_KEY not set: export it in the supervisor environment or fill ~/.config/loom/openrouter.env",
+	);
 	process.exit(1);
 }
 

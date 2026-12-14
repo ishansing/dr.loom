@@ -3525,11 +3525,12 @@ on linger/second-host provisioning, and neither is satisfied by it.
 `meta/muse-ember-1.1:free`, endpoint `POST /api/v1/chat/completions`,
 fixture-only chat calls (max output 2000 tokens/call), local cost-tokens
 budget cap **200,000** tokens for the allowance period, expiry
-**2026-12-20T00:00:00Z**. Credentials are supplied only via the supervisor
-process environment (`OPENROUTER_API_KEY`) — never in chat, repo, store
-rows, or domain mounts; the key is created/rotated by the owner in the
-OpenRouter dashboard. No other provider, model, or destination is within
-this allowance.
+**2026-12-20T00:00:00Z**. Credentials are supplied only supervisor-side:
+`OPENROUTER_API_KEY` environment variable, or the mode-600 env file
+`~/.config/loom/openrouter.env` outside the repo (fixture script resolves
+env first) — never in chat, repo, store rows, or domain mounts; the key is
+created/rotated by the owner in the OpenRouter dashboard. No other
+provider, model, or destination is within this allowance.
 Implementation notes carried forward: (1) concurrent gateway calls sharing
 one run's cost-tokens budget must track in-flight reserved estimates
 (`used + inFlightReserved + estimate <= limit`), not `budgets.used` alone;

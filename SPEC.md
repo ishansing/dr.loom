@@ -5540,7 +5540,7 @@ Suite 271 pass.
 External review at `691fa1f` (REQUEST CHANGES) dispositioned on
 `fix/p4-gateway-review-hardening`, test-first:
 
-1. **Metring fail-closed:** `settle` is strict on the success path — a
+1. **Metering fail-closed:** `settle` is strict on the success path — a
    `recordUsage` failure throws scrubbed `metering-error` and withholds
    the result; non-positive/non-integer `usageTokens` on a 200 is
    rejected the same way (estimate settled best-effort). Best-effort
@@ -5571,7 +5571,13 @@ flag/config deferred until a second provider/model is recorded;
 `runner-launch.ts`/`runner-direct.ts` coverage stays lab-gated
 (rootless crun paths). Gates at recording: lint, typecheck, 284 tests
 pass under `--coverage` (`gateway.ts` 100% funcs / 97.29% lines),
-drill, audit clean.
+drill, audit clean. Follow-up from the PR review (APPROVE with notes):
+CLI `--outcome not-applied` is rejected as host-only — a not-applied
+attempt derives state `pending`, which would fence the run forever via
+CLI (resolution is host `reconcileOutbox` + `relayBatch`, or a fresh
+runId); `gateway reconcile` also verifies intent kind
+(`fixture:gateway-call`) and surfaces `Conflicting terminal
+observation` instead of the generic fallback.
 
 #### Persistent ledger batch execution — 2026-12-14
 

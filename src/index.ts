@@ -35,6 +35,7 @@ export type {
 } from "./gateway-channel.ts";
 export {
 	createGatewayChannel,
+	deliverWorkspaceResponse,
 	GATEWAY_CHUNK_BYTES,
 	gatewayRequestFrames,
 } from "./gateway-channel.ts";

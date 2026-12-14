@@ -1,5 +1,8 @@
 import { expect, test } from "bun:test";
 import { createHash } from "node:crypto";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import * as s from "../src/index.ts";
 
 const T0 = 1_700_000_000_000;
@@ -341,5 +344,46 @@ test("abortInFlight aborts the in-flight transport signal", async () => {
 		expect((await pending).outcome).toBe("failed");
 	} finally {
 		db.close();
+	}
+});
+
+test("deliverWorkspaceResponse writes, reuses same-body, and refuses mismatched redelivery", () => {
+	const dir = mkdtempSync(join(tmpdir(), "loom-artifact-"));
+	try {
+		const first = s.deliverWorkspaceResponse(dir, "call-1", '{"echo":"ok"}');
+		expect(first).toEqual({
+			artifact: "gateway-response-call-1.json",
+			sha256: createHash("sha256").update('{"echo":"ok"}').digest("hex"),
+		});
+		expect(readFileSync(join(dir, first.artifact), "utf8")).toBe(
+			'{"echo":"ok"}',
+		);
+		expect(s.deliverWorkspaceResponse(dir, "call-1", '{"echo":"ok"}')).toEqual(
+			first,
+		);
+		expect(() =>
+			s.deliverWorkspaceResponse(dir, "call-1", '{"echo":"different"}'),
+		).toThrow();
+	} finally {
+		rmSync(dir, { recursive: true, force: true });
+	}
+});
+
+test("deliverWorkspaceResponse grants ACL read to configured uids", () => {
+	if (!existsSync("/usr/bin/setfacl")) return;
+	const dir = mkdtempSync(join(tmpdir(), "loom-artifact-acl-"));
+	try {
+		s.deliverWorkspaceResponse(dir, "call-acl", "body", ["165531"]);
+		const acl = Bun.spawnSync(
+			["/usr/bin/getfacl", "-p", join(dir, "gateway-response-call-acl.json")],
+			{
+				stdout: "pipe",
+				stderr: "pipe",
+			},
+		);
+		expect(acl.exitCode).toBe(0);
+		expect(acl.stdout.toString()).toContain("user:165531:r--");
+	} finally {
+		rmSync(dir, { recursive: true, force: true });
 	}
 });

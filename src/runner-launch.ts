@@ -1,7 +1,8 @@
 import type { Database } from "bun:sqlite";
-import { readdirSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { request } from "node:http";
 import type { Socket } from "node:net";
+import { userInfo } from "node:os";
 import {
 	createGatewayChannel,
 	deliverWorkspaceResponse,
@@ -35,6 +36,25 @@ import {
 export type SyntheticLaunchInput = Omit<DomainLaunchInput, "authority"> & {
 	authority: { kind: "root" };
 };
+
+/**
+ * Host UIDs the in-domain user (profile uid) may map to: the profile
+ * uid itself (rootful/no-remap) and, for rootless Docker, the
+ * subordinate-range mapping (container uid N -> start+N-1).
+ */
+function dockerArtifactAclUids(): string[] {
+	const uids = new Set([String(profile.uid)]);
+	try {
+		const username = userInfo().username;
+		const line = readFileSync("/etc/subuid", "utf8")
+			.split("\n")
+			.find((entry) => entry.startsWith(`${username}:`));
+		const start = Number(line?.split(":")[1]);
+		if (Number.isSafeInteger(start) && start > 0)
+			uids.add(String(start + profile.uid - 1));
+	} catch {}
+	return [...uids];
+}
 export interface SyntheticLaunchResult {
 	decision: EffectDecision;
 	domain: DomainRecord | null;
@@ -250,7 +270,7 @@ function attach(
 	});
 }
 
-function supervise(
+export function supervise(
 	db: Database,
 	context: WriteContext,
 	domain: DomainRecord,
@@ -275,7 +295,12 @@ function supervise(
 					ctx: context,
 					...gateway,
 					deliverResponse: (callId, body) =>
-						deliverWorkspaceResponse(domain.config.workspaceRoot, callId, body),
+						deliverWorkspaceResponse(
+							domain.config.workspaceRoot,
+							callId,
+							body,
+							dockerArtifactAclUids(),
+						),
 				})
 			: null;
 		const done = (failure: string | null) => {

@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { readSync, writeFileSync, writeSync } from "node:fs";
+import { readFileSync, readSync, writeFileSync, writeSync } from "node:fs";
 
 // Fake direct-domain worker for portable driver tests: raw JSON lines on
 // stdio (no Docker stream header). Modes via FAKE_WORKER_MODE.
@@ -36,6 +36,8 @@ if (mode === "bad-protocol") {
 			}
 			if (cmd.type === "gateway-result" && awaitingGateway) {
 				if (cmd.outcome !== "applied") process.exit(65);
+				// Artifact must be readable in-domain, not merely present.
+				JSON.parse(readFileSync("gateway-response-domain-call-1.json", "utf8"));
 				awaitingGateway = false;
 				const content = "loom synthetic candidate\n";
 				writeFileSync("candidate.txt", content, { flag: "wx", mode: 0o640 });

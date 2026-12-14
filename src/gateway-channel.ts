@@ -1,4 +1,5 @@
 import type { Database } from "bun:sqlite";
+import { spawnSync } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -164,6 +165,7 @@ export function deliverWorkspaceResponse(
 	workspaceRoot: string,
 	callId: string,
 	body: string,
+	aclUids: readonly string[] = [],
 ): { artifact: string; sha256: string } {
 	const artifact = `gateway-response-${callId}.json`;
 	const path = join(workspaceRoot, artifact);
@@ -172,6 +174,23 @@ export function deliverWorkspaceResponse(
 	} catch (e) {
 		if ((e as { code?: string }).code !== "EEXIST") throw e;
 		if (readFileSync(path, "utf8") !== body) throw e;
+	}
+	// The artifact is created as the supervisor UID with mode 0640; the
+	// in-domain worker runs as a mapped subordinate UID (65532 inside
+	// the namespace), so grant it named-user read explicitly. Failure
+	// to grant fails delivery closed rather than reporting applied for
+	// a body the worker cannot read.
+	const uids = [...new Set(aclUids)];
+	for (const uid of uids) {
+		if (!/^\d+$/.test(uid)) throw new Error("artifact ACL grant failed");
+	}
+	if (uids.length) {
+		const child = spawnSync(
+			"/usr/bin/setfacl",
+			["-m", uids.map((uid) => `u:${uid}:r--`).join(","), path],
+			{ stdio: "pipe" },
+		);
+		if (child.status !== 0) throw new Error("artifact ACL grant failed");
 	}
 	return {
 		artifact,

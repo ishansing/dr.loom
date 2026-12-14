@@ -394,3 +394,230 @@ test("executable profile rejects delegated authority and uncloneable caller inpu
 		db.close();
 	}
 });
+
+import { EventEmitter } from "node:events";
+import {
+	existsSync as launchExistsSync,
+	mkdtempSync as launchMkdtemp,
+	readFileSync as launchReadFile,
+	rmSync as launchRm,
+} from "node:fs";
+import type { Socket } from "node:net";
+import { tmpdir as launchTmpdir } from "node:os";
+import { join as launchJoin } from "node:path";
+import { supervise } from "../src/runner-launch.ts";
+
+class FakeSocket extends EventEmitter {
+	writes: Buffer[] = [];
+	write(data: Uint8Array | string): boolean {
+		this.writes.push(
+			typeof data === "string" ? Buffer.from(data) : Buffer.from(data),
+		);
+		return true;
+	}
+	pause(): void {}
+	resume(): void {}
+	destroy(): void {}
+	pushData(data: Buffer): void {
+		this.emit("data", data);
+	}
+	lines(): string[] {
+		return this.writes.flatMap((b) => b.toString().split("\n")).filter(Boolean);
+	}
+}
+
+function dockerWire(payload: Uint8Array): Buffer {
+	const header = Buffer.alloc(8);
+	header[0] = 1;
+	header.writeUInt32BE(payload.length, 4);
+	return Buffer.concat([header, payload]);
+}
+const dockerLine = (value: unknown) =>
+	dockerWire(Buffer.from(JSON.stringify(value) + "\n"));
+
+function launchGatewayFixture() {
+	const workspaceRoot = launchMkdtemp(
+		launchJoin(launchTmpdir(), "loom-launch-gw-"),
+	);
+	const db = s.openDb();
+	s.initSchema(db);
+	const ctx = {
+		runId: "launch-gw",
+		threadId: "main",
+		workspace: "/fixture/project",
+		owner: "supervisor",
+		epoch: 1,
+		nowMs: Date.now(),
+	};
+	s.acquireWorkspaceLease(db, {
+		runId: ctx.runId,
+		workspace: ctx.workspace,
+		owner: ctx.owner,
+		ttlMs: 600000,
+		nowMs: ctx.nowMs,
+	});
+	s.initRun(
+		db,
+		{
+			runId: ctx.runId,
+			runbook: "launch-gateway",
+			goal: "Mocked-socket supervise gateway tests",
+			scale: "small",
+			frameworkCommit: "a".repeat(40),
+			frameworkVersion: "2.1.0",
+			frameworkLockSha256: "b".repeat(64),
+		},
+		ctx,
+	);
+	s.setBudgetLimit(db, { runId: ctx.runId, kind: "tool-calls", limit: 10 });
+	s.setBudgetLimit(db, {
+		runId: ctx.runId,
+		kind: "cost-tokens",
+		limit: 1_000_000,
+	});
+	const domain = s.admitDomain(
+		db,
+		ctx,
+		{
+			domainId: "00000000-0000-4000-8000-000000000072",
+			endpoint: "unix:///fixture/docker.sock",
+			config: {
+				inputRoot: "/fixture/input",
+				workspaceRoot,
+				workerSha256: "a".repeat(64),
+			},
+			deadlineMs: Date.now() + 120000,
+			authority: { kind: "root" },
+		},
+		{
+			defaultEffect: "deny",
+			rules: [
+				{
+					scope: "global",
+					tool: "runner.launch",
+					pattern: "*",
+					effect: "allow",
+				},
+			],
+		},
+	).domain;
+	if (!domain) throw new Error("launch gateway fixture admission failed");
+	return { db, ctx, domain, workspaceRoot };
+}
+
+test("supervise gateway loop applies a worker call over a mocked socket", async () => {
+	const { db, ctx, domain, workspaceRoot } = launchGatewayFixture();
+	try {
+		const socket = new FakeSocket();
+		let transportCalls = 0;
+		const promise = supervise(
+			db,
+			ctx,
+			domain,
+			socket as unknown as Socket,
+			Buffer.alloc(0),
+			Date.now(),
+			{
+				transport: async () => {
+					transportCalls++;
+					return { status: 200, body: '{"echo":"ok"}', usageTokens: 40 };
+				},
+				allowlist: [
+					{
+						operationId: "fixture.chat",
+						host: "openrouter.ai",
+						pathTemplate: "/api/v1/chat/completions",
+						method: "POST",
+					},
+				],
+				estimates: { "fixture.chat": 2500 },
+				allowanceExpiresAt: Date.now() + 3_600_000,
+				approver: "human:operator",
+				supervisorActor: "agent:gateway-channel",
+			},
+		);
+		socket.pushData(dockerLine({ version: 1, type: "ready", seq: 1 }));
+		expect(socket.lines()).toContain('{"version":1,"type":"start"}');
+		const frames = s.gatewayRequestFrames(
+			"domain-call-1",
+			"fixture.chat",
+			'{"hello":"world"}',
+			2,
+		);
+		for (const frame of frames)
+			socket.pushData(dockerWire(Buffer.from(JSON.stringify(frame) + "\n")));
+		for (
+			let i = 0;
+			i < 100 && !socket.lines().some((l) => l.includes("gateway-result"));
+			i++
+		)
+			await Bun.sleep(10);
+		const resultLine = socket
+			.lines()
+			.map((l) => {
+				try {
+					return JSON.parse(l);
+				} catch {
+					return null;
+				}
+			})
+			.find((v) => v?.type === "gateway-result");
+		expect(resultLine?.outcome).toBe("applied");
+		expect(resultLine?.artifact).toBe("gateway-response-domain-call-1.json");
+		expect(transportCalls).toBe(1);
+		expect(
+			launchReadFile(launchJoin(workspaceRoot, resultLine.artifact), "utf8"),
+		).toBe('{"echo":"ok"}');
+		socket.pushData(
+			dockerLine({
+				version: 1,
+				type: "candidate-proposed",
+				seq: 2 + frames.length,
+				path: "candidate.txt",
+				sha256: "a".repeat(64),
+			}),
+		);
+		expect(socket.lines()).toContain('{"version":1,"type":"stop"}');
+		socket.emit("end");
+		const settled = await promise;
+		expect(settled.failure).toBeNull();
+		expect(settled.candidate?.type).toBe("candidate-proposed");
+		expect(s.getBudget(db, ctx.runId, "cost-tokens")?.used).toBe(40);
+	} finally {
+		db.close();
+		launchRm(workspaceRoot, { recursive: true, force: true });
+	}
+});
+
+test("supervise without gateway config fails gateway frames closed", async () => {
+	const { db, ctx, domain, workspaceRoot } = launchGatewayFixture();
+	try {
+		const socket = new FakeSocket();
+		const promise = supervise(
+			db,
+			ctx,
+			domain,
+			socket as unknown as Socket,
+			Buffer.alloc(0),
+			Date.now(),
+		);
+		socket.pushData(dockerLine({ version: 1, type: "ready", seq: 1 }));
+		const frames = s.gatewayRequestFrames(
+			"domain-call-1",
+			"fixture.chat",
+			'{"hello":"world"}',
+			2,
+		);
+		socket.pushData(dockerWire(Buffer.from(JSON.stringify(frames[0]) + "\n")));
+		const settled = await promise;
+		expect(settled.failure).toBe("protocol");
+		expect(
+			launchExistsSync(
+				launchJoin(workspaceRoot, "gateway-response-domain-call-1.json"),
+			),
+		).toBe(false);
+	} finally {
+		db.close();
+		launchRm(workspaceRoot, { recursive: true, force: true });
+	}
+});

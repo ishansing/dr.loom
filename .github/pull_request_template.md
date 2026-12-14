@@ -26,6 +26,7 @@
 
 ## Checklist
 
+- [ ] At least five commits against `master` (verified via `git log --oneline origin/master..HEAD | wc -l`); no empty padding commits.
 - [ ] No secrets, credentials, raw env values or private logs included.
 - [ ] Tests/fixtures updated for every behavior change.
 - [ ] Docs updated where commands, files or contracts changed.

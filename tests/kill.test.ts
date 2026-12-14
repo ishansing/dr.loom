@@ -1169,7 +1169,9 @@ test("status reads a consistent snapshot while another process atomically switch
 		db.close();
 		rmSync(dir, { recursive: true, force: true });
 	}
-});
+	// Cross-process contention loop: exceeds the 5s default on slower
+	// shared disks (found during second-host qualification on the VM).
+}, 60_000);
 
 test("global revocation expires malformed legacy NULL-key leases without guessing a workspace", () => {
 	const db = ready();

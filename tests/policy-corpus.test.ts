@@ -814,7 +814,9 @@ test("budget status uses one snapshot while another process draws", async () => 
 		db.close();
 		rmSync(dir, { recursive: true, force: true });
 	}
-});
+	// 1000 cross-process draws+reads: exceeds the 5s default on slower
+	// shared disks (found during second-host qualification on the VM).
+}, 60_000);
 
 test("budget draws reject over-cap, recordUsage preserves actual overage, no auto-kill", () => {
 	const db = ready();

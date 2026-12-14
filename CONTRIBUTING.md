@@ -98,7 +98,10 @@ never commit lab values or raw logs.
 
 ## Pull requests
 
-Open PRs against `master` using the PR template. Include SPEC/ADR links, exact
+Open PRs against `master` using the PR template. Every PR carries at
+least five commits (owner preference, 2026-12-14) — verify with
+`git log --oneline origin/master..HEAD | wc -l` before opening it.
+Include SPEC/ADR links, exact
 verification commands and results, known limitations, risk and rollback.
 Governance, schema, security, dependency and CI changes need maintainer/human
 review; an AI review is advisory only. Publishing issues, pushing, deploying,

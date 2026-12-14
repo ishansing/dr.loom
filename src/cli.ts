@@ -7,6 +7,7 @@ import { checkFrameworkInstallation } from "./framework.ts";
 import {
 	createHttpsGatewayTransport,
 	GATEWAY_FIXTURE_ALLOWANCE_EXPIRES_AT,
+	GATEWAY_FIXTURE_TOKEN_CAP,
 	type GatewayCallResult,
 	gatewayIntentPayload,
 	gatewayOutboxAdapter,
@@ -18,6 +19,7 @@ import {
 	acquireWorkspaceLease,
 	approveMemory,
 	auditUnresolvedDomains,
+	cancelOutbox,
 	checkCostBudget,
 	claimTask,
 	completeTask,
@@ -198,9 +200,10 @@ async function main(): Promise<void> {
 		cmd === "gateway" &&
 		gatewayOperation !== "check" &&
 		gatewayOperation !== "call" &&
-		gatewayOperation !== "reconcile"
+		gatewayOperation !== "reconcile" &&
+		gatewayOperation !== "cancel"
 	)
-		throw new CliError("gateway requires check, call or reconcile");
+		throw new CliError("gateway requires check, call, reconcile or cancel");
 	const allowed: Record<string, readonly string[]> = {
 		help: ["help", "json"],
 		init: [
@@ -290,19 +293,32 @@ async function main(): Promise<void> {
 						"prompt",
 						"json",
 					]
-				: gatewayOperation === "reconcile"
-					? ["db", "intent", "outcome", "actor", "evidence", "json"]
-					: [
+				: gatewayOperation === "cancel"
+					? [
 							"db",
 							"run",
 							"thread",
 							"workspace",
 							"owner",
 							"epoch",
-							"estimate",
-							"inflight",
+							"intent",
+							"actor",
+							"evidence",
 							"json",
-						],
+						]
+					: gatewayOperation === "reconcile"
+						? ["db", "intent", "outcome", "actor", "evidence", "json"]
+						: [
+								"db",
+								"run",
+								"thread",
+								"workspace",
+								"owner",
+								"epoch",
+								"estimate",
+								"inflight",
+								"json",
+							],
 		"check-framework": ["framework-root", "skills-root", "json"],
 		kill: [
 			"db",
@@ -379,7 +395,7 @@ async function main(): Promise<void> {
 				],
 				syntheticOnly: true,
 			},
-			"usage: loom <init|record|status|check-framework|kill|audit|recover|memory|task|gateway> [--json]\ninit/record require --db --run --thread --workspace --owner --epoch and a host-prepared live lease.\ninit: --runbook NAME --goal TEXT --skills-root PATH [--framework-root PATH] [--scale small|standard|greenfield|e2e]\nrecord: --phase NAME --status running|committed|failed|interrupted --resume POINT [--evidence REF ...]\nstatus: --db PATH --run ID (read-only); audit: --db PATH (read-only unresolved-domain audit); check-framework: --skills-root PATH [--framework-root PATH]\nkill <status|plan-reset|engage|reset>: --db PATH --scope global|run:ID\nengage/reset require --synthetic --actor human:ID --reason TEXT --evidence REF; reset also --snapshot HASH --cleanup-evidence REF\nrecover: --db PATH --domain ID --cgroup-parent PATH [--controller-gone] (stop-only direct-domain recovery; supervisor-attested)\ntask <create|claim|complete|list>: --db PATH [--run ID --thread ID --workspace WS --owner OWNER --epoch N] [--task ID --kind KIND --role planner|developer|reviewer|worker --depends-on ID ... | --task ID --max-parallel N [--actor A] | --task ID --evidence REF [--actor A] | (list: --run ID)]\nmemory <write|retrieve|approve|quarantine|de-flag|consolidate|blast-radius|promote>: --db PATH --run ID --thread ID --workspace WS --owner OWNER --epoch N --scope SCOPE [--record ID --classification fact|instruction-bearing --body TEXT --evidence REF | --max-records N --max-bytes N | --record ID --approval-action ID --evidence REF | --record ID --from-record ID --into-record ID --body TEXT --evidence REF]\ngateway check: --db PATH --run ID --thread ID --workspace WS --owner OWNER --epoch N --estimate N [--inflight N] (read-only reserve check)\ngateway call: --db PATH --run ID --thread ID --workspace WS --owner OWNER --epoch N --actor human:ID [--prompt TEXT] (one bounded ADR-033 fixture call; key from supervisor env/env-file, ledger DB created if absent; denied while unresolved gateway intents exist for the run)\ngateway reconcile: --db PATH --intent ID --outcome applied|unknown --actor human:ID --evidence REF (trusted human reconciliation of the latest dispatch attempt; not-applied is host-API only)",
+			"usage: loom <init|record|status|check-framework|kill|audit|recover|memory|task|gateway> [--json]\ninit/record require --db --run --thread --workspace --owner --epoch and a host-prepared live lease.\ninit: --runbook NAME --goal TEXT --skills-root PATH [--framework-root PATH] [--scale small|standard|greenfield|e2e]\nrecord: --phase NAME --status running|committed|failed|interrupted --resume POINT [--evidence REF ...]\nstatus: --db PATH --run ID (read-only); audit: --db PATH (read-only unresolved-domain audit); check-framework: --skills-root PATH [--framework-root PATH]\nkill <status|plan-reset|engage|reset>: --db PATH --scope global|run:ID\nengage/reset require --synthetic --actor human:ID --reason TEXT --evidence REF; reset also --snapshot HASH --cleanup-evidence REF\nrecover: --db PATH --domain ID --cgroup-parent PATH [--controller-gone] (stop-only direct-domain recovery; supervisor-attested)\ntask <create|claim|complete|list>: --db PATH [--run ID --thread ID --workspace WS --owner OWNER --epoch N] [--task ID --kind KIND --role planner|developer|reviewer|worker --depends-on ID ... | --task ID --max-parallel N [--actor A] | --task ID --evidence REF [--actor A] | (list: --run ID)]\nmemory <write|retrieve|approve|quarantine|de-flag|consolidate|blast-radius|promote>: --db PATH --run ID --thread ID --workspace WS --owner OWNER --epoch N --scope SCOPE [--record ID --classification fact|instruction-bearing --body TEXT --evidence REF | --max-records N --max-bytes N | --record ID --approval-action ID --evidence REF | --record ID --from-record ID --into-record ID --body TEXT --evidence REF]\ngateway check: --db PATH --run ID --thread ID --workspace WS --owner OWNER --epoch N --estimate N [--inflight N] (read-only reserve check)\ngateway call: --db PATH --run ID --thread ID --workspace WS --owner OWNER --epoch N --actor human:ID [--prompt TEXT] (one bounded ADR-033 fixture call; key from supervisor env/env-file, ledger DB created if absent; denied while unresolved gateway intents exist for the run)\ngateway reconcile: --db PATH --intent ID --outcome applied|unknown --actor human:ID --evidence REF (trusted human reconciliation of the latest dispatch attempt; not-applied is host-API only)\ngateway cancel: --db PATH --run ID --thread ID --workspace WS --owner OWNER --epoch N --intent ID --actor human:ID --evidence REF (trusted human abandonment of an unresolved gateway intent without replay)",
 		);
 		return;
 	}
@@ -565,11 +581,15 @@ async function main(): Promise<void> {
 						},
 						ctx,
 					);
-				if (!getBudget(db, ctx.runId, "cost-tokens"))
+				const existingBudget = getBudget(db, ctx.runId, "cost-tokens");
+				if (
+					!existingBudget ||
+					existingBudget.limit !== GATEWAY_FIXTURE_TOKEN_CAP
+				)
 					setBudgetLimit(db, {
 						runId: ctx.runId,
 						kind: "cost-tokens",
-						limit: 200_000,
+						limit: GATEWAY_FIXTURE_TOKEN_CAP,
 					});
 				if (!getBudget(db, ctx.runId, "tool-calls"))
 					setBudgetLimit(db, {
@@ -724,6 +744,54 @@ async function main(): Promise<void> {
 				emit(
 					{ intentId, state: reconciled.state, outcome, evidenceRef },
 					`Gateway intent ${label(intentId)} reconciled: ${reconciled.state}`,
+				);
+			} finally {
+				db.close();
+			}
+			return;
+		}
+		if (gatewayOperation === "cancel") {
+			if (!existsSync(dbPath))
+				throw new CliError(
+					"No such database; command requires an existing store",
+				);
+			const actor = required("actor");
+			if (!actor.startsWith("human:"))
+				throw new CliError("Trusted human cancellation required");
+			const evidenceRef = values.evidence?.[0];
+			if (!evidenceRef?.trim()) throw new CliError("--evidence is required");
+			const intentId = required("intent");
+			const baseCtx = context();
+			const db = openExistingDb(dbPath);
+			try {
+				const nowMs = Date.now();
+				const lease = acquireWorkspaceLease(db, {
+					runId: baseCtx.runId,
+					workspace: baseCtx.workspace,
+					owner: baseCtx.owner,
+					ttlMs: 600_000,
+					nowMs,
+				});
+				if (!lease.ok) throw new CliError("Gateway lease denied");
+				const ctx: WriteContext = {
+					...baseCtx,
+					epoch: lease.epoch,
+					nowMs,
+				};
+				const existing = getOutbox(db, intentId);
+				if (!existing) throw new CliError("No such gateway intent");
+				if (existing.kind !== "fixture:gateway-call")
+					throw new CliError(
+						"Gateway cancel targets fixture:gateway-call intents only",
+					);
+				const cancelled = cancelOutbox(db, ctx, {
+					intentId,
+					actor,
+					evidenceRef,
+				});
+				emit(
+					{ intentId, state: cancelled.state, evidenceRef },
+					`Gateway intent ${label(intentId)} cancelled: ${cancelled.state}`,
 				);
 			} finally {
 				db.close();

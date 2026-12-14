@@ -66,6 +66,9 @@ export const GATEWAY_FIXTURE_ALLOWANCE_EXPIRES_AT = Date.parse(
 	"2026-12-20T00:00:00Z",
 );
 
+/** Recorded ADR-033 cost-tokens cap (decisions.md; 1B extension 2026-12-14). */
+export const GATEWAY_FIXTURE_TOKEN_CAP = 1_000_000_000;
+
 /**
  * Resolve the OpenRouter key supervisor-side only: process environment
  * first, else the mode-600 env file `~/.config/loom/openrouter.env`.

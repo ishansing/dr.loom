@@ -19,11 +19,13 @@ test("intact v2 migrates atomically to current schema without rewriting existing
 		);
 		const before = db.query("SELECT * FROM audit").all();
 		store.initSchema(db);
-		expect(db.query("PRAGMA user_version").get()).toEqual({ user_version: 11 });
+		expect(db.query("PRAGMA user_version").get()).toEqual({ user_version: 12 });
 		expect(db.query("SELECT * FROM audit").all()).toEqual(before);
 		expect(
 			db.query("SELECT version FROM schema_migrations ORDER BY version").all(),
-		).toEqual([2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((version) => ({ version })));
+		).toEqual(
+			[2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((version) => ({ version })),
+		);
 		store.initSchema(db);
 		expect(() => db.exec("DELETE FROM audit")).toThrow("append-only");
 	} finally {
@@ -913,7 +915,7 @@ test("v2 writer contention leaves migration intact and a clean retry reaches cur
 			}).immediate();
 			store.initSchema(contender);
 			expect(contender.query("PRAGMA user_version").get()).toEqual({
-				user_version: 11,
+				user_version: 12,
 			});
 		} finally {
 			contender.close();
@@ -995,5 +997,121 @@ test("real competing non-idempotent relay processes admit only one unconfirmed a
 		}
 	} finally {
 		rmSync(dir, { recursive: true, force: true });
+	}
+});
+
+test("cancelOutbox cancels a never-dispatched pending intent and clears unresolved", () => {
+	const db = ready();
+	try {
+		db.transaction(() => store.enqueueOutbox(db, ctx, intent)).immediate();
+		expect(store.getOutbox(db, intent.intentId)?.state).toBe("pending");
+		expect(() =>
+			store.cancelOutbox(db, ctx, {
+				intentId: intent.intentId,
+				actor: "agent:test",
+				evidenceRef: "trace:cancel:test",
+			}),
+		).toThrow("Trusted human");
+		const cancelled = store.cancelOutbox(db, ctx, {
+			intentId: intent.intentId,
+			actor: "human:test",
+			evidenceRef: "trace:cancel:test",
+		});
+		expect(cancelled.state).toBe("cancelled");
+		expect(cancelled.attempts).toHaveLength(0);
+		expect(store.listUnresolvedOutbox(db, { runId: "r1" })).toHaveLength(0);
+		// Idempotent: a second human cancellation returns the same record.
+		expect(
+			store.cancelOutbox(db, ctx, {
+				intentId: intent.intentId,
+				actor: "human:test",
+				evidenceRef: "trace:cancel:test",
+			}).state,
+		).toBe("cancelled");
+	} finally {
+		db.close();
+	}
+});
+
+test("cancelOutbox cancels an unknown attempt but refuses applied intents", async () => {
+	const probe = (
+		outcome: "applied" | "unknown",
+	): store.SyntheticOutboxAdapter => ({
+		synthetic: true,
+		kind: "fixture:counter",
+		target: "fixture:counter",
+		replay: "idempotent",
+		execute: async () => ({ outcome, evidenceRef: "trace:probe" }),
+	});
+	const unknownDb = ready();
+	try {
+		unknownDb
+			.transaction(() => store.enqueueOutbox(unknownDb, ctx, intent))
+			.immediate();
+		await store.relayBatch(
+			unknownDb,
+			ctx,
+			relayPolicy(unknownDb),
+			probe("unknown"),
+		);
+		expect(store.getOutbox(unknownDb, intent.intentId)?.state).toBe("unknown");
+		const cancelled = store.cancelOutbox(unknownDb, ctx, {
+			intentId: intent.intentId,
+			actor: "human:test",
+			evidenceRef: "trace:cancel:test",
+		});
+		expect(cancelled.state).toBe("cancelled");
+		expect(store.listUnresolvedOutbox(unknownDb, { runId: "r1" })).toHaveLength(
+			0,
+		);
+	} finally {
+		unknownDb.close();
+	}
+	const appliedDb = ready();
+	try {
+		appliedDb
+			.transaction(() => store.enqueueOutbox(appliedDb, ctx, intent))
+			.immediate();
+		await store.relayBatch(
+			appliedDb,
+			ctx,
+			relayPolicy(appliedDb),
+			probe("applied"),
+		);
+		expect(store.getOutbox(appliedDb, intent.intentId)?.state).toBe("applied");
+		expect(() =>
+			store.cancelOutbox(appliedDb, ctx, {
+				intentId: intent.intentId,
+				actor: "human:test",
+				evidenceRef: "trace:cancel:test",
+			}),
+		).toThrow(/already applied/);
+	} finally {
+		appliedDb.close();
+	}
+});
+
+test("v11 database migrates to v12 preserving intents and enabling cancellation", () => {
+	const db = ready();
+	try {
+		db.transaction(() => store.enqueueOutbox(db, ctx, intent)).immediate();
+		// Simulate a genuine v11 store: drop the v12 table, its migration
+		// row, and roll user_version back. Signature then matches v11.
+		db.exec("DROP TABLE outbox_cancellations");
+		db.exec("DELETE FROM schema_migrations WHERE version = 12");
+		db.exec("PRAGMA user_version = 11");
+		store.initSchema(db);
+		expect(db.query("PRAGMA user_version").get()).toEqual({
+			user_version: 12,
+		});
+		expect(store.getOutbox(db, intent.intentId)?.state).toBe("pending");
+		const cancelled = store.cancelOutbox(db, ctx, {
+			intentId: intent.intentId,
+			actor: "human:test",
+			evidenceRef: "trace:cancel:test",
+		});
+		expect(cancelled.state).toBe("cancelled");
+	} finally {
+		db.close();
 	}
 });

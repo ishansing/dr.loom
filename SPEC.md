@@ -5693,6 +5693,11 @@ Full suite on the VM: 309 pass (incl. the 60 s snapshot budgets);
 drill passes. Fresh scan on the VM-built rootfs with a newer DB
 (`7f6115ba…`, NextUpdate 2026-12-15T13:06:27Z): 207 findings,
 0 fixable, same 9 named exceptions (scan JSON `259dccf0…`).
+Repeat evidence same day: full Docker lab suite
+(`tests/evals/runner-domain.ts`, 19 tests incl. fault modes) passes
+on the VM (592 expects, identical count to host1), and the headless
+greenfield workload repeats green twice more (three consecutive
+passes total on this host, candidate UID/GID 165531 each time).
 
 #### Domain→supervisor gateway channel execution — 2026-12-14
 

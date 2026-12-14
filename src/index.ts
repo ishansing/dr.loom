@@ -16,11 +16,13 @@ export type {
 export {
 	createHttpsGatewayTransport,
 	executeGatewayCall,
+	GATEWAY_FIXTURE_ALLOWANCE_EXPIRES_AT,
 	GATEWAY_REQUEST_MAX_BYTES,
 	GATEWAY_RESPONSE_MAX_BYTES,
 	GATEWAY_TIMEOUT_MS,
 	gatewayIntentPayload,
 	gatewayOutboxAdapter,
+	loadGatewayApiKey,
 } from "./gateway.ts";
 export * from "./policy.ts";
 export type {

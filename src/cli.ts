@@ -1,11 +1,21 @@
 #!/usr/bin/env bun
+import { createHash, randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { checkFrameworkInstallation } from "./framework.ts";
-import { recoverDirectDomain } from "./runner-direct.ts";
-import { getRunStatus, initRun, recordRunTransition } from "./runs.ts";
 import {
+	createHttpsGatewayTransport,
+	GATEWAY_FIXTURE_ALLOWANCE_EXPIRES_AT,
+	type GatewayCallResult,
+	gatewayIntentPayload,
+	gatewayOutboxAdapter,
+	loadGatewayApiKey,
+} from "./gateway.ts";
+import { recoverDirectDomain } from "./runner-direct.ts";
+import { getRun, getRunStatus, initRun, recordRunTransition } from "./runs.ts";
+import {
+	acquireWorkspaceLease,
 	approveMemory,
 	auditUnresolvedDomains,
 	checkCostBudget,
@@ -15,17 +25,27 @@ import {
 	createTask,
 	deFlagMemory,
 	engageKill,
+	enqueueOutbox,
+	getBudget,
 	getKillStatus,
+	getOutbox,
+	initSchema,
 	type KillInput,
 	listTasks,
 	type MemoryClassification,
 	memoryBlastRadius,
+	openAction,
+	openDb,
 	openExistingDb,
 	prepareKillReset,
 	promoteMemory,
 	quarantineMemory,
+	type RelayPolicy,
+	recordVerdict,
+	relayBatch,
 	resetKill,
 	retrieveMemory,
+	setBudgetLimit,
 	type TaskRole,
 	type WriteContext,
 	writeMemory,
@@ -110,6 +130,7 @@ async function main(): Promise<void> {
 				"deadline-ms": { type: "string" },
 				"max-records": { type: "string" },
 				"max-bytes": { type: "string" },
+				prompt: { type: "string" },
 			},
 		});
 	} catch {
@@ -169,8 +190,12 @@ async function main(): Promise<void> {
 	)
 		throw new CliError("task requires create, claim, complete or list");
 	const gatewayOperation = positionals[1];
-	if (cmd === "gateway" && gatewayOperation !== "check")
-		throw new CliError("gateway requires check");
+	if (
+		cmd === "gateway" &&
+		gatewayOperation !== "check" &&
+		gatewayOperation !== "call"
+	)
+		throw new CliError("gateway requires check or call");
 	const allowed: Record<string, readonly string[]> = {
 		help: ["help", "json"],
 		init: [
@@ -247,17 +272,30 @@ async function main(): Promise<void> {
 							? ["task", "evidence", "actor"]
 							: []),
 					],
-		gateway: [
-			"db",
-			"run",
-			"thread",
-			"workspace",
-			"owner",
-			"epoch",
-			"estimate",
-			"inflight",
-			"json",
-		],
+		gateway:
+			gatewayOperation === "call"
+				? [
+						"db",
+						"run",
+						"thread",
+						"workspace",
+						"owner",
+						"epoch",
+						"actor",
+						"prompt",
+						"json",
+					]
+				: [
+						"db",
+						"run",
+						"thread",
+						"workspace",
+						"owner",
+						"epoch",
+						"estimate",
+						"inflight",
+						"json",
+					],
 		"check-framework": ["framework-root", "skills-root", "json"],
 		kill: [
 			"db",
@@ -334,7 +372,7 @@ async function main(): Promise<void> {
 				],
 				syntheticOnly: true,
 			},
-			"usage: loom <init|record|status|check-framework|kill|audit|recover|memory|task|gateway> [--json]\ninit/record require --db --run --thread --workspace --owner --epoch and a host-prepared live lease.\ninit: --runbook NAME --goal TEXT --skills-root PATH [--framework-root PATH] [--scale small|standard|greenfield|e2e]\nrecord: --phase NAME --status running|committed|failed|interrupted --resume POINT [--evidence REF ...]\nstatus: --db PATH --run ID (read-only); audit: --db PATH (read-only unresolved-domain audit); check-framework: --skills-root PATH [--framework-root PATH]\nkill <status|plan-reset|engage|reset>: --db PATH --scope global|run:ID\nengage/reset require --synthetic --actor human:ID --reason TEXT --evidence REF; reset also --snapshot HASH --cleanup-evidence REF\nrecover: --db PATH --domain ID --cgroup-parent PATH [--controller-gone] (stop-only direct-domain recovery; supervisor-attested)\ntask <create|claim|complete|list>: --db PATH [--run ID --thread ID --workspace WS --owner OWNER --epoch N] [--task ID --kind KIND --role planner|developer|reviewer|worker --depends-on ID ... | --task ID --max-parallel N [--actor A] | --task ID --evidence REF [--actor A] | (list: --run ID)]\nmemory <write|retrieve|approve|quarantine|de-flag|consolidate|blast-radius|promote>: --db PATH --run ID --thread ID --workspace WS --owner OWNER --epoch N --scope SCOPE [--record ID --classification fact|instruction-bearing --body TEXT --evidence REF | --max-records N --max-bytes N | --record ID --approval-action ID --evidence REF | --record ID --from-record ID --into-record ID --body TEXT --evidence REF]\ngateway check: --db PATH --run ID --thread ID --workspace WS --owner OWNER --epoch N --estimate N [--inflight N] (read-only reserve check)",
+			"usage: loom <init|record|status|check-framework|kill|audit|recover|memory|task|gateway> [--json]\ninit/record require --db --run --thread --workspace --owner --epoch and a host-prepared live lease.\ninit: --runbook NAME --goal TEXT --skills-root PATH [--framework-root PATH] [--scale small|standard|greenfield|e2e]\nrecord: --phase NAME --status running|committed|failed|interrupted --resume POINT [--evidence REF ...]\nstatus: --db PATH --run ID (read-only); audit: --db PATH (read-only unresolved-domain audit); check-framework: --skills-root PATH [--framework-root PATH]\nkill <status|plan-reset|engage|reset>: --db PATH --scope global|run:ID\nengage/reset require --synthetic --actor human:ID --reason TEXT --evidence REF; reset also --snapshot HASH --cleanup-evidence REF\nrecover: --db PATH --domain ID --cgroup-parent PATH [--controller-gone] (stop-only direct-domain recovery; supervisor-attested)\ntask <create|claim|complete|list>: --db PATH [--run ID --thread ID --workspace WS --owner OWNER --epoch N] [--task ID --kind KIND --role planner|developer|reviewer|worker --depends-on ID ... | --task ID --max-parallel N [--actor A] | --task ID --evidence REF [--actor A] | (list: --run ID)]\nmemory <write|retrieve|approve|quarantine|de-flag|consolidate|blast-radius|promote>: --db PATH --run ID --thread ID --workspace WS --owner OWNER --epoch N --scope SCOPE [--record ID --classification fact|instruction-bearing --body TEXT --evidence REF | --max-records N --max-bytes N | --record ID --approval-action ID --evidence REF | --record ID --from-record ID --into-record ID --body TEXT --evidence REF]\ngateway check: --db PATH --run ID --thread ID --workspace WS --owner OWNER --epoch N --estimate N [--inflight N] (read-only reserve check)\ngateway call: --db PATH --run ID --thread ID --workspace WS --owner OWNER --epoch N --actor human:ID [--prompt TEXT] (one bounded ADR-033 fixture call; key from supervisor env/env-file, ledger DB created if absent)",
 		);
 		return;
 	}
@@ -477,6 +515,157 @@ async function main(): Promise<void> {
 		return;
 	}
 	if (cmd === "gateway") {
+		if (gatewayOperation === "call") {
+			// Key first: a missing credential must not create or touch the ledger.
+			const key = loadGatewayApiKey();
+			if (!key)
+				throw new CliError(
+					"OPENROUTER_API_KEY not set: export it in the supervisor environment or fill ~/.config/loom/openrouter.env",
+				);
+			const actor = required("actor");
+			const baseCtx = context();
+			const prompt = values.prompt ?? "Reply with exactly: loom-fixture-ok";
+			if (!prompt.trim()) throw new CliError("--prompt must not be empty");
+			const existed = existsSync(dbPath);
+			const db = existed ? openExistingDb(dbPath) : openDb(dbPath);
+			try {
+				if (!existed) initSchema(db);
+				const nowMs = Date.now();
+				const lease = acquireWorkspaceLease(db, {
+					runId: baseCtx.runId,
+					workspace: baseCtx.workspace,
+					owner: baseCtx.owner,
+					ttlMs: 600_000,
+					nowMs,
+				});
+				if (!lease.ok) throw new CliError("Gateway lease denied");
+				const ctx: WriteContext = {
+					...baseCtx,
+					epoch: lease.epoch,
+					nowMs,
+				};
+				if (!getRun(db, ctx.runId))
+					initRun(
+						db,
+						{
+							runId: ctx.runId,
+							runbook: "gateway-ledger",
+							goal: "Persistent ADR-033 allowance ledger",
+							scale: "small",
+							frameworkCommit: "a".repeat(40),
+							frameworkVersion: "2.1.0",
+							frameworkLockSha256: "b".repeat(64),
+						},
+						ctx,
+					);
+				if (!getBudget(db, ctx.runId, "cost-tokens"))
+					setBudgetLimit(db, {
+						runId: ctx.runId,
+						kind: "cost-tokens",
+						limit: 200_000,
+					});
+				if (!getBudget(db, ctx.runId, "tool-calls"))
+					setBudgetLimit(db, {
+						runId: ctx.runId,
+						kind: "tool-calls",
+						limit: null,
+					});
+				const actionId = randomUUID();
+				const intentId = randomUUID();
+				const callId = randomUUID();
+				const body = JSON.stringify({
+					model: "meta/muse-ember-1.1:free",
+					messages: [{ role: "user", content: prompt }],
+					max_tokens: 2000,
+				});
+				openAction(db, {
+					runId: ctx.runId,
+					threadId: ctx.threadId,
+					actionId,
+					action: "fixture:gateway",
+					actor: "agent:gateway-ledger",
+					tier: "standard",
+				});
+				recordVerdict(db, {
+					runId: ctx.runId,
+					threadId: ctx.threadId,
+					actionId,
+					actor,
+					decision: "allowed",
+					evidenceRef: "approval:gateway-fixture",
+				});
+				const intent = {
+					intentId,
+					actionId,
+					kind: "fixture:gateway-call",
+					target: "fixture:gateway:fixture.chat",
+					payload: gatewayIntentPayload({
+						callId,
+						operationId: "fixture.chat",
+						body,
+						estimateTokens: 2500,
+					}),
+					replay: "reconcile" as const,
+				};
+				db.transaction(() => enqueueOutbox(db, ctx, intent)).immediate();
+				const callLog = new Map<string, GatewayCallResult>();
+				const adapter = gatewayOutboxAdapter({
+					db,
+					ctx,
+					operationId: "fixture.chat",
+					allowlist: [
+						{
+							operationId: "fixture.chat",
+							host: "openrouter.ai",
+							pathTemplate: "/api/v1/chat/completions",
+							method: "POST",
+						},
+					],
+					allowanceExpiresAt: GATEWAY_FIXTURE_ALLOWANCE_EXPIRES_AT,
+					transport: createHttpsGatewayTransport(() => ({
+						Authorization: `Bearer ${key}`,
+					})),
+					callLog,
+				});
+				const policy: RelayPolicy = {
+					defaultEffect: "deny",
+					rules: [
+						{
+							scope: "global",
+							tool: "fixture:*",
+							pattern: "fixture:*",
+							effect: "allow",
+						},
+					],
+					deadlineMs: Date.now() + 60_000,
+					authority: { kind: "root" },
+				};
+				await relayBatch(db, ctx, policy, adapter);
+				const row = getOutbox(db, intentId);
+				const result = callLog.get(callId);
+				const budget = getBudget(db, ctx.runId, "cost-tokens");
+				emit(
+					{
+						ok: row?.state === "applied",
+						state: row?.state ?? null,
+						callId,
+						intentId,
+						status: result?.status ?? null,
+						usageTokens: result?.usageTokens ?? null,
+						bodySha256: result
+							? createHash("sha256").update(result.body).digest("hex")
+							: null,
+						costUsed: budget?.used ?? null,
+						costLimit: budget?.limit ?? null,
+						evidenceRef: row?.attempts[0]?.evidenceRef ?? null,
+					},
+					`Gateway call: state=${row?.state ?? "none"} usageTokens=${result?.usageTokens ?? "n/a"} costUsed=${budget?.used ?? "n/a"}/${budget?.limit ?? "n/a"}`,
+				);
+			} finally {
+				db.close();
+			}
+			return;
+		}
 		if (!existsSync(dbPath))
 			throw new CliError(
 				"No such database; command requires an existing store",
@@ -807,6 +996,10 @@ const memoryErrorPrefixes = [
 	"Task cannot depend on itself",
 	"Budget limit must be explicitly configured",
 	"Invalid cost estimate bound",
+	"Gateway call failed",
+	"Gateway budget denied",
+	"Gateway allowance expired",
+	"Gateway lease denied",
 ];
 
 try {

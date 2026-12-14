@@ -6,23 +6,12 @@
 // env file ~/.config/loom/openrouter.env (mode 600, outside the repo).
 // Usage: bun scripts/gateway-fixture.ts
 import { createHash } from "node:crypto";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { homedir, tmpdir } from "node:os";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import * as loom from "../src/index.ts";
 
-const ALLOWANCE_EXPIRES_AT = Date.parse("2026-12-20T00:00:00Z");
-function loadKey(): string | undefined {
-	if (process.env.OPENROUTER_API_KEY) return process.env.OPENROUTER_API_KEY;
-	const path = join(homedir(), ".config", "loom", "openrouter.env");
-	if (!existsSync(path)) return undefined;
-	for (const line of readFileSync(path, "utf8").split("\n")) {
-		const m = /^OPENROUTER_API_KEY=(.*)$/.exec(line.trim());
-		if (m?.[1]) return m[1].trim().replace(/^["']|["']$/g, "");
-	}
-	return undefined;
-}
-const key = loadKey();
+const key = loom.loadGatewayApiKey();
 if (!key) {
 	console.error(
 		"OPENROUTER_API_KEY not set: export it in the supervisor environment or fill ~/.config/loom/openrouter.env",
@@ -84,7 +73,7 @@ try {
 				method: "POST",
 			},
 		],
-		allowanceExpiresAt: ALLOWANCE_EXPIRES_AT,
+		allowanceExpiresAt: loom.GATEWAY_FIXTURE_ALLOWANCE_EXPIRES_AT,
 		request: {
 			callId: "fixture-call-1",
 			operationId: "fixture.chat",

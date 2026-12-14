@@ -275,3 +275,33 @@ test("https transport enforces streaming response cap; execute maps it scrubbed"
 		globalThis.fetch = originalFetch;
 	}
 });
+
+test("executeGatewayCall does not keep the process alive past a fast transport", () => {
+	const startedAt = Date.now();
+	const child = Bun.spawnSync(
+		[
+			process.execPath,
+			"--eval",
+			`
+			import * as s from ${JSON.stringify(import.meta.dir + "/../src/index.ts")};
+			const db = s.openDb(); s.initSchema(db);
+			const ctx = { runId: "r1", threadId: "main", workspace: "ws-r1", owner: "worker", epoch: 1, nowMs: 1700000000000 };
+			s.acquireWorkspaceLease(db, { runId: "r1", workspace: "ws-r1", owner: "worker", ttlMs: 600000, nowMs: 1700000000000 });
+			s.initRun(db, { runId: "r1", runbook: "gateway-fixture", goal: "timer test", scale: "small", frameworkCommit: "a".repeat(40), frameworkVersion: "2.1.0", frameworkLockSha256: "b".repeat(64) }, ctx);
+			s.setBudgetLimit(db, { runId: "r1", kind: "cost-tokens", limit: 100 });
+			await s.executeGatewayCall(db, ctx, {
+				allowlist: [{ operationId: "fixture.echo", host: "provider.invalid", pathTemplate: "/v1/echo", method: "POST" }],
+				allowanceExpiresAt: 1700003600000,
+				timeoutMs: 3000,
+				request: { callId: "call-timer", operationId: "fixture.echo", body: "{}", estimateTokens: 10 },
+				transport: async () => ({ status: 200, body: "ok", usageTokens: 5 }),
+			});
+			console.log("gateway-timer-ok");
+		`,
+		],
+		{ env: {}, stdout: "pipe", stderr: "pipe" },
+	);
+	expect(child.exitCode).toBe(0);
+	expect(child.stdout.toString()).toContain("gateway-timer-ok");
+	expect(Date.now() - startedAt).toBeLessThan(2500);
+});

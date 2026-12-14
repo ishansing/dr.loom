@@ -5535,6 +5535,17 @@ execute layer with estimate settled); execute passes its computed cap to
 the transport. Stubbed-fetch test covers chunk-abort and execute mapping.
 Suite 271 pass.
 
+#### ADR-033 allowance recorded — 2026-12-13
+
+Owner allowance recorded in ADR-033 (decisions.md): OpenRouter
+`meta/muse-ember-1.1:free`, fixture-only chat completions
+(`POST /api/v1/chat/completions`, max 2000 output tokens/call), local
+cost-tokens cap 200,000, expiry 2026-12-20T00:00:00Z; credential via
+supervisor env `OPENROUTER_API_KEY` only (never chat/repo/store/domain).
+Fixture runner `scripts/gateway-fixture.ts` prepared; first real call
+pending owner-supplied key in the supervisor environment. No provider
+effect has occurred under this allowance yet.
+
 #### Cost reserve-check execution — 2026-12-13
 
 `checkCostBudget` implemented in `src/store.ts` (ADR-033 reserve/settle):

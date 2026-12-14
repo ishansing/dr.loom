@@ -5660,7 +5660,21 @@ daemon running, user service enabled, socket verified), crun 1.31
 official binary (SHA-256 `8cacae17…` verified via release digest),
 acl/uidmap/dbus. Persistent ext4 workspace: 2 GiB loop image +
 fstab entry (backup kept) mounting `/mnt/loom-workspace`, marker
-file written/read back.
+file written/read back. Pins: seccomp regeneration reproduced both
+hashes exactly (adapted `ecae3b49…`, minimized `4d3230dc…`); rootfs
+rebuild initially differed only by the host CA bundle the builder
+copies in (VM Ubuntu bundle vs primary-host bundle) — copying the
+pinned bundle over reproduced manifest `9f233466…` exactly, proving
+content portability (builder caveat recorded: cross-host reproduction
+needs the pinned bundle file; a builder fix to fetch a pinned bundle
+is a candidate follow-up). Portable gates on the VM: lint/typecheck/
+audit clean, drill passes; two cross-process snapshot tests exceeded
+Bun's 5 s default under VM disk contention and now carry explicit
+60 s budgets. **Blocker found:** Bun 1.4.4 aborts executing JS on
+CPUs without AVX2 (`no_avx2` feature panic; in-domain worker died
+~12 ms after start, chroot repro). The VM was created with the
+default qemu64 CPU (no AVX2 flags); fix is hypervisor-side CPU type
+`host` + restart, after which qualification resumes.
 
 #### Domain→supervisor gateway channel execution — 2026-12-14
 

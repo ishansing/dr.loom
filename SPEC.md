@@ -5535,6 +5535,18 @@ execute layer with estimate settled); execute passes its computed cap to
 the transport. Stubbed-fetch test covers chunk-abort and execute mapping.
 Suite 271 pass.
 
+#### First gateway fixture call execution — 2026-12-14
+
+Owner supplied `OPENROUTER_API_KEY` via supervisor env file
+(`~/.config/loom/openrouter.env`, mode 600; never printed/persisted).
+`bun scripts/gateway-fixture.ts` executed exactly one bounded call under
+the recorded allowance (OpenRouter `meta/muse-ember-1.1:free`,
+max_tokens 2000, estimate 2500 reserve-checked against the 200k cap):
+exit 0, `status:200`, **actual usageTokens 138 settled**, body SHA-256
+`c3bc8853…`, response is a well-formed `chat.completion` from the named
+model. No further provider calls made. Scan DB (`b21f25ee…`) still valid
+at recording (NextUpdate 2026-12-14T13:00:50Z).
+
 #### ADR-033 allowance recorded — 2026-12-13
 
 Owner allowance recorded in ADR-033 (decisions.md): OpenRouter

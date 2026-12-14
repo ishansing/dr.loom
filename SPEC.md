@@ -5642,6 +5642,26 @@ provisioning.md`. VM creation is owner-executed; qualification runs
 agent-executed over SSH once access verifies. No provider effect
 authorized by the decision itself.
 
+#### Second-host qualification — Proxmox VM (2026-12-14)
+
+Executed per packet 62 on the owner-provisioned VM (direct LAN SSH,
+dedicated keypair; no IPs/usernames/credentials recorded here).
+Inventory: Ubuntu 24.04.5 LTS, kernel 6.8.0-155-generic, 4 vCPU,
+7.8 GiB RAM, 12 GiB root disk (8.1 GiB free at inventory — capacity
+watched throughout), systemd 255; subordinate uid/gid ranges
+100000:65536 already present. Provisioning: unprivileged user
+namespaces initially denied by Ubuntu's
+`kernel.apparmor_restrict_unprivileged_userns=1`; applied the
+packet-documented fallback (`/etc/sysctl.d/99-loom-userns.conf` = 0,
+single-purpose host — residual risk recorded, scoped-profile
+alternative deferred), after which userns creation passes. Linger
+enabled. Packages: Docker CE 29.10.2 + rootless extras (rootless
+daemon running, user service enabled, socket verified), crun 1.31
+official binary (SHA-256 `8cacae17…` verified via release digest),
+acl/uidmap/dbus. Persistent ext4 workspace: 2 GiB loop image +
+fstab entry (backup kept) mounting `/mnt/loom-workspace`, marker
+file written/read back.
+
 #### Domain→supervisor gateway channel execution — 2026-12-14
 
 Implemented per the packet above (direct profile; Docker launch path

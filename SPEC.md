@@ -5650,6 +5650,15 @@ cancelled owner-directed (transient unknown `f238424e…`, never-
 dispatched pending `6a68b524…`, cap-denied unknown `6912ab09…`;
 evidence `trace:gateway-cancel:…`), clearing the fence:
 `gateway check` → `ok:true`, used 198,229 / 1,000,000,000 at unblock.
+Correction same day: owner verified via the provider dashboard that
+the transient-unknown call (`f238424e…`, 10.2 s in flight, estimate
+already settled) did go through; reconciled `applied` via
+`gateway reconcile` (evidence
+`trace:gateway-reconcile:provider-dashboard-owner-verified`, no
+double settle). The cap-denied unknown (`6912ab09…`) remains
+cancelled: dispatched→unknown in 6 ms (pre-transport budget denial),
+so no provider call occurred for it despite matching dashboard
+entries from adjacent applied calls.
 V11 ledger backup kept outside the repo
 (`~/.local/share/loom/gateway-ledger-v11.bak`). Paced long-call batch
 resumed in thread `main-3` under the extended cap (background lab

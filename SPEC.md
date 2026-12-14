@@ -5535,6 +5535,16 @@ execute layer with estimate settled); execute passes its computed cap to
 the transport. Stubbed-fetch test covers chunk-abort and execute mapping.
 Suite 271 pass.
 
+#### Gateway outbox fixture execution — 2026-12-14
+
+One bounded call through `gatewayOutboxAdapter` + real HTTPS transport
+(relay admission draws tool-calls; gateway settles cost-tokens actual):
+applied, exactly 1 transport call, **98 tokens settled**, attempt evidence
+`trace:gateway-call:fixture-outbox-1`. Lab harness under
+`/tmp/opencode/gwlab/fixture-outbox.ts` (not committed); allowance headroom
+remains ~200k cap (fixture DBs are throwaway). Scan DB valid at recording
+(NextUpdate 2026-12-15T01:16:37Z).
+
 #### First gateway fixture call execution — 2026-12-14
 
 Owner supplied `OPENROUTER_API_KEY` via supervisor env file

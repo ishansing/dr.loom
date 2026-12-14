@@ -111,3 +111,55 @@ ssh -i ~/.ssh/loom-second loom@<vm-lan-ip> true
 
 Hand the agent that LAN address (chat is fine for an IP; key material
 never transits chat).
+
+## Qualification checklist (agent-executed over SSH)
+
+Run in order; record sanitized results in SPEC/decisions. Any step
+that cannot complete is recorded as a blocker with the exact failure
+class — never silently skipped.
+
+1. **Host facts:** kernel, systemd version, cgroup mode, AppArmor
+   sysctl (`kernel.apparmor_restrict_unprivileged_userns`), subuid/
+   subgid ranges after step 3.
+2. **Subordinate IDs:** `/etc/subuid` and `/etc/subgid` entries
+   `loom:100000:65536` (rootless runtimes map container uid 65532 to
+   host 165531, matching the primary host card).
+3. **AppArmor exception (Ubuntu):** prefer the narrowest documented
+   grant that lets `loom` create unprivileged user namespaces
+   (scoped AppArmor profile for the runtime binaries). Fallback:
+   `kernel.apparmor_restrict_unprivileged_userns=0` persisted via
+   sysctl.d — recorded as a residual, single-purpose-host risk if used.
+4. **Toolchain pins:** Bun 1.4.4 (SHA-256 `10702245…` verified before
+   execution), rootless Docker (`dockerd-rootless-setup` after
+   linger), crun. Rebuild rootfs/seccomp artifacts and verify
+   manifest/profile hashes equal the primary-host pins
+   (`9f233466…` / `4d3230dc…`).
+5. **Workspace:** 2 GiB ext4 loop image at `/mnt/loom-workspace`
+   persisted via `/etc/fstab` (`loop,rw,nosuid,nodev,nofail`); verify
+   mount + data survival across a reboot.
+6. **Headless workload:** report59 representative workload under
+   `systemd-run --user` with `env -i`-style minimal environment and
+   no controlling terminal; confinement checks (input/rootfs write
+   denial, network denial, anchored stop) recorded.
+7. **Channel smokes:** crun channel fake-transport run and Docker
+   channel run (harnesses as used for PR #30/#35); live-transport
+   variants only while the recorded allowance is unexpired.
+8. **Portable gates + scan:** clone at the then-current master,
+   `bun run lint`, `bun run check`, `bun test --coverage`,
+   `bun run drill`, `bun audit`, fresh Trivy DB rescan under
+   Decision 1 (record DB hash + NextUpdate).
+9. **Snapshot:** final Proxmox snapshot (`qualified-YYYY-MM-DD`)
+   after the pass, per long-lived staging practice.
+
+## Security constraints
+
+- SSH key-only (`ssh_pwauth: false`), dedicated unprivileged user
+  `loom`; no root SSH. The workstation private key stays mode 600 and
+  is never copied to the VM, repo, or chat.
+- LAN exposure only (no port forwards); consider host firewall rules
+  limiting SSH to the workstation's LAN address after qualification.
+- No provider credentials on the target beyond the supervisor-side
+  env file pattern (`~/.config/loom/openrouter.env`, mode 600) if
+  live smokes are run there; domain workspaces stay network-none.
+- Evidence committed from the target is sanitized: versions and
+  hashes yes; IPs, hostnames, usernames, and raw logs no.

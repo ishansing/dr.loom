@@ -347,6 +347,11 @@ function directFixture() {
 			realCtx,
 		);
 		s.setBudgetLimit(db, { runId: ctx.runId, kind: "tool-calls", limit: 10 });
+		s.setBudgetLimit(db, {
+			runId: ctx.runId,
+			kind: "cost-tokens",
+			limit: 1_000_000,
+		});
 		return { db, realCtx };
 	};
 	const run = (mode: string, extra: Record<string, unknown> = {}) => {
@@ -517,6 +522,52 @@ function directFixture() {
 			db.close();
 		}
 	};
+	const runGateway = async () => {
+		const { db, realCtx } = readyReal();
+		let transportCalls = 0;
+		try {
+			const result = await runDirectDomain(db, realCtx, input, policy, {
+				artifactRootfs,
+				cgroupParent,
+				seccompProfile: seccomp,
+				seccompSha256: canonicalJsonSha256(seccomp),
+				hostUid: 1000,
+				subuidBase: 100000,
+				stateRoot,
+				spawnProcess: fakeSpawn("gateway"),
+				timeouts: {
+					readyTimeoutMs: 1500,
+					stopGraceMs: 800,
+					leafEmptyTimeoutMs: 400,
+				},
+				gateway: {
+					transport: async () => {
+						transportCalls++;
+						return { status: 200, body: '{"echo":"ok"}', usageTokens: 40 };
+					},
+					allowlist: [
+						{
+							operationId: "fixture.chat",
+							host: "openrouter.ai",
+							pathTemplate: "/api/v1/chat/completions",
+							method: "POST",
+						},
+					],
+					estimates: { "fixture.chat": 2500 },
+					allowanceExpiresAt: Date.now() + 3_600_000,
+					approver: "human:operator",
+					supervisorActor: "agent:gateway-channel",
+				},
+			});
+			return {
+				result,
+				transportCalls,
+				costUsed: s.getBudget(db, realCtx.runId, "cost-tokens")?.used ?? null,
+			};
+		} finally {
+			db.close();
+		}
+	};
 	const cleanup = () => rmSync(base, { recursive: true, force: true });
 	return {
 		base,
@@ -527,10 +578,31 @@ function directFixture() {
 		runBudget,
 		runTimed,
 		runTimedCorrupt,
+		runGateway,
 		cleanup,
 		spawnState,
 	};
 }
+
+test("direct gateway channel: worker call applies, settles, delivers artifact, candidate flows", async () => {
+	const f = directFixture();
+	try {
+		const { result, transportCalls, costUsed } = await f.runGateway();
+		expect(result.failure).toBeNull();
+		expect(result.stopped).toBe(true);
+		expect(result.candidate).not.toBeNull();
+		expect(transportCalls).toBe(1);
+		expect(costUsed).toBe(40);
+		expect(
+			readFileSync(
+				join(f.workspaceRoot, "gateway-response-domain-call-1.json"),
+				"utf8",
+			),
+		).toBe('{"echo":"ok"}');
+	} finally {
+		f.cleanup();
+	}
+});
 
 test("direct driver happy path: candidate, stopped, unqualified unknown recorded", async () => {
 	const f = directFixture();

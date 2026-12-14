@@ -25,6 +25,19 @@ export {
 	gatewayOutboxAdapter,
 	loadGatewayApiKey,
 } from "./gateway.ts";
+export type {
+	GatewayChannelDeps,
+	GatewayChannelOptions,
+	GatewayChunkFrame,
+	GatewayDeniedReason,
+	GatewayRequestFrame,
+	GatewayResultFrame,
+} from "./gateway-channel.ts";
+export {
+	createGatewayChannel,
+	GATEWAY_CHUNK_BYTES,
+	gatewayRequestFrames,
+} from "./gateway-channel.ts";
 export * from "./policy.ts";
 export type {
 	RunInput,

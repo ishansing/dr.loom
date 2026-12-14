@@ -17,6 +17,12 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { isAbsolute, join, normalize } from "node:path";
+import {
+	createGatewayChannel,
+	type GatewayChannelOptions,
+	type GatewayChunkFrame,
+	type GatewayRequestFrame,
+} from "./gateway-channel.ts";
 import type { PolicyConfig } from "./policy.ts";
 import {
 	canonical,
@@ -349,6 +355,8 @@ export interface DirectRunOptions extends DirectBundleOptions {
 		stopGraceMs?: number;
 		leafEmptyTimeoutMs?: number;
 	};
+	/** Domain->supervisor gateway channel; absent = gateway frames denied. */
+	gateway?: GatewayChannelOptions;
 }
 
 export type DirectLaunchInput = Omit<DomainLaunchInput, "authority"> & {
@@ -358,7 +366,7 @@ export type DirectLaunchInput = Omit<DomainLaunchInput, "authority"> & {
 export interface DirectCandidate {
 	version: 1;
 	type: "candidate-proposed";
-	seq: 2;
+	seq: number;
 	path: "candidate.txt";
 	sha256: string;
 }
@@ -756,18 +764,38 @@ export async function runDirectDomain(
 				if (watch) clearInterval(watch);
 				resolve({ candidate, failure: f });
 			};
-			const writeControl = (type: "start" | "stop") => {
+			const writeLine = (value: unknown) => {
 				try {
 					const out = proc!.stdin.write(
-						new TextEncoder().encode(
-							JSON.stringify({ version: 1, type }) + "\n",
-						),
+						new TextEncoder().encode(JSON.stringify(value) + "\n"),
 					);
 					if (out instanceof Promise) void out.catch(() => finish("backend"));
 				} catch {
 					finish("backend");
 				}
 			};
+			const writeControl = (type: "start" | "stop") => {
+				writeLine({ version: 1, type });
+			};
+			const gatewayChannel = options.gateway
+				? createGatewayChannel({
+						db,
+						ctx: context,
+						...options.gateway,
+						deliverResponse: (callId, body) => {
+							const artifact = `gateway-response-${callId}.json`;
+							writeFileSync(join(domain.config.workspaceRoot, artifact), body, {
+								flag: "wx",
+								mode: 0o640,
+							});
+							return {
+								artifact,
+								sha256: createHash("sha256").update(body).digest("hex"),
+							};
+						},
+					})
+				: null;
+			let gatewayInFlight = false;
 			readyTimer = setTimeout(
 				() => finish("ready"),
 				Math.max(0, readyTimeoutMs - (performance.now() - startedAt)),
@@ -828,20 +856,109 @@ export async function runDirectDomain(
 					return;
 				}
 				if (
-					sequence === 1 &&
+					sequence >= 1 &&
+					gatewayChannel &&
+					v.version === 1 &&
+					v.type === "gateway-chunk" &&
+					v.seq === sequence + 1 &&
+					typeof v.callId === "string" &&
+					/^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/.test(v.callId) &&
+					Number.isSafeInteger(v.index) &&
+					(v.index as number) >= 0 &&
+					typeof v.data === "string" &&
+					/^[A-Za-z0-9+/]+={0,2}$/.test(v.data) &&
+					exactKeys(v, ["version", "type", "seq", "callId", "index", "data"])
+				) {
+					sequence++;
+					const frame: GatewayChunkFrame = {
+						version: 1,
+						type: "gateway-chunk",
+						seq: sequence,
+						callId: v.callId,
+						index: v.index as number,
+						data: v.data,
+					};
+					const deniedFrame = gatewayChannel.handleChunk(frame);
+					if (deniedFrame) writeLine(deniedFrame);
+					return;
+				}
+				if (
+					sequence >= 1 &&
+					gatewayChannel &&
+					v.version === 1 &&
+					v.type === "gateway-request" &&
+					v.seq === sequence + 1 &&
+					typeof v.callId === "string" &&
+					/^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/.test(v.callId) &&
+					typeof v.operationId === "string" &&
+					/^[a-z][a-z0-9.:_-]{0,127}$/.test(v.operationId) &&
+					Number.isSafeInteger(v.chunks) &&
+					(v.chunks as number) >= 1 &&
+					(v.chunks as number) <= 64 &&
+					Number.isSafeInteger(v.totalBytes) &&
+					(v.totalBytes as number) >= 1 &&
+					(v.totalBytes as number) <= 131072 &&
+					typeof v.requestHash === "string" &&
+					/^[a-f0-9]{64}$/.test(v.requestHash) &&
+					exactKeys(v, [
+						"version",
+						"type",
+						"seq",
+						"callId",
+						"operationId",
+						"chunks",
+						"totalBytes",
+						"requestHash",
+					])
+				) {
+					sequence++;
+					if (gatewayInFlight) return finish("protocol");
+					const frame: GatewayRequestFrame = {
+						version: 1,
+						type: "gateway-request",
+						seq: sequence,
+						callId: v.callId,
+						operationId: v.operationId,
+						chunks: v.chunks as number,
+						totalBytes: v.totalBytes as number,
+						requestHash: v.requestHash,
+					};
+					gatewayInFlight = true;
+					void gatewayChannel
+						.handleRequest(frame)
+						.then((result) => {
+							gatewayInFlight = false;
+							if (!finished) writeLine(result);
+						})
+						.catch(() => {
+							gatewayInFlight = false;
+							if (!finished)
+								writeLine({
+									version: 1,
+									type: "gateway-result",
+									callId: frame.callId,
+									outcome: "failed",
+									reason: "gateway-error",
+								});
+						});
+					return;
+				}
+				if (
+					sequence >= 1 &&
+					!gatewayInFlight &&
 					v.version === 1 &&
 					v.type === "candidate-proposed" &&
-					v.seq === 2 &&
+					v.seq === sequence + 1 &&
 					v.path === "candidate.txt" &&
 					typeof v.sha256 === "string" &&
 					/^[a-f0-9]{64}$/.test(v.sha256) &&
 					exactKeys(v, ["version", "type", "seq", "path", "sha256"])
 				) {
-					sequence = 2;
+					sequence++;
 					candidate = {
 						version: 1,
 						type: "candidate-proposed",
-						seq: 2,
+						seq: sequence,
 						path: "candidate.txt",
 						sha256: v.sha256,
 					};

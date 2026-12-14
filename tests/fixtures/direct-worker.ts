@@ -15,6 +15,8 @@ if (mode === "bad-protocol") {
 	const chunk = Buffer.alloc(4096);
 	const buf = Buffer.alloc(8192);
 	let used = 0;
+	let seqCounter = 1;
+	let awaitingGateway = false;
 	let started = false;
 	let heartbeat: ReturnType<typeof Bun.spawn> | null = null;
 	while (true) {
@@ -32,6 +34,23 @@ if (mode === "bad-protocol") {
 				heartbeat?.kill("SIGKILL");
 				process.exit(0);
 			}
+			if (cmd.type === "gateway-result" && awaitingGateway) {
+				if (cmd.outcome !== "applied") process.exit(65);
+				awaitingGateway = false;
+				const content = "loom synthetic candidate\n";
+				writeFileSync("candidate.txt", content, { flag: "wx", mode: 0o640 });
+				writeSync(
+					1,
+					JSON.stringify({
+						version: 1,
+						type: "candidate-proposed",
+						seq: ++seqCounter,
+						path: "candidate.txt",
+						sha256: createHash("sha256").update(content).digest("hex"),
+					}) + "\n",
+				);
+				continue;
+			}
 			if (cmd.type !== "start" || started) process.exit(64);
 			started = true;
 			heartbeat = Bun.spawn(
@@ -42,6 +61,47 @@ if (mode === "bad-protocol") {
 				],
 				{ stdin: "ignore", stdout: "ignore", stderr: "ignore" },
 			);
+			if (mode === "gateway") {
+				const body = JSON.stringify({
+					model: "meta/muse-ember-1.1:free",
+					messages: [
+						{ role: "user", content: "Reply with exactly: loom-fixture-ok" },
+					],
+					max_tokens: 2000,
+				});
+				const bytes = Buffer.from(body, "utf8");
+				const chunks = Math.ceil(bytes.length / 2048);
+				for (let index = 0; index < chunks; index++) {
+					writeSync(
+						1,
+						JSON.stringify({
+							version: 1,
+							type: "gateway-chunk",
+							seq: ++seqCounter,
+							callId: "domain-call-1",
+							index,
+							data: bytes
+								.subarray(index * 2048, (index + 1) * 2048)
+								.toString("base64"),
+						}) + "\n",
+					);
+				}
+				writeSync(
+					1,
+					JSON.stringify({
+						version: 1,
+						type: "gateway-request",
+						seq: ++seqCounter,
+						callId: "domain-call-1",
+						operationId: "fixture.chat",
+						chunks,
+						totalBytes: bytes.length,
+						requestHash: createHash("sha256").update(bytes).digest("hex"),
+					}) + "\n",
+				);
+				awaitingGateway = true;
+				continue;
+			}
 			const content = "loom synthetic candidate\n";
 			writeFileSync("candidate.txt", content, { flag: "wx", mode: 0o640 });
 			writeSync(
@@ -49,7 +109,7 @@ if (mode === "bad-protocol") {
 				JSON.stringify({
 					version: 1,
 					type: "candidate-proposed",
-					seq: 2,
+					seq: ++seqCounter,
 					path: "candidate.txt",
 					sha256: createHash("sha256").update(content).digest("hex"),
 				}) + "\n",

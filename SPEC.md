@@ -5680,6 +5680,15 @@ fetch signal) and drains its settle before resolving while the DB is
 open. Tests: big single-flush stream applies, deadline aborts+drains
 (estimate settle lands before return), CLI honors existing limits.
 Gates after hardening: 301 tests pass under coverage, drill, audit.
+**Docker parity (same day):** `RunnerOutput` now accepts the same
+gateway frames with dynamic sequencing and split control/gateway
+accounting (98.93% lines covered) and the launch supervisor
+(`supervise`) wires the identical channel (artifact delivery shared
+via `deliverWorkspaceResponse`, abort+drain on finish, gateway config
+as a non-cloned `runSyntheticDomain` parameter). Launch-path coverage
+in portable tests is payload-only (supervise runs under Docker lab
+evals), so Docker channel E2E remains lab-deferred; shared handler
+and protocol behavior are unit-proven. Gates: 304 tests pass.
 
 #### Allowance extension + intent cancellation path — 2026-12-14
 

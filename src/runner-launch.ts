@@ -2,6 +2,11 @@ import type { Database } from "bun:sqlite";
 import { readdirSync } from "node:fs";
 import { request } from "node:http";
 import type { Socket } from "node:net";
+import {
+	createGatewayChannel,
+	deliverWorkspaceResponse,
+	type GatewayChannelOptions,
+} from "./gateway-channel.ts";
 import type { PolicyConfig } from "./policy.ts";
 import {
 	type DomainPreflightInput,
@@ -252,6 +257,7 @@ function supervise(
 	socket: Socket,
 	head: Buffer,
 	startedAt: number,
+	gateway?: GatewayChannelOptions,
 ): Promise<{
 	candidate: SyntheticLaunchResult["candidate"];
 	failure: string | null;
@@ -261,6 +267,17 @@ function supervise(
 		let candidate: SyntheticLaunchResult["candidate"] = null;
 		let finished = false;
 		let stopTimer: ReturnType<typeof setTimeout> | undefined;
+		let gatewayInFlight = false;
+		let gatewayPromise: Promise<unknown> | null = null;
+		const gatewayChannel = gateway
+			? createGatewayChannel({
+					db,
+					ctx: context,
+					...gateway,
+					deliverResponse: (callId, body) =>
+						deliverWorkspaceResponse(domain.config.workspaceRoot, callId, body),
+				})
+			: null;
 		const done = (failure: string | null) => {
 			if (finished) return;
 			finished = true;
@@ -268,8 +285,14 @@ function supervise(
 			clearTimeout(wallTimer);
 			clearInterval(watch);
 			clearTimeout(stopTimer);
-			socket.destroy();
-			resolve({ candidate: failure ? null : candidate, failure });
+			// Abort+drain any in-flight gateway settle before resolving.
+			gatewayChannel?.abortInFlight();
+			const settle = () => {
+				socket.destroy();
+				resolve({ candidate: failure ? null : candidate, failure });
+			};
+			if (gatewayPromise) void gatewayPromise.finally(settle);
+			else settle();
 		};
 		const readyTimer = setTimeout(
 			() => done("ready"),
@@ -294,7 +317,35 @@ function supervise(
 						clearTimeout(readyTimer);
 						live(db, context, domain);
 						socket.write(encodeRunnerCommand("start"));
+					} else if (frame.type === "gateway-chunk") {
+						if (!gatewayChannel) throw new Error("runner-output:invalid");
+						const deniedFrame = gatewayChannel.handleChunk(frame);
+						if (deniedFrame) socket.write(JSON.stringify(deniedFrame) + "\n");
+					} else if (frame.type === "gateway-request") {
+						if (!gatewayChannel || gatewayInFlight)
+							throw new Error("runner-output:invalid");
+						gatewayInFlight = true;
+						gatewayPromise = gatewayChannel.handleRequest(frame);
+						void gatewayPromise
+							.then((result) => {
+								gatewayInFlight = false;
+								if (!finished) socket.write(JSON.stringify(result) + "\n");
+							})
+							.catch(() => {
+								gatewayInFlight = false;
+								if (!finished)
+									socket.write(
+										JSON.stringify({
+											version: 1,
+											type: "gateway-result",
+											callId: frame.callId,
+											outcome: "failed",
+											reason: "gateway-error",
+										}) + "\n",
+									);
+							});
 					} else {
+						if (gatewayInFlight) throw new Error("runner-output:invalid");
 						candidate = frame;
 						recordDomainObservation(db, domain.domainId, {
 							kind: "stop-requested",
@@ -332,6 +383,7 @@ export async function runSyntheticDomain(
 	input: SyntheticLaunchInput,
 	workspace: Pick<DomainPreflightInput, "workspaceMount" | "workspaceImage">,
 	policy: PolicyConfig,
+	gateway?: GatewayChannelOptions,
 ): Promise<SyntheticLaunchResult> {
 	try {
 		context = structuredClone(context);
@@ -429,6 +481,7 @@ export async function runSyntheticDomain(
 			connection.socket,
 			connection.head,
 			startedAt,
+			gateway,
 		);
 		candidate = result.candidate;
 		failure = result.failure;

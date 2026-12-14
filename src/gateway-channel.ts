@@ -1,5 +1,7 @@
 import type { Database } from "bun:sqlite";
 import { createHash, randomUUID } from "node:crypto";
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import {
 	GATEWAY_REQUEST_MAX_BYTES,
 	type GatewayAllowlistEntry,
@@ -151,6 +153,30 @@ export function gatewayRequestFrames(
 		requestHash: createHash("sha256").update(bytes).digest("hex"),
 	});
 	return frames;
+}
+
+/**
+ * Deliver an applied response body as a workspace artifact. Same-body
+ * redelivery (hash-bound callId) reuses the existing file instead of
+ * failing after settle; different content under the same name throws.
+ */
+export function deliverWorkspaceResponse(
+	workspaceRoot: string,
+	callId: string,
+	body: string,
+): { artifact: string; sha256: string } {
+	const artifact = `gateway-response-${callId}.json`;
+	const path = join(workspaceRoot, artifact);
+	try {
+		writeFileSync(path, body, { flag: "wx", mode: 0o640 });
+	} catch (e) {
+		if ((e as { code?: string }).code !== "EEXIST") throw e;
+		if (readFileSync(path, "utf8") !== body) throw e;
+	}
+	return {
+		artifact,
+		sha256: createHash("sha256").update(body).digest("hex"),
+	};
 }
 
 function denied(

@@ -379,7 +379,7 @@ async function main(): Promise<void> {
 				],
 				syntheticOnly: true,
 			},
-			"usage: loom <init|record|status|check-framework|kill|audit|recover|memory|task|gateway> [--json]\ninit/record require --db --run --thread --workspace --owner --epoch and a host-prepared live lease.\ninit: --runbook NAME --goal TEXT --skills-root PATH [--framework-root PATH] [--scale small|standard|greenfield|e2e]\nrecord: --phase NAME --status running|committed|failed|interrupted --resume POINT [--evidence REF ...]\nstatus: --db PATH --run ID (read-only); audit: --db PATH (read-only unresolved-domain audit); check-framework: --skills-root PATH [--framework-root PATH]\nkill <status|plan-reset|engage|reset>: --db PATH --scope global|run:ID\nengage/reset require --synthetic --actor human:ID --reason TEXT --evidence REF; reset also --snapshot HASH --cleanup-evidence REF\nrecover: --db PATH --domain ID --cgroup-parent PATH [--controller-gone] (stop-only direct-domain recovery; supervisor-attested)\ntask <create|claim|complete|list>: --db PATH [--run ID --thread ID --workspace WS --owner OWNER --epoch N] [--task ID --kind KIND --role planner|developer|reviewer|worker --depends-on ID ... | --task ID --max-parallel N [--actor A] | --task ID --evidence REF [--actor A] | (list: --run ID)]\nmemory <write|retrieve|approve|quarantine|de-flag|consolidate|blast-radius|promote>: --db PATH --run ID --thread ID --workspace WS --owner OWNER --epoch N --scope SCOPE [--record ID --classification fact|instruction-bearing --body TEXT --evidence REF | --max-records N --max-bytes N | --record ID --approval-action ID --evidence REF | --record ID --from-record ID --into-record ID --body TEXT --evidence REF]\ngateway check: --db PATH --run ID --thread ID --workspace WS --owner OWNER --epoch N --estimate N [--inflight N] (read-only reserve check)\ngateway call: --db PATH --run ID --thread ID --workspace WS --owner OWNER --epoch N --actor human:ID [--prompt TEXT] (one bounded ADR-033 fixture call; key from supervisor env/env-file, ledger DB created if absent; denied while unresolved gateway intents exist for the run)\ngateway reconcile: --db PATH --intent ID --outcome applied|not-applied|unknown --actor human:ID --evidence REF (trusted human reconciliation of the latest dispatch attempt)",
+			"usage: loom <init|record|status|check-framework|kill|audit|recover|memory|task|gateway> [--json]\ninit/record require --db --run --thread --workspace --owner --epoch and a host-prepared live lease.\ninit: --runbook NAME --goal TEXT --skills-root PATH [--framework-root PATH] [--scale small|standard|greenfield|e2e]\nrecord: --phase NAME --status running|committed|failed|interrupted --resume POINT [--evidence REF ...]\nstatus: --db PATH --run ID (read-only); audit: --db PATH (read-only unresolved-domain audit); check-framework: --skills-root PATH [--framework-root PATH]\nkill <status|plan-reset|engage|reset>: --db PATH --scope global|run:ID\nengage/reset require --synthetic --actor human:ID --reason TEXT --evidence REF; reset also --snapshot HASH --cleanup-evidence REF\nrecover: --db PATH --domain ID --cgroup-parent PATH [--controller-gone] (stop-only direct-domain recovery; supervisor-attested)\ntask <create|claim|complete|list>: --db PATH [--run ID --thread ID --workspace WS --owner OWNER --epoch N] [--task ID --kind KIND --role planner|developer|reviewer|worker --depends-on ID ... | --task ID --max-parallel N [--actor A] | --task ID --evidence REF [--actor A] | (list: --run ID)]\nmemory <write|retrieve|approve|quarantine|de-flag|consolidate|blast-radius|promote>: --db PATH --run ID --thread ID --workspace WS --owner OWNER --epoch N --scope SCOPE [--record ID --classification fact|instruction-bearing --body TEXT --evidence REF | --max-records N --max-bytes N | --record ID --approval-action ID --evidence REF | --record ID --from-record ID --into-record ID --body TEXT --evidence REF]\ngateway check: --db PATH --run ID --thread ID --workspace WS --owner OWNER --epoch N --estimate N [--inflight N] (read-only reserve check)\ngateway call: --db PATH --run ID --thread ID --workspace WS --owner OWNER --epoch N --actor human:ID [--prompt TEXT] (one bounded ADR-033 fixture call; key from supervisor env/env-file, ledger DB created if absent; denied while unresolved gateway intents exist for the run)\ngateway reconcile: --db PATH --intent ID --outcome applied|unknown --actor human:ID --evidence REF (trusted human reconciliation of the latest dispatch attempt; not-applied is host-API only)",
 		);
 		return;
 	}
@@ -692,8 +692,12 @@ async function main(): Promise<void> {
 			if (!actor.startsWith("human:"))
 				throw new CliError("Trusted human reconciliation required");
 			const outcome = required("outcome");
-			if (!["applied", "not-applied", "unknown"].includes(outcome))
-				throw new CliError("--outcome must be applied, not-applied or unknown");
+			if (outcome === "not-applied")
+				throw new CliError(
+					"--outcome not-applied is a host reconciliation operation (its derived state stays pending and would fence the run); verify the gateway call log and reconcile as applied, use host reconcileOutbox + relayBatch for not-applied, or start a fresh runId",
+				);
+			if (!["applied", "unknown"].includes(outcome))
+				throw new CliError("--outcome must be applied or unknown");
 			const evidenceRef = values.evidence?.[0];
 			if (!evidenceRef?.trim()) throw new CliError("--evidence is required");
 			const intentId = required("intent");
@@ -701,6 +705,10 @@ async function main(): Promise<void> {
 			try {
 				const row = getOutbox(db, intentId);
 				if (!row) throw new CliError("No such gateway intent");
+				if (row.kind !== "fixture:gateway-call")
+					throw new CliError(
+						"Gateway reconcile targets fixture:gateway-call intents only",
+					);
 				const attempt = row.attempts.at(-1);
 				if (!attempt)
 					throw new CliError(
@@ -709,7 +717,7 @@ async function main(): Promise<void> {
 				const reconciled = reconcileOutbox(db, {
 					intentId,
 					attemptId: attempt.attemptId,
-					outcome: outcome as "applied" | "not-applied" | "unknown",
+					outcome: outcome as "applied" | "unknown",
 					actor,
 					evidenceRef,
 				});
@@ -1056,6 +1064,7 @@ const memoryErrorPrefixes = [
 	"Gateway budget denied",
 	"Gateway allowance expired",
 	"Gateway lease denied",
+	"Conflicting terminal observation",
 ];
 
 try {

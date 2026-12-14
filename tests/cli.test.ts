@@ -1578,6 +1578,32 @@ test("gateway reconcile applies a trusted human outcome to an unknown intent", a
 			"00000000-0000-4000-8000-000000000904",
 			"rec-1",
 		);
+		// A non-gateway intent in the same DB must be refused by kind.
+		s.openAction(db, {
+			runId: "r1",
+			threadId: "main",
+			actionId: "00000000-0000-4000-8000-000000000906",
+			action: "fixture:other",
+			actor: "agent:fixture",
+			tier: "standard",
+		});
+		s.recordVerdict(db, {
+			runId: "r1",
+			threadId: "main",
+			actionId: "00000000-0000-4000-8000-000000000906",
+			actor: "human:operator",
+			decision: "allowed",
+			evidenceRef: "approval:gateway-fixture",
+		});
+		const otherIntent: s.OutboxIntent = {
+			intentId: "00000000-0000-4000-8000-000000000905",
+			actionId: "00000000-0000-4000-8000-000000000906",
+			kind: "fixture:other",
+			target: "fixture:other:thing",
+			payload: "{}",
+			replay: "idempotent",
+		};
+		db.transaction(() => s.enqueueOutbox(db, ctx, otherIntent)).immediate();
 		let calls = 0;
 		const base = s.gatewayOutboxAdapter({
 			db,
@@ -1607,7 +1633,11 @@ test("gateway reconcile applies a trusted human outcome to an unknown intent", a
 		await s.relayBatch(db, ctx, relayPolicy(db), crashing);
 		expect(s.getOutbox(db, intent.intentId)?.state).toBe("unknown");
 		db.close();
-		const run = (actor: string) =>
+		const run = (
+			actor: string,
+			outcome = "applied",
+			intentId = intent.intentId,
+		) =>
 			Bun.spawnSync(
 				[
 					process.execPath,
@@ -1617,9 +1647,9 @@ test("gateway reconcile applies a trusted human outcome to an unknown intent", a
 					"--db",
 					path,
 					"--intent",
-					intent.intentId,
+					intentId,
 					"--outcome",
-					"applied",
+					outcome,
 					"--actor",
 					actor,
 					"--evidence",
@@ -1631,9 +1661,22 @@ test("gateway reconcile applies a trusted human outcome to an unknown intent", a
 		const forged = run("agent:fixture");
 		expect(forged.exitCode).toBe(1);
 		expect(forged.stderr.toString()).toContain("Trusted human");
+		const wrongKind = run("human:operator", "applied", otherIntent.intentId);
+		expect(wrongKind.exitCode).toBe(1);
+		expect(wrongKind.stderr.toString()).toContain("fixture:gateway-call");
+		// not-applied via CLI would leave the intent pending forever (its
+		// derived state stays pending and fences the run); host-only path.
+		const notApplied = run("human:operator", "not-applied");
+		expect(notApplied.exitCode).toBe(1);
+		expect(notApplied.stderr.toString()).toContain("host");
 		const reconciled = run("human:operator");
 		expect(reconciled.exitCode).toBe(0);
 		expect(JSON.parse(reconciled.stdout.toString()).state).toBe("applied");
+		const conflicting = run("human:operator", "unknown");
+		expect(conflicting.exitCode).toBe(1);
+		expect(conflicting.stderr.toString()).toContain(
+			"Conflicting terminal observation",
+		);
 		expect(calls).toBe(1);
 		const reopened = s.openExistingDb(path, true);
 		try {

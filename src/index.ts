@@ -41,6 +41,8 @@ export {
 	gatewayRequestFrames,
 } from "./gateway-channel.ts";
 export * from "./policy.ts";
+export type { DirectReconcileOptions } from "./runner-direct.ts";
+export { reconcileDirectDomain } from "./runner-direct.ts";
 export type {
 	RunInput,
 	RunRecord,
@@ -65,6 +67,7 @@ export type {
 	DomainEvent,
 	DomainLaunchInput,
 	DomainObservation,
+	DomainReconciliation,
 	DomainRecord,
 	EffectAuthority,
 	EffectDecision,
@@ -114,6 +117,7 @@ export {
 	getOutbox,
 	getTask,
 	initSchema,
+	isDomainAdmissionFenced,
 	listDomains,
 	listOpenActions,
 	listTasks,

@@ -3750,3 +3750,13 @@ cross-restart generation proof, separate append-only reconciliation with
 lease/kill semantics, and both pending action and outbox checks. The
 [activation packet](SPEC.md#offline-direct-lab-restore-activation--adr-034)
 records those conditions. This does not authorize deployment or a kill reset.
+
+**Implementation status — 2026-12-16:** Schema v13 (`domain_reconciliations`),
+proof-gated `commitDomainReconciliation` (`src/store.ts`), `reconcileDirectDomain`
+(`src/runner-direct.ts`, with public `reconcileDomain` removed), and the
+`--restore` rehearsal (`tests/evals/p4-long-run-crash.ts`) are implemented on
+`feat/p4-lab-restore` with portable gates green (319/319 tests, 96.61% funcs /
+93.12% lines), checksum-verified `gitleaks 8.30.1` clean (git and dir modes),
+and staging VM rehearsals passing (`--restore` and `--restore-fence` under
+recorded systemd/crun/rootfs/seccomp pins). Qualified human review and owner
+sign-off remain required before merge; no deployment or kill reset is authorized.

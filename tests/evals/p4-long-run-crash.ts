@@ -17,6 +17,7 @@ import { join } from "node:path";
 import * as s from "../../src/index.ts";
 import {
 	DirectLaunchError,
+	reconcileDirectDomain,
 	recoverDirectDomain,
 	runDirectDomain,
 } from "../../src/runner-direct.ts";
@@ -53,11 +54,18 @@ if (
 }
 
 const CHILD = process.argv.includes("--child");
+const RESTORE_CHILD = process.argv.includes("--restore-child");
 const checkRestoreFence = process.argv.includes("--restore-fence");
+const checkRestore = process.argv.includes("--restore");
+if (checkRestoreFence && checkRestore)
+	throw new Error("--restore and --restore-fence are mutually exclusive");
 const stateBase = process.env.LOOM_LAB_DIRECT_STATE!;
 const uid = process.getuid!();
 const cgroupParent = `/sys/fs/cgroup/user.slice/user-${uid}.slice/user@${uid}.service/app.slice`;
-const runId = CHILD ? process.env.LOOM_CRASH_RUN_ID! : `crash-${randomUUID()}`;
+const runId =
+	CHILD || RESTORE_CHILD
+		? process.env.LOOM_CRASH_RUN_ID!
+		: `crash-${randomUUID()}`;
 const stateDir = join(stateBase, runId);
 const dbPath = join(stateDir, "cell.sqlite");
 const username = userInfo().username;
@@ -85,6 +93,35 @@ while (frame.length < 8192) {
 if (JSON.parse(frame).type !== "start") process.exit(64);
 // Once started, stay alive independently of supervisor stdin EOF.
 setInterval(() => appendFileSync("heartbeat.log", "x"), 50);
+`;
+
+const SUCCESSOR_WORKER = `
+import { createHash } from "node:crypto";
+import { readSync, writeFileSync, writeSync } from "node:fs";
+const NL = String.fromCharCode(10);
+writeSync(1, JSON.stringify({ version: 1, type: "ready", seq: 1 }) + NL);
+const byte = Buffer.alloc(1);
+const readFrame = () => {
+  let frame = "";
+  while (frame.length < 8192) {
+    if (readSync(0, byte, 0, 1, null) !== 1) process.exit(64);
+    if (byte[0] === 10) return JSON.parse(frame);
+    frame += byte.toString("latin1");
+  }
+  process.exit(64);
+};
+if (readFrame().type !== "start") process.exit(64);
+const content = "loom restored successor candidate\\n";
+writeFileSync("candidate.txt", content, { flag: "wx", mode: 0o640 });
+writeSync(1, JSON.stringify({
+  version: 1,
+  type: "candidate-proposed",
+  seq: 2,
+  path: "candidate.txt",
+  sha256: createHash("sha256").update(content).digest("hex"),
+}) + NL);
+if (readFrame().type === "stop") process.exit(0);
+process.exit(64);
 `;
 
 function buildInput(
@@ -228,8 +265,150 @@ function pin(v: string): string {
 	return v.startsWith("sha256:") ? v.slice(7) : v;
 }
 
+function provisionWorkspaceDir(): string {
+	const dir = mkdtempSync(join(process.env.LOOM_LAB_WORKSPACE_MOUNT!, "work-"));
+	const acl = Bun.spawnSync([
+		"/usr/bin/setfacl",
+		"-m",
+		`u:${workerUid}:rwx`,
+		dir,
+	]);
+	if (acl.exitCode !== 0) throw new Error("Workspace ACL provisioning failed");
+	const aclDefault = Bun.spawnSync(
+		["/usr/bin/setfacl", "-d", "-m", `u:${uid}:r--,m::r--`, dir],
+		{ stdout: "pipe", stderr: "pipe" },
+	);
+	if (aclDefault.exitCode !== 0)
+		throw new Error("Default ACL provisioning failed");
+	return dir;
+}
+
+async function runRestoreChild(): Promise<void> {
+	const domainId = process.env.LOOM_CRASH_DOMAIN_ID!;
+	const dirtyWorkspaceRoot = process.env.LOOM_CRASH_WORKSPACE!;
+	const successorWorkspaceRoot = process.env.LOOM_SUCCESSOR_WORKSPACE!;
+	const workspace = `/fixture/crash-${runId}`;
+	const dirtyHeartbeat = join(dirtyWorkspaceRoot, "heartbeat.log");
+	const dirtyCandidate = join(dirtyWorkspaceRoot, "candidate.txt");
+	if (!existsSync(dirtyHeartbeat) || existsSync(dirtyCandidate))
+		throw new Error("Dirty workspace evidence missing before restore");
+	const heartbeatBefore = readFileSync(dirtyHeartbeat);
+	const db = s.openExistingDb(dbPath);
+	try {
+		const beforeDomain = s.getDomain(db, domainId);
+		if (
+			!beforeDomain ||
+			!beforeDomain.unresolved ||
+			beforeDomain.events.at(-1)?.kind !== "unknown"
+		)
+			throw new Error("Interrupted domain missing or not in unknown state");
+		const args = {
+			workspace,
+			runId,
+			owner: "restore-operator",
+			ttlMs: 600000,
+		};
+		if (s.acquireWorkspaceLease(db, args).ok)
+			throw new Error("Successor acquired the lease before handoff");
+		if (
+			!s.releaseWorkspaceLease(db, {
+				workspace,
+				owner: "supervisor",
+				epoch: 1,
+			})
+		)
+			throw new Error("Recovered supervisor lease was not released");
+		const lease = s.acquireWorkspaceLease(db, args);
+		if (!lease.ok || lease.epoch !== 2)
+			throw new Error("Successor lease not acquired");
+
+		const startedEventId = beforeDomain.events.find(
+			(e) => e.kind === "started",
+		)?.id;
+		const recoveryEventId = beforeDomain.events.at(-1)?.id;
+		const reconciled = reconcileDirectDomain(db, domainId, {
+			cgroupParent,
+			controllerGone: true,
+			actor: "human:restore-operator",
+			evidenceRef: "approval:p4-lab-restore",
+			successorOwner: args.owner,
+			successorEpoch: lease.epoch,
+			...(startedEventId !== undefined
+				? { expectedStartedEventId: startedEventId }
+				: {}),
+			...(recoveryEventId !== undefined
+				? { expectedRecoveryEventId: recoveryEventId }
+				: {}),
+		});
+		if (
+			!reconciled.unresolved ||
+			reconciled.events.at(-1)?.kind !== "unknown" ||
+			JSON.stringify(reconciled.events) !==
+				JSON.stringify(beforeDomain.events) ||
+			s.auditUnresolvedDomains(db).fenced
+		)
+			throw new Error("Reconciliation altered events or left fence active");
+
+		const successorId = randomUUID();
+		const successor = buildInput(
+			join(stateDir, "successor"),
+			successorId,
+			`loom-direct-${randomUUID().slice(0, 8)}`,
+			successorWorkspaceRoot,
+			SUCCESSOR_WORKER,
+		);
+		const result = await launch(
+			db,
+			{
+				workspace,
+				runId,
+				owner: args.owner,
+				threadId: "main",
+				epoch: lease.epoch,
+				nowMs: Date.now(),
+			},
+			successor,
+		);
+		const succCandidatePath = join(successorWorkspaceRoot, "candidate.txt");
+		const expectedSha = createHash("sha256")
+			.update(readFileSync(succCandidatePath))
+			.digest("hex");
+		const afterDomain = s.getDomain(db, domainId);
+		if (
+			result.failure !== null ||
+			!result.stopped ||
+			result.candidate?.sha256 !== expectedSha ||
+			!afterDomain ||
+			JSON.stringify(afterDomain.events) !==
+				JSON.stringify(beforeDomain.events) ||
+			!afterDomain.reconciliation ||
+			existsSync(dirtyCandidate) ||
+			Buffer.compare(readFileSync(dirtyHeartbeat), heartbeatBefore) !== 0
+		)
+			throw new Error("Restore verification failed");
+
+		console.log(
+			JSON.stringify({
+				restored: true,
+				epoch: lease.epoch,
+				successorStopped: result.stopped,
+				successorFailure: result.failure,
+				candidateShaOk: true,
+				originalEventsIntact: true,
+				dirtyWorkspaceIntact: true,
+			}),
+		);
+	} finally {
+		db.close();
+	}
+}
+
 if (CHILD) {
 	await runChild();
+	process.exit(0);
+}
+if (RESTORE_CHILD) {
+	await runRestoreChild();
 	process.exit(0);
 }
 
@@ -237,22 +416,7 @@ if (CHILD) {
 mkdirSync(stateDir, { mode: 0o700 });
 const domainId = randomUUID();
 const leaf = `loom-direct-${randomUUID().slice(0, 8)}`;
-const workspaceRoot = mkdtempSync(
-	join(process.env.LOOM_LAB_WORKSPACE_MOUNT!, "work-"),
-);
-const acl = Bun.spawnSync([
-	"/usr/bin/setfacl",
-	"-m",
-	`u:${workerUid}:rwx`,
-	workspaceRoot,
-]);
-if (acl.exitCode !== 0) throw new Error("Workspace ACL provisioning failed");
-const aclDefault = Bun.spawnSync(
-	["/usr/bin/setfacl", "-d", "-m", `u:${uid}:r--,m::r--`, workspaceRoot],
-	{ stdout: "pipe", stderr: "pipe" },
-);
-if (aclDefault.exitCode !== 0)
-	throw new Error("Default ACL provisioning failed");
+const workspaceRoot = provisionWorkspaceDir();
 
 const childLogPath = join(stateDir, "child.log");
 const childLogFile = openSync(childLogPath, "w");
@@ -324,7 +488,7 @@ try {
 		)
 			await Bun.sleep(25);
 		const removed = !existsSync(scopeDir) && !existsSync(leafDir);
-		const ok =
+		let ok =
 			recovered.stopped && recovered.failure === null && recorded && removed;
 		if (ok && checkRestoreFence) {
 			const workspace = `/fixture/crash-${runId}`;
@@ -402,6 +566,43 @@ try {
 					originalEvidencePreserved: true,
 				}),
 			);
+		} else if (ok && checkRestore) {
+			db.close();
+			const successorWorkspaceRoot = provisionWorkspaceDir();
+			const restoreChild = Bun.spawnSync(
+				[process.execPath, import.meta.path, "--restore-child"],
+				{
+					env: {
+						...Object.fromEntries(
+							required.map((name) => [name, process.env[name]]),
+						),
+						LOOM_LAB_LONG_RUN: "1",
+						LOOM_LAB_CGROUP_MANAGER: process.env.LOOM_LAB_CGROUP_MANAGER,
+						PATH: process.env.PATH,
+						HOME: process.env.HOME,
+						USER: username,
+						XDG_RUNTIME_DIR: process.env.XDG_RUNTIME_DIR,
+						DBUS_SESSION_BUS_ADDRESS: process.env.DBUS_SESSION_BUS_ADDRESS,
+						LOOM_CRASH_RUN_ID: runId,
+						LOOM_CRASH_DOMAIN_ID: domainId,
+						LOOM_CRASH_WORKSPACE: workspaceRoot,
+						LOOM_SUCCESSOR_WORKSPACE: successorWorkspaceRoot,
+					},
+					stdout: "pipe",
+					stderr: "pipe",
+					timeout: 300_000,
+				},
+			);
+			if (restoreChild.exitCode !== 0) {
+				throw new Error(
+					`Restore child failed (${restoreChild.exitCode}): ${restoreChild.stderr.toString()}`,
+				);
+			}
+			const restoreSummary = JSON.parse(
+				restoreChild.stdout.toString().trim().split("\n").at(-1) ?? "{}",
+			);
+			ok = ok && restoreSummary.restored === true;
+			console.log(JSON.stringify(restoreSummary));
 		}
 		console.log(
 			JSON.stringify({

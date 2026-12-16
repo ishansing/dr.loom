@@ -35,14 +35,20 @@ import {
 } from "./runner.ts";
 import {
 	admitDomain,
+	CGROUP_MOUNT,
+	commitDomainReconciliation,
+	type DirectReconcileInput,
 	type DomainLaunchInput,
 	type DomainRecord,
 	drawBudget,
 	type EffectDecision,
+	getAction,
 	getBudget,
 	getDomain,
+	isDomainAdmissionFenced,
 	listDomains,
 	recordDomainObservation,
+	recordFinish,
 	recordUsage,
 	type WriteContext,
 	writeGate,
@@ -126,7 +132,6 @@ export interface DirectBundleOptions {
 	cgroupManager?: "cgroupfs" | "systemd";
 }
 
-const CGROUP_MOUNT = "/sys/fs/cgroup";
 const CONTAINER_UID = 65532;
 
 function absolutePath(value: unknown, label: string): string {
@@ -599,7 +604,7 @@ export async function runDirectDomain(
 	try {
 		admitted = db
 			.transaction(() => {
-				if (listDomains(db).some((domain) => domain.unresolved))
+				if (listDomains(db).some((domain) => isDomainAdmissionFenced(domain)))
 					throw new DirectLaunchError("busy");
 				return admitDomain(
 					db,
@@ -1271,10 +1276,31 @@ export async function recoverDirectDomain(
 			empty = drained();
 		}
 		if (!empty) return refuse(domain, "cleanup");
-		const recorded = recordDomainObservation(db, domainId, {
-			kind: "unknown",
-			evidenceRef: `trace:direct-recovered-stopped:leaf:${m[1]}:${m[2]}`,
-		});
+		const evidenceRef = `trace:direct-recovered-stopped:leaf:${m[1]}:${m[2]}`;
+		const recorded = db
+			.transaction(() => {
+				const updated = recordDomainObservation(db, domainId, {
+					kind: "unknown",
+					evidenceRef,
+				});
+				const action = getAction(db, {
+					runId: domain.runId,
+					threadId: domain.threadId,
+					actionId: domainId,
+				});
+				if (action?.outcome === "pending") {
+					recordFinish(db, {
+						runId: domain.runId,
+						threadId: domain.threadId,
+						actionId: domainId,
+						actor: "system:supervisor",
+						outcome: "interrupted",
+						evidenceRef,
+					});
+				}
+				return updated;
+			})
+			.immediate();
 		return { domain: recorded, stopped: true, failure: null };
 	} catch {
 		return refuse(domain, "cleanup");
@@ -1283,4 +1309,20 @@ export async function recoverDirectDomain(
 			closeSync(fd);
 		} catch {}
 	}
+}
+
+export type DirectReconcileOptions = Omit<DirectReconcileInput, "domainId">;
+
+/**
+ * Trusted supervisor verification and human-approved reconciliation of an
+ * interrupted v2 direct domain (ADR-034). Confirms controller death,
+ * matches persisted started/recovered-stopped device+inode, requires
+ * absence of both leaf and scope, and records the disposition atomically.
+ */
+export function reconcileDirectDomain(
+	db: import("bun:sqlite").Database,
+	domainId: string,
+	options: DirectReconcileOptions,
+): DomainRecord {
+	return commitDomainReconciliation(db, { domainId, ...options });
 }

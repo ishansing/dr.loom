@@ -5779,6 +5779,27 @@ authority and evidence before a successful takeover can be implemented.
    both staging restore cases under the recorded lab pins. Record exact
    commands and sanitized outcomes before claiming restore qualification.
 
+**Implementation record (2026-12-16, `feat/p4-lab-restore`):** implemented schema
+v13 (`domain_reconciliations` + append-only triggers), `DomainReconciliation` /
+`reconcileDomain` / `isDomainAdmissionFenced` in `src/store.ts`,
+`reconcileDirectDomain` and interrupted launch finishing on `recoverDirectDomain`
+in `src/runner-direct.ts`, exports in `src/index.ts`, and `--restore` in
+`tests/evals/p4-long-run-crash.ts` (retaining `--restore-fence`).
+Portable gates passed after final code edits:
+- `bun run lint` — exit 0 (68 files checked, Biome).
+- `bun run check` — exit 0 (`tsc --noEmit`).
+- `bun test --coverage` — exit 0, 317 pass / 0 fail / 3600 assertions across
+  21 files (96.62% funcs / 92.99% lines vs 96.45% / 93.11% baseline;
+  `src/store.ts` 100% / 98.33%, `src/runner-direct.ts` 91.80% / 89.31%). Note:
+  four `/tmp` `setfacl` tests require non-sandboxed execution on this host.
+- `bun run drill` — exit 0 (17 offline evals); `bun tests/evals/p4-long-run-crash.ts --restore`
+  skipped cleanly without `LOOM_LAB_*` pins.
+- `bun audit` — exit 0 (no vulnerabilities across 14 packages).
+- `git diff --check` — exit 0.
+Remaining before restore qualification / PR sign-off: trusted secret scan
+(`gitleaks`/`trufflehog` unavailable on `PATH` here) and both staging VM
+rehearsals (`--restore` and `--restore-fence` under recorded `LOOM_LAB_*` pins).
+
 Packet 65 scopes the remaining full-driver repeat item: a
 12-domain sequential pilot (sampling + kill/recovery + restore
 rehearsal) with pass criteria, production-profile stress explicitly

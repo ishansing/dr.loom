@@ -3750,3 +3750,10 @@ cross-restart generation proof, separate append-only reconciliation with
 lease/kill semantics, and both pending action and outbox checks. The
 [activation packet](SPEC.md#offline-direct-lab-restore-activation--adr-034)
 records those conditions. This does not authorize deployment or a kill reset.
+
+**Implementation status — 2026-12-16:** Schema v13 (`domain_reconciliations`),
+`reconcileDomain` (`src/store.ts`), `reconcileDirectDomain` (`src/runner-direct.ts`),
+and the `--restore` rehearsal (`tests/evals/p4-long-run-crash.ts`) are
+implemented on `feat/p4-lab-restore` with portable gates green (317/317 tests).
+Restore qualification remains open pending the trusted secret scan and both
+staging VM runs (`--restore` and `--restore-fence`).

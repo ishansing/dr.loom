@@ -77,7 +77,7 @@ test("fixed v5 migrates atomically to v7 preserving registered run and immutable
 		);
 		const before = db.query("SELECT * FROM runs").all();
 		s.initSchema(db);
-		expect(db.query("PRAGMA user_version").get()).toEqual({ user_version: 12 });
+		expect(db.query("PRAGMA user_version").get()).toEqual({ user_version: 13 });
 		expect(db.query("SELECT * FROM runs").all()).toEqual(before);
 		expect(db.query("SELECT count(*) AS n FROM domains").get()).toEqual({
 			n: 0,
@@ -86,7 +86,7 @@ test("fixed v5 migrates atomically to v7 preserving registered run and immutable
 		expect(
 			db.query("SELECT version FROM schema_migrations ORDER BY version").all(),
 		).toEqual(
-			[2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((version) => ({ version })),
+			[2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13].map((version) => ({ version })),
 		);
 		expect(() => db.exec("DELETE FROM runs")).toThrow("append-only");
 	} finally {
@@ -282,7 +282,7 @@ test("migration fault rolls back all v6 DDL and history before a clean retry", (
 		);
 		db.exec("PRAGMA max_page_count=10000");
 		s.initSchema(db);
-		expect(db.query("PRAGMA user_version").get()).toEqual({ user_version: 12 });
+		expect(db.query("PRAGMA user_version").get()).toEqual({ user_version: 13 });
 	} finally {
 		db.close();
 	}
@@ -1056,7 +1056,7 @@ test("v6 fixture migrates to v7 preserving v1 domain rows and guards", () => {
 		);
 		const before = db.query("SELECT * FROM domains").all();
 		s.initSchema(db);
-		expect(db.query("PRAGMA user_version").get()).toEqual({ user_version: 12 });
+		expect(db.query("PRAGMA user_version").get()).toEqual({ user_version: 13 });
 		const after = db.query("SELECT * FROM domains").all() as Record<
 			string,
 			unknown

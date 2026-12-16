@@ -659,6 +659,30 @@ const cancellationsSql = `
   END;
 `;
 
+const reconciliationsSql = `
+  CREATE TABLE domain_reconciliations (
+    domain_id TEXT PRIMARY KEY NOT NULL REFERENCES domains(domain_id),
+    started_event_id INTEGER NOT NULL REFERENCES domain_events(id),
+    recovery_event_id INTEGER NOT NULL REFERENCES domain_events(id),
+    dev TEXT NOT NULL CHECK (length(dev) BETWEEN 1 AND 32 AND dev NOT GLOB '*[^0-9]*'),
+    ino TEXT NOT NULL CHECK (length(ino) BETWEEN 1 AND 32 AND ino NOT GLOB '*[^0-9]*'),
+    actor TEXT NOT NULL CHECK (actor LIKE 'human:%' AND length(trim(actor)) > 6),
+    evidence_ref TEXT NOT NULL,
+    successor_epoch INTEGER NOT NULL CHECK (typeof(successor_epoch) = 'integer' AND successor_epoch BETWEEN 2 AND 9007199254740991),
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+  );
+  CREATE TRIGGER domain_reconciliations_no_update BEFORE UPDATE ON domain_reconciliations BEGIN
+    SELECT RAISE(ABORT, 'domain history is append-only');
+  END;
+  CREATE TRIGGER domain_reconciliations_no_delete BEFORE DELETE ON domain_reconciliations BEGIN
+    SELECT RAISE(ABORT, 'domain history is append-only');
+  END;
+  CREATE TRIGGER domain_reconciliations_no_replace BEFORE INSERT ON domain_reconciliations
+  WHEN EXISTS (SELECT 1 FROM domain_reconciliations WHERE domain_id = NEW.domain_id) BEGIN
+    SELECT RAISE(ABORT, 'domain history is append-only');
+  END;
+`;
+
 function schemaSignature(db: Database): string {
 	return JSON.stringify(
 		db
@@ -704,6 +728,8 @@ const supportedSchemas = (() => {
 		db.exec(deadlinesSql);
 		const v11 = schemaSignature(db);
 		db.exec(cancellationsSql);
+		const v12 = schemaSignature(db);
+		db.exec(reconciliationsSql);
 		return {
 			empty,
 			legacy,
@@ -717,6 +743,7 @@ const supportedSchemas = (() => {
 			v9,
 			v10,
 			v11,
+			v12,
 			current: schemaSignature(db),
 		};
 	} finally {
@@ -739,6 +766,7 @@ function schemaKind(
 	| "v9"
 	| "v10"
 	| "v11"
+	| "v12"
 	| "current" {
 	const version = db
 		.query<{ user_version: number }, []>("PRAGMA user_version")
@@ -757,7 +785,8 @@ function schemaKind(
 		(version === 9 && signature === supportedSchemas.v9) ||
 		(version === 10 && signature === supportedSchemas.v10) ||
 		(version === 11 && signature === supportedSchemas.v11) ||
-		(version === 12 && signature === supportedSchemas.current)
+		(version === 12 && signature === supportedSchemas.v12) ||
+		(version === 13 && signature === supportedSchemas.current)
 	) {
 		const rows = db
 			.query<{ version: number; applied_at: string }, []>(
@@ -793,7 +822,9 @@ function schemaKind(
 												? "v10"
 												: version === 11
 													? "v11"
-													: "current";
+													: version === 12
+														? "v12"
+														: "current";
 	}
 	throw new Error("Unsupported Loom schema; database left unchanged");
 }
@@ -858,40 +889,40 @@ export function initSchema(db: Database): void {
 					`INSERT INTO schema_migrations (version, applied_at) VALUES (5, strftime('%Y-%m-%dT%H:%M:%fZ','now'));`,
 				);
 			}
-			if (!["v6", "v7", "v8", "v9", "v10", "v11"].includes(kind)) {
+			if (!["v6", "v7", "v8", "v9", "v10", "v11", "v12"].includes(kind)) {
 				db.exec(domainsSql);
 				db.exec(`INSERT INTO schema_migrations (version, applied_at)
         VALUES (6, strftime('%Y-%m-%dT%H:%M:%fZ','now'));`);
 			}
-			if (!["v7", "v8", "v9", "v10", "v11"].includes(kind)) {
+			if (!["v7", "v8", "v9", "v10", "v11", "v12"].includes(kind)) {
 				db.exec(domainsV2Sql);
 				db.exec(`
       INSERT INTO schema_migrations (version, applied_at)
       VALUES (7, strftime('%Y-%m-%dT%H:%M:%fZ','now'));
     `);
 			}
-			if (!["v8", "v9", "v10", "v11"].includes(kind)) {
+			if (!["v8", "v9", "v10", "v11", "v12"].includes(kind)) {
 				db.exec(memorySql);
 				db.exec(`
       INSERT INTO schema_migrations (version, applied_at)
       VALUES (8, strftime('%Y-%m-%dT%H:%M:%fZ','now'));
     `);
 			}
-			if (!["v9", "v10", "v11"].includes(kind)) {
+			if (!["v9", "v10", "v11", "v12"].includes(kind)) {
 				db.exec(tasksSql);
 				db.exec(`
       INSERT INTO schema_migrations (version, applied_at)
       VALUES (9, strftime('%Y-%m-%dT%H:%M:%fZ','now'));
     `);
 			}
-			if (kind !== "v10" && kind !== "v11") {
+			if (!["v10", "v11", "v12"].includes(kind)) {
 				db.exec(rolesSql);
 				db.exec(`
       INSERT INTO schema_migrations (version, applied_at)
       VALUES (10, strftime('%Y-%m-%dT%H:%M:%fZ','now'));
     `);
 			}
-			if (kind !== "v11") {
+			if (!["v11", "v12"].includes(kind)) {
 				db.exec(deadlinesSql);
 				db.exec(`
       INSERT INTO schema_migrations (version, applied_at)
@@ -899,11 +930,19 @@ export function initSchema(db: Database): void {
       PRAGMA user_version = 11;
     `);
 			}
-			db.exec(cancellationsSql);
-			db.exec(`
+			if (kind !== "v12") {
+				db.exec(cancellationsSql);
+				db.exec(`
       INSERT INTO schema_migrations (version, applied_at)
       VALUES (12, strftime('%Y-%m-%dT%H:%M:%fZ','now'));
       PRAGMA user_version = 12;
+    `);
+			}
+			db.exec(reconciliationsSql);
+			db.exec(`
+      INSERT INTO schema_migrations (version, applied_at)
+      VALUES (13, strftime('%Y-%m-%dT%H:%M:%fZ','now'));
+      PRAGMA user_version = 13;
     `);
 			const violations = db.query("PRAGMA foreign_key_check").all();
 			if (violations.length > 0)
@@ -3061,6 +3100,19 @@ function scopedKillOutbox(
 		.all(runId, runId);
 }
 
+function hasPendingActions(actions: readonly ActionAuditEntry[]): boolean {
+	return actions.some((action) => action.outcome === "pending");
+}
+
+function hasUnresolvedOutboxAttempts(outbox: readonly OutboxRecord[]): boolean {
+	return outbox.some((row) =>
+		row.attempts.some(
+			(attempt) =>
+				attempt.state === "dispatched" || attempt.state === "unknown",
+		),
+	);
+}
+
 export interface KillResetPlan {
 	scope: string;
 	latchEventId: number;
@@ -3162,13 +3214,8 @@ function buildKillResetPlan(db: Database, scope: string): KillResetPlan {
 		.digest("hex");
 	const blocked =
 		domains.some((domain) => domain.unresolved) ||
-		actions.some((action) => action.outcome === "pending") ||
-		outbox.some((row) =>
-			row.attempts.some(
-				(attempt) =>
-					attempt.state === "dispatched" || attempt.state === "unknown",
-			),
-		);
+		hasPendingActions(actions) ||
+		hasUnresolvedOutboxAttempts(outbox);
 	return {
 		scope,
 		latchEventId: latch.eventId,
@@ -3352,12 +3399,36 @@ interface DomainRow {
 	deadlineMs: number;
 	createdAt: string;
 }
+export interface DomainReconciliation {
+	domainId: string;
+	startedEventId: number;
+	recoveryEventId: number;
+	dev: string;
+	ino: string;
+	actor: string;
+	evidenceRef: string;
+	successorEpoch: number;
+	createdAt: string;
+}
+export interface ReconcileDomainInput {
+	domainId: string;
+	startedEventId: number;
+	recoveryEventId: number;
+	dev: string;
+	ino: string;
+	actor: string;
+	evidenceRef: string;
+	successorOwner: string;
+	successorEpoch: number;
+	nowMs?: number;
+}
 export interface DomainRecord extends Omit<DomainRow, "config"> {
 	config: DomainConfig;
 	profile: typeof OFFLINE_DOMAIN_PROFILE | DomainProfileV2;
 	events: DomainEvent[];
 	containerId: string | null;
 	unresolved: boolean;
+	reconciliation: DomainReconciliation | null;
 }
 const domainColumns = `domain_id AS domainId,run_id AS runId,thread_id AS threadId,workspace,owner,epoch,
  profile_version AS profileVersion,backend,artifact_digest AS artifactDigest,cgroup_leaf AS cgroupLeaf,policy_action_id AS policyActionId,endpoint,config,config_hash AS configHash,deadline_ms AS deadlineMs,created_at AS createdAt`;
@@ -3630,6 +3701,50 @@ function readDomain(db: Database, domainId: string): DomainRecord | null {
 	if (!events.length) throw new Error("Missing domain admission history");
 	if (events[0]!.evidenceRef !== `trace:domain-config:${row.configHash}`)
 		throw new Error("Invalid domain admission evidence");
+	const reconciliation =
+		db
+			.query<DomainReconciliation, [string]>(
+				`SELECT domain_id AS domainId, started_event_id AS startedEventId,
+         recovery_event_id AS recoveryEventId, dev, ino, actor,
+         evidence_ref AS evidenceRef, successor_epoch AS successorEpoch,
+         created_at AS createdAt
+         FROM domain_reconciliations WHERE domain_id=?`,
+			)
+			.get(domainId) ?? null;
+	if (reconciliation) {
+		if (row.profileVersion !== 2 || row.backend !== "crun")
+			throw new Error("Invalid domain reconciliation profile");
+		checkActor(reconciliation.actor);
+		if (!reconciliation.actor.startsWith("human:"))
+			throw new Error("Invalid domain reconciliation actor");
+		checkedEvidence(reconciliation.evidenceRef);
+		if (
+			!/^\d{1,32}$/.test(reconciliation.dev) ||
+			!/^\d{1,32}$/.test(reconciliation.ino) ||
+			!Number.isSafeInteger(reconciliation.successorEpoch) ||
+			reconciliation.successorEpoch <= row.epoch ||
+			!Number.isFinite(Date.parse(reconciliation.createdAt))
+		)
+			throw new Error("Invalid domain reconciliation metadata");
+		const startedEvent = events.find(
+			(e) => e.id === reconciliation.startedEventId,
+		);
+		const recoveryEvent = events.find(
+			(e) => e.id === reconciliation.recoveryEventId,
+		);
+		if (
+			!startedEvent ||
+			startedEvent.kind !== "started" ||
+			startedEvent.evidenceRef !==
+				`trace:direct-started:leaf:${reconciliation.dev}:${reconciliation.ino}` ||
+			!recoveryEvent ||
+			recoveryEvent.kind !== "unknown" ||
+			recoveryEvent.evidenceRef !==
+				`trace:direct-recovered-stopped:leaf:${reconciliation.dev}:${reconciliation.ino}` ||
+			recoveryEvent.id <= startedEvent.id
+		)
+			throw new Error("Invalid domain reconciliation binding");
+	}
 	return {
 		...row,
 		config,
@@ -3637,7 +3752,185 @@ function readDomain(db: Database, domainId: string): DomainRecord | null {
 		events,
 		containerId: events.find((e) => e.kind === "created")?.containerId ?? null,
 		unresolved: !["quiescent", "not-created"].includes(events.at(-1)!.kind),
+		reconciliation,
 	};
+}
+
+export function isDomainAdmissionFenced(domain: DomainRecord): boolean {
+	if (!domain.unresolved) return false;
+	if (!domain.reconciliation) return true;
+	return domain.events.at(-1)!.id !== domain.reconciliation.recoveryEventId;
+}
+
+function affectedWorkspaceRuns(db: Database, domain: DomainRecord): string[] {
+	const runs = new Set<string>([domain.runId]);
+	for (const row of db
+		.query<{ runId: string | null }, [string]>(
+			"SELECT run_id AS runId FROM leases WHERE workspace = ? AND run_id IS NOT NULL",
+		)
+		.all(domain.workspace)) {
+		if (row.runId) runs.add(row.runId);
+	}
+	for (const row of db
+		.query<{ runId: string }, [string]>(
+			"SELECT DISTINCT run_id AS runId FROM outbox WHERE workspace = ?",
+		)
+		.all(domain.workspace)) {
+		runs.add(row.runId);
+	}
+	for (const row of db
+		.query<{ runId: string }, [string]>(
+			"SELECT DISTINCT run_id AS runId FROM relay_cursors WHERE workspace = ?",
+		)
+		.all(domain.workspace)) {
+		runs.add(row.runId);
+	}
+	for (const other of listDomains(db)) {
+		if (
+			other.workspace === domain.workspace ||
+			domainRootsOverlap(
+				other.config.workspaceRoot,
+				domain.config.workspaceRoot,
+			)
+		) {
+			runs.add(other.runId);
+		}
+	}
+	return [...runs].sort();
+}
+
+/**
+ * Trusted-human disposition resolving only the domain cleanup fence for an
+ * already identity-verified stopped v2 direct domain (ADR-034). Keeps the
+ * last domain event `unknown` and preserves dirty workspace evidence.
+ */
+export function reconcileDomain(
+	db: Database,
+	args: ReconcileDomainInput,
+): DomainRecord {
+	checkFields(args, [
+		"domainId",
+		"startedEventId",
+		"recoveryEventId",
+		"dev",
+		"ino",
+		"actor",
+		"evidenceRef",
+		"successorOwner",
+		"successorEpoch",
+		"nowMs",
+	]);
+	checkKey({ runId: "domain", threadId: "domain", actionId: args.domainId });
+	if (
+		!Number.isSafeInteger(args.startedEventId) ||
+		args.startedEventId <= 0 ||
+		!Number.isSafeInteger(args.recoveryEventId) ||
+		args.recoveryEventId <= args.startedEventId
+	)
+		throw new Error("Invalid domain reconciliation event binding");
+	if (
+		typeof args.dev !== "string" ||
+		typeof args.ino !== "string" ||
+		!/^\d{1,32}$/.test(args.dev) ||
+		!/^\d{1,32}$/.test(args.ino)
+	)
+		throw new Error("Invalid domain reconciliation leaf identity");
+	checkActor(args.actor);
+	if (!args.actor.startsWith("human:"))
+		throw new Error("Trusted human reconciliation required");
+	const evidenceRef = checkedEvidence(args.evidenceRef);
+	if (!evidenceRef) throw new Error("Invalid evidence reference");
+	checkScope(args.successorOwner);
+	checkEpoch(args.successorEpoch);
+	const now = checkedTime(args.nowMs === undefined ? Date.now() : args.nowMs);
+	return db
+		.transaction(() => {
+			const domain = readDomain(db, args.domainId);
+			if (!domain) throw new Error("No such domain");
+			if (domain.profileVersion !== 2 || domain.backend !== "crun")
+				throw new Error("Domain reconciliation requires profile v2 crun");
+			if (!domain.unresolved) throw new Error("Domain is already resolved");
+			const started = domain.events.find(
+				(e) =>
+					e.id === args.startedEventId &&
+					e.kind === "started" &&
+					e.evidenceRef === `trace:direct-started:leaf:${args.dev}:${args.ino}`,
+			);
+			const last = domain.events.at(-1)!;
+			if (
+				!started ||
+				last.id !== args.recoveryEventId ||
+				last.kind !== "unknown" ||
+				last.evidenceRef !==
+					`trace:direct-recovered-stopped:leaf:${args.dev}:${args.ino}`
+			)
+				throw new Error("Stale or mismatched domain recovery proof");
+			if (domain.reconciliation) {
+				const existing = domain.reconciliation;
+				if (
+					existing.startedEventId !== args.startedEventId ||
+					existing.recoveryEventId !== args.recoveryEventId ||
+					existing.dev !== args.dev ||
+					existing.ino !== args.ino ||
+					existing.actor !== args.actor ||
+					existing.evidenceRef !== evidenceRef ||
+					existing.successorEpoch !== args.successorEpoch
+				)
+					throw new Error("Conflicting domain reconciliation");
+			}
+			const lease = readLease(db, domain.workspace);
+			if (
+				!lease ||
+				lease.runId !== domain.runId ||
+				lease.owner !== args.successorOwner ||
+				lease.epoch !== args.successorEpoch ||
+				lease.epoch <= domain.epoch ||
+				lease.expiresAt <= now
+			)
+				throw new Error(
+					"Domain reconciliation denied: invalid or expired successor lease",
+				);
+			const affectedRuns = affectedWorkspaceRuns(db, domain);
+			if (affectedRuns.some((runId) => isKilled(db, runId)))
+				throw new Error("Domain reconciliation denied: kill is engaged");
+			for (const runId of affectedRuns) {
+				if (hasPendingActions(scopedKillActions(db, runId)))
+					throw new Error(
+						"Domain reconciliation denied: pending actions remain",
+					);
+				const outbox = scopedKillOutbox(db, runId).map((row) =>
+					requireOutbox(db, row.intentId),
+				);
+				if (hasUnresolvedOutboxAttempts(outbox))
+					throw new Error(
+						"Domain reconciliation denied: unresolved outbox attempts remain",
+					);
+			}
+			if (domain.reconciliation) return domain;
+			const inserted = db
+				.query(
+					`INSERT INTO domain_reconciliations
+           (domain_id, started_event_id, recovery_event_id, dev, ino, actor, evidence_ref, successor_epoch)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+				)
+				.run(
+					domain.domainId,
+					args.startedEventId,
+					args.recoveryEventId,
+					args.dev,
+					args.ino,
+					args.actor,
+					evidenceRef,
+					args.successorEpoch,
+				);
+			if (inserted.changes !== 1)
+				throw new Error("Failed to persist domain reconciliation");
+			const updated = readDomain(db, domain.domainId);
+			if (!updated?.reconciliation)
+				throw new Error("Failed to persist domain reconciliation");
+			return updated;
+		})
+		.immediate();
 }
 
 /** Trusted host metadata, not proof of Docker preflight or a reusable execution grant. */
@@ -3700,8 +3993,14 @@ export function admitDomain(
 			if (
 				listDomains(db).some(
 					(d) =>
-						d.unresolved &&
-						(d.workspace === context.workspace ||
+						(isDomainAdmissionFenced(d) &&
+							(d.workspace === context.workspace ||
+								domainRootsOverlap(
+									d.config.workspaceRoot,
+									input.config.workspaceRoot,
+								))) ||
+						(d.unresolved &&
+							d.reconciliation !== null &&
 							domainRootsOverlap(
 								d.config.workspaceRoot,
 								input.config.workspaceRoot,
@@ -3851,7 +4150,8 @@ export interface DomainAudit {
 
 /** Read-only startup audit: unresolved inventory projection, no writes or dispatch. */
 export function auditUnresolvedDomains(db: Database): DomainAudit {
-	const domains = listDomains(db)
+	const all = listDomains(db);
+	const domains = all
 		.filter((domain) => domain.unresolved)
 		.map((domain) => ({
 			domainId: domain.domainId,
@@ -3861,7 +4161,7 @@ export function auditUnresolvedDomains(db: Database): DomainAudit {
 			lastKind: domain.events.at(-1)!.kind,
 			deadlineMs: domain.deadlineMs,
 		}));
-	return { domains, fenced: domains.length > 0 };
+	return { domains, fenced: all.some(isDomainAdmissionFenced) };
 }
 
 /** Observations from a trusted supervisor remain recordable after kill/lease loss. */

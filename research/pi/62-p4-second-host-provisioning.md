@@ -1,8 +1,10 @@
 # P4 — Second-host provisioning packet (Proxmox VM)
 
-**Status:** decision recorded 2026-12-14 (owner); VM provisioning
-pending owner creation on the Proxmox server. Qualification runs
-(agent-executed) start once SSH access from this workstation works.
+**Status:** provisioned and qualified 2026-12-14/16 (owner-created
+Ubuntu 24.04 VM on the separate Proxmox server; agent-executed
+qualification evidence recorded in SPEC.md second-host entries and
+decisions.md ADR-033). This packet is the provisioning/qualification
+record, not a pending plan.
 
 ## Decision
 

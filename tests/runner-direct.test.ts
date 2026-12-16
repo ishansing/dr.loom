@@ -161,6 +161,30 @@ test("bundle builder emits exact OCI config for an admitted v2 domain", () => {
 	}
 });
 
+test("bundle builder emits slice cgroupsPath for the systemd cgroup manager", () => {
+	const db = ready();
+	try {
+		const domain = s.admitDomain(db, ctx, v2Input, policy).domain!;
+		const cfg = buildDirectBundleConfig(domain, {
+			...options,
+			cgroupManager: "systemd",
+		}) as Record<string, any>;
+		// systemd-manager crun derives the transient scope from the
+		// parent slice name (Ubuntu hosts where cgroupfs procs writes
+		// to a user-created leaf are denied).
+		expect(cfg.linux.cgroupsPath).toBe("app.slice:loom-direct-leaf");
+		expect(() =>
+			buildDirectBundleConfig(domain, {
+				...options,
+				cgroupManager: "systemd",
+				cgroupParent: "/sys/fs/cgroup/user.slice/user-1000.slice/app",
+			}),
+		).toThrow();
+	} finally {
+		db.close();
+	}
+});
+
 test("bundle builder rejects v1 domains and invalid options", () => {
 	const db = ready();
 	try {
@@ -589,6 +613,54 @@ function directFixture() {
 			db.close();
 		}
 	};
+	const runSystemd = async () => {
+		const { db, realCtx } = readyReal();
+		let capturedArgv: string[] = [];
+		let capturedEnv: Record<string, string> = {};
+		const inner = fakeSpawn("happy");
+		const systemdParent = join(cgroupParent, "app.slice");
+		mkdirSync(systemdParent, { recursive: true });
+		try {
+			const result = await runDirectDomain(db, realCtx, input, policy, {
+				artifactRootfs,
+				cgroupParent: systemdParent,
+				seccompProfile: seccomp,
+				seccompSha256: canonicalJsonSha256(seccomp),
+				hostUid: 1000,
+				subuidBase: 100000,
+				stateRoot,
+				spawnProcess: (argv, init) => {
+					capturedArgv = [...argv];
+					capturedEnv = { ...init.env };
+					// Pre-create candidate leaf/scope dirs so anchoring succeeds
+					// regardless of naming path; argv/env carry the assertions.
+					for (const name of [
+						"loom-direct-leaf",
+						"loom-direct-leaf.scope",
+						"app.slice.scope",
+					]) {
+						const dir = join(systemdParent, name);
+						mkdirSync(dir, { recursive: true });
+						writeFileSync(
+							join(dir, "cgroup.events"),
+							"populated 0\nfrozen 0\n",
+						);
+						writeFileSync(join(dir, "cgroup.kill"), "");
+					}
+					return inner();
+				},
+				timeouts: {
+					readyTimeoutMs: 1500,
+					stopGraceMs: 800,
+					leafEmptyTimeoutMs: 400,
+				},
+				cgroupManager: "systemd",
+			});
+			return { result, capturedArgv, capturedEnv };
+		} finally {
+			db.close();
+		}
+	};
 	const cleanup = () => rmSync(base, { recursive: true, force: true });
 	return {
 		base,
@@ -600,6 +672,7 @@ function directFixture() {
 		runTimed,
 		runTimedCorrupt,
 		runGateway,
+		runSystemd,
 		cleanup,
 		spawnState,
 	};
@@ -656,6 +729,69 @@ test("direct gateway channel: deadline aborts and drains the in-flight call befo
 		f.cleanup();
 	}
 }, 30_000);
+
+test("direct systemd cgroup manager: spawn argv/env and scope anchoring", async () => {
+	const f = directFixture();
+	try {
+		const { result, capturedArgv, capturedEnv } = await f.runSystemd();
+		expect(result.failure).toBeNull();
+		expect(result.candidate).not.toBeNull();
+		expect(capturedArgv).toContain("--cgroup-manager=systemd");
+		expect(capturedEnv.XDG_RUNTIME_DIR).toBe("/run/user/1000");
+		expect(capturedEnv.DBUS_SESSION_BUS_ADDRESS).toBe(
+			"unix:path=/run/user/1000/bus",
+		);
+	} finally {
+		f.cleanup();
+	}
+});
+
+test("direct systemd mode rejects a non-slice cgroup parent in preflight", async () => {
+	const f = directFixture();
+	try {
+		await expect(
+			f.run("happy", {
+				cgroupManager: "systemd",
+				cgroupParent: join(f.base, "sysfs"),
+			}),
+		).rejects.toThrow("preflight");
+	} finally {
+		f.cleanup();
+	}
+});
+
+test("direct recovery falls back to the systemd scope generation", async () => {
+	const f = directFixture();
+	const { result, dbPath } = await f.runPersistent("happy");
+	const leaf = join(f.base, "sysfs/loom-direct-leaf");
+	const scope = join(f.base, "sysfs/loom-direct-leaf.scope");
+	renameSync(leaf, scope);
+	writeFileSync(join(scope, "cgroup.events"), "populated 1\nfrozen 0\n");
+	writeFileSync(join(scope, "cgroup.kill"), "");
+	const watcher = setInterval(() => {
+		try {
+			if (readFileSync(join(scope, "cgroup.kill"), "utf8").trim() === "1") {
+				writeFileSync(join(scope, "cgroup.events"), "populated 0\nfrozen 0\n");
+				clearInterval(watcher);
+			}
+		} catch {}
+	}, 20);
+	const db = s.openDb(dbPath);
+	try {
+		const recovered = await recoverDirectDomain(db, result.domain!.domainId, {
+			cgroupParent: join(f.base, "sysfs"),
+			allowFakeParent: true,
+			timeoutMs: 2000,
+			controllerGone: true,
+		});
+		expect(recovered.stopped).toBe(true);
+		expect(recovered.failure).toBeNull();
+	} finally {
+		clearInterval(watcher);
+		db.close();
+	}
+	f.cleanup();
+});
 
 test("direct driver happy path: candidate, stopped, unqualified unknown recorded", async () => {
 	const f = directFixture();

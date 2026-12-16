@@ -177,6 +177,9 @@ while (true) {
 				stateRoot: join(state, "driver-state"),
 				workspaceMount,
 				workspaceImage,
+				...(process.env.LOOM_LAB_CGROUP_MANAGER === "systemd"
+					? { cgroupManager: "systemd" as const }
+					: {}),
 			},
 		);
 	} catch (error) {

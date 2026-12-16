@@ -5631,6 +5631,104 @@ runId); `gateway reconcile` also verifies intent kind
 (`fixture:gateway-call`) and surfaces `Conflicting terminal
 observation` instead of the generic fallback.
 
+#### Second-host decision — Proxmox VM (2026-12-14)
+
+Owner decision: the P4 second host is a long-lived Ubuntu 24.04 VM
+on the separate Proxmox server (direct LAN SSH, keypair generated on
+this workstation with the private key staying here), doubling as the
+P4 staging target. Provisioning packet + acceptance criteria +
+agent qualification checklist: `research/pi/62-p4-second-host-
+provisioning.md`. VM creation is owner-executed; qualification runs
+agent-executed over SSH once access verifies. No provider effect
+authorized by the decision itself.
+
+#### Second-host qualification — Proxmox VM (2026-12-14)
+
+Executed per packet 62 on the owner-provisioned VM (direct LAN SSH,
+dedicated keypair; no IPs/usernames/credentials recorded here).
+Inventory: Ubuntu 24.04.5 LTS, kernel 6.8.0-155-generic, 4 vCPU,
+7.8 GiB RAM, 12 GiB root disk (8.1 GiB free at inventory — capacity
+watched throughout), systemd 255; subordinate uid/gid ranges
+100000:65536 already present. Provisioning: unprivileged user
+namespaces initially denied by Ubuntu's
+`kernel.apparmor_restrict_unprivileged_userns=1`; applied the
+packet-documented fallback (`/etc/sysctl.d/99-loom-userns.conf` = 0,
+single-purpose host — residual risk recorded, scoped-profile
+alternative deferred), after which userns creation passes. Linger
+enabled. Packages: Docker CE 29.10.2 + rootless extras (rootless
+daemon running, user service enabled, socket verified), crun 1.31
+official binary (SHA-256 `8cacae17…` verified via release digest),
+acl/uidmap/dbus. Persistent ext4 workspace: 2 GiB loop image +
+fstab entry (backup kept) mounting `/mnt/loom-workspace`, marker
+file written/read back. Pins: seccomp regeneration reproduced both
+hashes exactly (adapted `ecae3b49…`, minimized `4d3230dc…`); rootfs
+rebuild initially differed only by the host CA bundle the builder
+copies in (VM Ubuntu bundle vs primary-host bundle) — copying the
+pinned bundle over reproduced manifest `9f233466…` exactly, proving
+content portability (builder caveat recorded: cross-host reproduction
+needs the pinned bundle file; a builder fix to fetch a pinned bundle
+is a candidate follow-up). Portable gates on the VM: lint/typecheck/
+audit clean, drill passes; two cross-process snapshot tests exceeded
+Bun's 5 s default under VM disk contention and now carry explicit
+60 s budgets. **Blocker found:** Bun 1.4.4 aborts executing JS on
+CPUs without AVX2 (`no_avx2` feature panic; in-domain worker died
+~12 ms after start, chroot repro). The VM was created with the
+default qemu64 CPU (no AVX2 flags); fix is hypervisor-side CPU type
+`host` + restart, after which qualification resumes. Resumed:
+Ubuntu HWE kernel 7.0.0-44 (AVX2 present), linger/workspace/rootless
+Docker all persisted across the CPU-change reboot and a user-manager
+restart; VM `/tmp` is tmpfs (wiped at reboot), so artifacts were
+rebuilt under persistent home paths (manifest again `9f233466…`
+after pinned CA copy). Cgroupfs leaf writes are denied on Ubuntu
+systemd 255 even with `Delegate=yes` (kernel 6.8 and 7.0 alike;
+Arch host1 unaffected) — the driver gained an opt-in systemd
+cgroup-manager mode (slice `cgroupsPath`, `<slice>.scope` anchoring,
+recovery fallback, D-Bus env) under which the headless greenfield
+workload passes (candidate UID/GID 165531, full event sequence) and
+the crun channel smoke passes. Docker preflight pins daemon 29.9.2
+exactly; VM Docker CE was downgraded 29.10.2 → 29.9.2 and held
+(rootless daemon verified). Docker channel smoke passes (40 tokens,
+artifact ACL `user:165531:r--` verified, worker read cross-UID).
+Full suite on the VM: 309 pass (incl. the 60 s snapshot budgets);
+drill passes. Fresh scan on the VM-built rootfs with a newer DB
+(`7f6115ba…`, NextUpdate 2026-12-15T13:06:27Z): 207 findings,
+0 fixable, same 9 named exceptions (scan JSON `259dccf0…`).
+Repeat evidence same day: full Docker lab suite
+(`tests/evals/runner-domain.ts`, 19 tests incl. fault modes) passes
+on the VM (592 expects, identical count to host1), and the headless
+greenfield workload repeats green twice more (three consecutive
+passes total on this host, candidate UID/GID 165531 each time).
+Storage expansion (2026-12-16): owner attached a 50 GB disk
+(`/dev/sdb`); partitioned GPT + ext4 (`loom-data`), fstab-persisted
+mount at `/mnt/loom-data` (49G, 42G+ free after relocations below).
+Root disk is only 12G — the data disk now carries the heavy state.
+Relocations: workspace loop image moved to the data disk (fstab
+updated, marker verified after remount); lab artifacts
+(rootfs/cache, seccomp, trivy, scan caches) moved under
+`/mnt/loom-data/loom-lab` with `~/loom-lab` as a symlink back —
+note lab env paths must use REAL paths, not the symlink, because
+`canonical()` requires realpath == path (both lab smokes re-verified
+green post-move); rootless Docker data-root moved via root
+`cp -a` (3248 files verified identical; user `mv` cannot read
+overlayfs snapshot files owned by mapped UIDs) + symlink, daemon
+29.9.2 restarted with images intact. Root disk free recovered
+3.8G → 6.3G at move completion.
+Scan refresh (2026-12-16, on the VM): fresh Trivy DB `67f73478…`
+(NextUpdate 2026-12-17T01:11:48Z) rescanned the pinned rootfs:
+215 findings (CRITICAL 1, HIGH 9, MEDIUM 94, LOW 89, UNKNOWN 22),
+**2 fixable — both UNKNOWN severity** (`CVE-2026-150246` in
+`login`/`passwd`), so Decision 1's zero-fixable-CRITICAL/HIGH bar
+still passes; one new unfixed HIGH joins the named exceptions
+(`CVE-2026-91094` in `dpkg`) against manifest `9f233466…`. Scan
+JSON SHA-256 `37b1269e…`. Fixing the login/passwd item requires a
+rootfs rebuild (apt upgrade) and re-pin — deferred to the next
+rebuild cycle, recorded here so it is not lost. Capacity after
+relocations: root disk 6.3G free, data disk 42G free (scan caches
+and Docker data grow here first). Next scan refresh due at the new
+DB NextUpdate (2026-12-17T01:11:48Z); lab artifact paths on this
+host must use real `/mnt/loom-data/...` paths (symlinked
+`~/loom-lab` fails `canonical()` checks).
+
 #### Domain→supervisor gateway channel execution — 2026-12-14
 
 Implemented per the packet above (direct profile; Docker launch path

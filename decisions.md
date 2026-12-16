@@ -2998,6 +2998,14 @@ linger/second-host provisioning move to the P4 entry gate. No provider,
 egress, or headless authorization granted. G3 closure recording follows
 re-review of the amended revision.
 
+**Scan refresh 2026-12-16:** DB `67f73478…` (NextUpdate
+2026-12-17T01:11:48Z), 215 findings; 2 fixable, both UNKNOWN severity
+(`CVE-2026-150246` login/passwd) — Decision 1 blocks only fixable
+CRITICAL/HIGH, so reliance continues under unchanged policy. One new
+unfixed HIGH named exception joins the manifest `9f233466…` list:
+`CVE-2026-91094` (dpkg). Mechanical extension under unchanged
+Decision 1 policy. Review date 2027-01-11 unchanged.
+
 **Scan refresh 2026-12-14:** DB `364d7b6c…` (NextUpdate
 2026-12-15T01:16:37Z), 207 findings, 0 fixable, same 9 named exceptions;
 mechanical extension under unchanged Decision 1 policy. Review date
@@ -3556,6 +3564,30 @@ run and `loom gateway reconcile` (human actor) exposes the existing
 reconciliation API; credential env files with group/world permission
 bits are refused. Hardcoded fixture allowance values in the CLI remain
 an accepted limitation until a second provider/model is recorded.
+**Second-host decision (owner, 2026-12-14):** the P4 second host is a
+long-lived Ubuntu 24.04 VM on the separate Proxmox server (direct LAN
+SSH, dedicated workstation-held keypair), doubling as the P4 staging
+target; provisioning packet and acceptance criteria in
+`research/pi/62-p4-second-host-provisioning.md`. The gate item is met
+only when the packet's qualification criteria are evidenced on the
+target; VM creation is owner-executed and qualification agent-run.
+**Qualification executed 2026-12-14:** headless greenfield workload,
+crun + Docker channel smokes (fake transport), full gates (309 tests,
+drill), fresh scan, and reboot persistence all pass on the VM
+(Ubuntu 24.04, HWE kernel 7.0, crun systemd cgroup manager required,
+Docker CE pinned 29.9.2). The linger/second-host P4 entry item is
+evidenced; provider-backed alpha still requires the remaining P4
+entry items (repeated real-cost goldens, rows 4–5 remainders,
+full-driver repeats) and a live allowance.
+**Hardening follow-ups acknowledged (PR #36 review, 2026-12-14):**
+the VM's passwordless sudo should be tightened now that
+qualification provisioning is complete; the system-wide
+`kernel.apparmor_restrict_unprivileged_userns=0` fallback should give
+way to a scoped AppArmor profile for the runtime binaries; rootfs
+rebuild reproducibility should stop depending on the host CA bundle
+copy and the live apt snapshot (pinned bundle + snapshot) at the next
+rebuild, which is also when the fixable UNKNOWN `login`/`passwd`
+item gets fixed by the upgrade itself.
 Implementation notes carried forward: (1) concurrent gateway calls sharing
 one run's cost-tokens budget must track in-flight reserved estimates
 (`used + inFlightReserved + estimate <= limit`), not `budgets.used` alone;

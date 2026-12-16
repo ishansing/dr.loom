@@ -5652,10 +5652,132 @@ cgroup sampling (user-slice path) before/after shows pids flat at
 leak accumulation); no leftover scopes in `app.slice` afterward.
 First pilot attempt was sample-blind (root cgroup path ENOENT on
 Ubuntu) — harness fixed to try the user-slice path and re-run
-clean. Kill/recovery and restore-rehearsal cells of packet 65
-remain separate future harnesses.
+clean. The integrated fault cell and restore rehearsal remain open.
+
+#### Standalone supervisor-crash cell — 2026-12-16
+
+- **Objective and scope:** Test the full driver's stop-only recovery after
+  supervisor SIGKILL. This is the standalone prerequisite for packet 65's
+  integrated fault cell; it does not exercise successor takeover.
+- **Environment:** Host1 with cgroupfs, using the snapshot-pinned rootfs
+  `0cdf75fbd551cde9c3476ffee0caea695e6d6ce472fbb7a076097ada51f23dbd`
+  and the recorded minimized seccomp profile. The second host ran the same
+  pinned artifacts with systemd cgroups, Bun 1.4.4 and crun 1.31.
+  Key-only SSH succeeded via the owner-approved staging account.
+- **Architecture:** `tests/evals/p4-long-run-crash.ts` uses per-run state and
+  a synthetic worker that keeps heartbeating after supervisor stdin closes.
+  The parent holds a cgroup fd, proves it stays populated across SIGKILL,
+  then requires recovery evidence for that same device/inode and disappearance
+  of the path. A missing cgroup or recovery refusal fails the cell.
+- **Verification:** Three consecutive host1 runs exited 0: supervisor exit
+  137, recovery returned stopped, identity-matched `unknown` observation
+  persisted, and the cgroup disappeared. The pre-fix harness reproduced
+  `cleanup` refusal after the worker exited on stdin EOF. Ungated invocation
+  skipped as intended. On the second host, the harness from `4a2fbde` passed
+  **three consecutive runs** with the same exit, recovery, observation and
+  removal results. See the integrated fault run below; restore remains open.
+- **Security and observability:** Child receives only explicit lab/runtime
+  environment values. No provider calls. Raw logs and SQLite evidence stay
+  in private per-run lab state. Trusted secret scanner was unavailable.
+- **Blast radius and rollback:** Lab harness only; production runner and
+  recovery behavior are unchanged. Reverting the harness removes the entry point.
+- **Commands and results:** `bun run lint`, `bun run check`, `bun test
+  --coverage`, `bun run drill`, `bun audit`, and `git diff --check` passed
+  locally; 312 tests, 96.45% function / 92.94% line coverage (equal to the
+  branch baseline), and 14 audited dependencies. Run `bun
+  tests/evals/p4-long-run-crash.ts` with the required `LOOM_LAB_*` pins and
+  `LOOM_LAB_CGROUP_MANAGER=systemd` for the second-host cell.
+
+#### Integrated long-run fault cell
+
+- **Scope:** Opt in to replacing the midpoint greenfield run with the
+  supervisor-crash cell; preserve the normal pilot by default.
+- **Environment:** Same pinned offline driver artifacts and dedicated lab state.
+- **Files:** `tests/evals/p4-long-run-pilot.ts` dispatches the existing harnesses
+  sequentially and reports the lane and outcome for each run.
+- **Verification:** Check default, ungated, and integrated invocations.
+  The full integrated run must complete all 12 lanes, including a greenfield
+  run after recovery. Restore takeover remains a separate rehearsal.
+- **Security and observability:** No provider calls. Record only sanitized
+  counts and sampling results; a failed fault lane must stop the pilot.
+- **Blast radius and rollback:** Eval only; omit `--with-crash` for the
+  original greenfield-only pilot.
+- **Commands:** `bun run lint`, `bun run check`, `git diff --check`, and
+  `bun tests/evals/p4-long-run-pilot.ts --with-crash` with the lab pins.
+- **Results:** The VM passed 12/12 lanes (11 greenfield, one crash/recovery
+  at lane 7), including all five successor greenfield lanes. Memory delta
+  was +741,376 bytes; PIDs stayed at 60. Default-mode smoke passed 1/1,
+  and the ungated invocation skipped. Lint, typecheck and diff check passed.
 
 #### Long-run repeats packet — 2026-12-16
+
+**Lab restore fence rehearsal:** `tests/evals/p4-long-run-crash.ts`
+accepts `--restore-fence` on the pinned offline lab profile. After
+identity-qualified stop-only recovery, a fresh operator acquires the
+same workspace at epoch 2 and attempts a new domain in the same ledger.
+Require denial before lease handoff, then admission refusal after handoff,
+no successor record or candidate, and unchanged old domain evidence.
+The unresolved-domain fence is independent of the workspace lease.
+Successful restore remains blocked pending an approved reconciliation
+contract; this rehearsal dispatches no external effects.
+Rollback: omit `--restore-fence`.
+Gates: lint, typecheck, coverage, drill, audit, diff check and gated
+`bun tests/evals/p4-long-run-crash.ts --restore-fence` on the staging VM.
+Staging passed the refusal check 3/3 and the default crash cell 1/1.
+Lint, typecheck, 312 tests with coverage, drill, dependency audit and
+diff check passed. The repository owner must approve the reconciliation
+authority and evidence before a successful takeover can be implemented.
+
+#### Offline direct-lab restore activation — ADR-034
+
+1. **Objective and scope.** The human review approved Option 2 subject to
+   this packet. Rehearse same-ledger restore for the offline direct profile
+   (`crun`, profile version 2). Reconciliation neither clears kill nor
+   retries, adopts, or completes the interrupted domain or its effects.
+2. **Environment.** Use the recorded rootfs and seccomp pins, the staging
+   systemd cgroup manager and private SQLite/ext4 lab state. No provider,
+   deployment, or G4 backup/restore qualification.
+3. **Architecture and files.** Add an append-only `domain_reconciliations`
+   table in `src/store.ts`, unique per domain, binding the domain, started and
+   recovery event IDs, device/inode, approving human and successor lease epoch.
+   Verify and record through a trusted supervisor operation in
+   `src/runner-direct.ts`. Keep the last domain event `unknown`; expose the
+   disposition separately and let it resolve only the domain cleanup fence.
+   Preserve the dirty workspace as evidence. The fresh domain uses a new ID
+   and a fresh empty ext4 directory for the same logical workspace and run;
+   normal preflight and admission still apply.
+4. **Test matrix.** In store/runner tests cover legacy records, mismatched or
+   stale proof, recreated paths, expired or replaced leases, competing
+   dispositions, active kill, pending actions and unresolved outbox attempts.
+   Extend `tests/evals/p4-long-run-crash.ts` to rehearse supervisor death,
+   stop-only recovery, fresh process/database reopen, human disposition,
+   and a verified successor candidate with original events and workspace
+   files intact. Retain `--restore-fence` as the unapproved negative case.
+5. **Security and observability.** On restart, match the persisted started
+   and recovered-stopped device/inode from trusted events for the exact domain.
+   Require controller-death evidence from the trusted supervisor and absence
+   of both leaf and scope; if either exists, leave the fence in place and
+   require fresh identity-qualified stop-only recovery before retry. Absence
+   alone, a replaced generation, or an inspection error cannot establish proof.
+   In one immediate transaction recheck the approved event IDs, live successor
+   lease for the same run/workspace (strictly higher epoch), kill state and
+   absence of conflicting disposition. Reject pending actions and unresolved
+   outbox attempts (`dispatched` or `unknown`) across the full interrupted run
+   and other runs bound to the affected workspace; include unscoped effects
+   within those runs. Use the same pending predicates as `buildKillResetPlan`.
+   Refuse under any applicable active kill; reset stays separately authorized,
+   includes reconciliation in its snapshot, and still refuses unresolved
+   domains or effects. An active kill plus unresolved domain therefore stays
+   blocked pending a separately approved recovery policy.
+6. **Blast radius and rollback.** Additive local migration and lab-only
+   authority. Existing rows without disposition remain fenced. Disable the
+   operation on rollback and preserve the append-only evidence; do not
+   downgrade the schema destructively.
+7. **Definition of done.** Run `bun run lint`, `bun run check`,
+   `bun test --coverage` against the portable baseline, `bun run drill`,
+   `bun audit`, the required trusted secret scan, `git diff --check`, and
+   both staging restore cases under the recorded lab pins. Record exact
+   commands and sanitized outcomes before claiming restore qualification.
 
 Packet 65 scopes the remaining full-driver repeat item: a
 12-domain sequential pilot (sampling + kill/recovery + restore

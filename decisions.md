@@ -3706,3 +3706,47 @@ credentials, no allowance consumed.
 allowance recording in decisions, and repeated goldens with real
 costs/durations before any provider-backed alpha claim. Linger/second-host
 provisioning remains a parallel P4 entry item, not conflated with egress.
+
+## [ADR-034] - 2026-12-16 (P4 lab restore authority)
+
+**Title:** Require explicit reconciliation before successor admission.
+
+**Status:** Proposed; repository owner decision pending.
+
+**Context & Problem Statement:** The staging `--restore-fence` rehearsal
+passed 3/3. Stop-only recovery recorded `unknown` for the exact cgroup
+generation. A fresh workspace lease at epoch 2 still could not admit a
+successor in the same ledger. The controller crash leaves execution and
+effect outcomes distinct from process drain.
+
+**Options Evaluated:**
+
+1. Keep the fence and stop-only contract. This preserves current behavior
+   but leaves same-ledger restore unavailable.
+2. Add an explicit, per-domain reconciliation operation on the trusted
+   supervisor side. This gives operators a supported restore path at the
+   cost of a new authority and evidence contract. Automatically clearing the
+   fence on stop or lease handoff is incompatible with the existing contract.
+
+**Decision & Rationale:** Recommend option 2 for the offline direct lab
+first. An authorized human operator approves the exact domain and recorded
+generation; a trusted verifier must bind controller-death and anchored
+drain proof to that generation and establish that no unresolved effects
+remain. A missing path, lease takeover, worker output, or an `unknown`
+event alone is insufficient. Record the disposition append-only and recheck
+the current binding and evidence when committing it. Reconciliation does
+not launch, replay, adopt, or complete the old run. A separate launch must
+still pass normal admission under the successor lease with a new domain ID.
+
+**Consequences & Tech Debt:** Until approved, keep the current fence and
+implement no runtime change. If approved, specify proof persistence across
+restarts, stale and concurrent disposition rejection, unresolved-effect
+refusal, and a same-ledger successor rehearsal. This lab result does not
+qualify deployment backup/restore.
+
+**Human review disposition — 2026-12-16:** Option 2 approved in direction,
+conditional on the follow-on SPEC pinning dirty workspace handling,
+cross-restart generation proof, separate append-only reconciliation with
+lease/kill semantics, and both pending action and outbox checks. The
+[activation packet](SPEC.md#offline-direct-lab-restore-activation--adr-034)
+records those conditions. This does not authorize deployment or a kill reset.

@@ -3554,7 +3554,17 @@ budget cap **1,000,000,000** tokens for the allowance period (raised
 from 200,000 by owner instruction 2026-12-14), expiry
 **2026-12-31T00:00:00Z** (extended from 2026-12-20 by owner decision
 2026-12-16). Dec 14 batch evidence was gathered under the predecessor
-model and is not retroactively restated. Credentials are supplied only supervisor-side:
+model and is not retroactively restated.
+**Real-cost repeats executed 2026-12-16:** 8 baseline lanes × 3 reps
+with live gateway calls under the amended model — 24/24 applied,
+5,352 tokens, gateway medians 1.8–2.9 s (golden outcomes
+offline-asserted; responses shape-checked only). Model-churn failed
+attempts (retired-model 404, Gemma upstream 429s) settled 15,000
+tokens across 6 cancelled intents; nothing unresolved. The
+repeated-goldens-with-real-costs P4 entry item is evidenced at
+baseline-lane scope; rows 4–5 remainders and full-driver repeat
+rollup remain open.
+Credentials are supplied only supervisor-side:
 `OPENROUTER_API_KEY` environment variable, or the mode-600 env file
 `~/.config/loom/openrouter.env` outside the repo (fixture script resolves
 env first) — never in chat, repo, store rows, or domain mounts; the key is

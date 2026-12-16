@@ -2,18 +2,21 @@ import { createHash, randomUUID } from "node:crypto";
 import {
 	closeSync,
 	constants,
+	copyFileSync,
 	existsSync,
 	fstatSync,
 	mkdirSync,
 	mkdtempSync,
 	openSync,
 	readFileSync,
+	unlinkSync,
 	writeFileSync,
 } from "node:fs";
 import { userInfo } from "node:os";
 import { join } from "node:path";
 import * as s from "../../src/index.ts";
 import {
+	DirectLaunchError,
 	recoverDirectDomain,
 	runDirectDomain,
 } from "../../src/runner-direct.ts";
@@ -50,6 +53,7 @@ if (
 }
 
 const CHILD = process.argv.includes("--child");
+const checkRestoreFence = process.argv.includes("--restore-fence");
 const stateBase = process.env.LOOM_LAB_DIRECT_STATE!;
 const uid = process.getuid!();
 const cgroupParent = `/sys/fs/cgroup/user.slice/user-${uid}.slice/user@${uid}.service/app.slice`;
@@ -83,9 +87,15 @@ if (JSON.parse(frame).type !== "start") process.exit(64);
 setInterval(() => appendFileSync("heartbeat.log", "x"), 50);
 `;
 
-function buildInput(stateDir: string) {
+function buildInput(
+	stateDir: string,
+	domainId: string,
+	leaf: string,
+	workspaceRoot: string,
+	worker: string,
+) {
 	mkdirSync(join(stateDir, "input"), { recursive: true });
-	writeFileSync(join(stateDir, "input", "worker.ts"), WORKER, { mode: 0o600 });
+	writeFileSync(join(stateDir, "input", "worker.ts"), worker, { mode: 0o600 });
 	for (const args of [
 		[
 			"--set",
@@ -105,19 +115,19 @@ function buildInput(stateDir: string) {
 		if (child.exitCode !== 0) throw new Error("input ACL provisioning failed");
 	}
 	return {
-		domainId: process.env.LOOM_CRASH_DOMAIN_ID!,
+		domainId,
 		endpoint: `crun://${join(stateDir, "endpoint")}`,
 		config: {
 			inputRoot: join(stateDir, "input"),
-			workspaceRoot: process.env.LOOM_CRASH_WORKSPACE!,
-			workerSha256: createHash("sha256").update(WORKER).digest("hex"),
+			workspaceRoot,
+			workerSha256: createHash("sha256").update(worker).digest("hex"),
 		},
 		deadlineMs: Date.now() + 180000,
 		authority: { kind: "root" as const },
 		profileVersion: 2 as const,
 		backend: "crun" as const,
 		artifactDigest: `sha256:${process.env.LOOM_LAB_DIRECT_ROOTFS_SHA256}`,
-		cgroupLeaf: process.env.LOOM_CRASH_LEAF!,
+		cgroupLeaf: leaf,
 	};
 }
 
@@ -154,10 +164,36 @@ async function runChild(): Promise<void> {
 		ctx,
 	);
 	s.setBudgetLimit(db, { runId: ctx.runId, kind: "tool-calls", limit: 10 });
-	const result = await runDirectDomain(
+	const result = await launch(
 		db,
 		ctx,
-		buildInput(stateDir),
+		buildInput(
+			stateDir,
+			process.env.LOOM_CRASH_DOMAIN_ID!,
+			process.env.LOOM_CRASH_LEAF!,
+			process.env.LOOM_CRASH_WORKSPACE!,
+			WORKER,
+		),
+	);
+	console.log(
+		JSON.stringify({
+			childDone: true,
+			failure: result.failure,
+			stopped: result.stopped,
+		}),
+	);
+	db.close();
+}
+
+function launch(
+	db: ReturnType<typeof s.openDb>,
+	ctx: Parameters<typeof runDirectDomain>[1],
+	input: Parameters<typeof runDirectDomain>[2],
+) {
+	return runDirectDomain(
+		db,
+		ctx,
+		input,
 		{
 			defaultEffect: "deny",
 			rules: [
@@ -186,14 +222,6 @@ async function runChild(): Promise<void> {
 				: {}),
 		},
 	);
-	console.log(
-		JSON.stringify({
-			childDone: true,
-			failure: result.failure,
-			stopped: result.stopped,
-		}),
-	);
-	db.close();
 }
 
 function pin(v: string): string {
@@ -298,6 +326,83 @@ try {
 		const removed = !existsSync(scopeDir) && !existsSync(leafDir);
 		const ok =
 			recovered.stopped && recovered.failure === null && recorded && removed;
+		if (ok && checkRestoreFence) {
+			const workspace = `/fixture/crash-${runId}`;
+			const args = {
+				workspace,
+				runId,
+				owner: "restore-operator",
+				ttlMs: 600000,
+			};
+			if (s.acquireWorkspaceLease(db, args).ok)
+				throw new Error("Successor acquired the lease before handoff");
+			if (
+				!s.releaseWorkspaceLease(db, {
+					workspace,
+					owner: "supervisor",
+					epoch: 1,
+				})
+			)
+				throw new Error("Recovered supervisor lease was not released");
+			const lease = s.acquireWorkspaceLease(db, args);
+			if (!lease.ok || lease.epoch !== 2)
+				throw new Error("Successor lease not acquired");
+			const candidate = join(workspaceRoot, "candidate.txt");
+			if (existsSync(candidate))
+				throw new Error("Interrupted domain wrote a candidate");
+			const heartbeat = join(workspaceRoot, "heartbeat.log");
+			copyFileSync(
+				heartbeat,
+				join(stateDir, "interrupted-heartbeat.log"),
+				constants.COPYFILE_EXCL,
+			);
+			unlinkSync(heartbeat);
+			const worker = WORKER.replace(
+				'setInterval(() => appendFileSync("heartbeat.log", "x"), 50);',
+				"process.exit(64);",
+			);
+			const successor = buildInput(
+				join(stateDir, "successor"),
+				randomUUID(),
+				`loom-direct-${randomUUID().slice(0, 8)}`,
+				workspaceRoot,
+				worker,
+			);
+			try {
+				await launch(
+					db,
+					{
+						workspace,
+						runId,
+						owner: args.owner,
+						threadId: "main",
+						epoch: lease.epoch,
+						nowMs: Date.now(),
+					},
+					successor,
+				);
+				throw new Error("Successor launch bypassed the recovery fence");
+			} catch (error) {
+				if (!(error instanceof DirectLaunchError) || error.code !== "admission")
+					throw error;
+			}
+			if (
+				!recovered.domain.unresolved ||
+				s.getDomain(db, successor.domainId) !== null ||
+				existsSync(candidate) ||
+				JSON.stringify(s.getDomain(db, domainId)) !==
+					JSON.stringify(recovered.domain)
+			)
+				throw new Error("Recovery fence evidence changed");
+			console.log(
+				JSON.stringify({
+					restored: false,
+					successorBlocked: "admission",
+					epoch: lease.epoch,
+					originalEvidencePreserved: true,
+				}),
+			);
+		}
 		console.log(
 			JSON.stringify({
 				ok,

@@ -5711,6 +5711,23 @@ clean. The integrated fault cell and restore rehearsal remain open.
 
 #### Long-run repeats packet — 2026-12-16
 
+**Lab restore fence rehearsal:** `tests/evals/p4-long-run-crash.ts`
+accepts `--restore-fence` on the pinned offline lab profile. After
+identity-qualified stop-only recovery, a fresh operator acquires the
+same workspace at epoch 2 and attempts a new domain in the same ledger.
+Require denial before lease handoff, then admission refusal after handoff,
+no successor record or candidate, and unchanged old domain evidence.
+The unresolved-domain fence is independent of the workspace lease.
+Successful restore remains blocked pending an approved reconciliation
+contract; this rehearsal dispatches no external effects.
+Rollback: omit `--restore-fence`.
+Gates: lint, typecheck, coverage, drill, audit, diff check and gated
+`bun tests/evals/p4-long-run-crash.ts --restore-fence` on the staging VM.
+Staging passed the refusal check 3/3 and the default crash cell 1/1.
+Lint, typecheck, 312 tests with coverage, drill, dependency audit and
+diff check passed. The repository owner must approve the reconciliation
+authority and evidence before a successful takeover can be implemented.
+
 Packet 65 scopes the remaining full-driver repeat item: a
 12-domain sequential pilot (sampling + kill/recovery + restore
 rehearsal) with pass criteria, production-profile stress explicitly

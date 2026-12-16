@@ -5698,6 +5698,10 @@ Repeat evidence same day: full Docker lab suite
 on the VM (592 expects, identical count to host1), and the headless
 greenfield workload repeats green twice more (three consecutive
 passes total on this host, candidate UID/GID 165531 each time).
+Storage expansion (2026-12-16): owner attached a 50 GB disk
+(`/dev/sdb`); partitioned GPT + ext4 (`loom-data`), fstab-persisted
+mount at `/mnt/loom-data` (49G, 42G+ free after relocations below).
+Root disk is only 12G — the data disk now carries the heavy state.
 
 #### Domain→supervisor gateway channel execution — 2026-12-14
 

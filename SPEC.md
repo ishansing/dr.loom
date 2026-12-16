@@ -5652,8 +5652,38 @@ cgroup sampling (user-slice path) before/after shows pids flat at
 leak accumulation); no leftover scopes in `app.slice` afterward.
 First pilot attempt was sample-blind (root cgroup path ENOENT on
 Ubuntu) — harness fixed to try the user-slice path and re-run
-clean. Kill/recovery and restore-rehearsal cells of packet 65
-remain separate future harnesses.
+clean. The integrated fault cell and restore rehearsal remain open.
+
+#### Standalone supervisor-crash cell — 2026-12-16
+
+- **Objective and scope:** Test the full driver's stop-only recovery after
+  supervisor SIGKILL. This is the standalone prerequisite for packet 65's
+  integrated fault cell; it does not exercise successor takeover.
+- **Environment:** Host1 with cgroupfs, using the snapshot-pinned rootfs
+  `0cdf75fbd551cde9c3476ffee0caea695e6d6ce472fbb7a076097ada51f23dbd`
+  and the recorded minimized seccomp profile. Second-host systemd evidence
+  is blocked: the VM responded over SSH but rejected the staging login.
+- **Architecture:** `tests/evals/p4-long-run-crash.ts` uses per-run state and
+  a synthetic worker that keeps heartbeating after supervisor stdin closes.
+  The parent holds a cgroup fd, proves it stays populated across SIGKILL,
+  then requires recovery evidence for that same device/inode and disappearance
+  of the path. A missing cgroup or recovery refusal fails the cell.
+- **Verification:** Three consecutive host1 runs exited 0: supervisor exit
+  137, recovery returned stopped, identity-matched `unknown` observation
+  persisted, and the cgroup disappeared. The pre-fix harness reproduced
+  `cleanup` refusal after the worker exited on stdin EOF. Ungated invocation
+  skipped as intended.
+- **Security and observability:** Child receives only explicit lab/runtime
+  environment values. No provider calls. Raw logs and SQLite evidence stay
+  in private per-run lab state. Trusted secret scanner was unavailable.
+- **Blast radius and rollback:** Lab harness only; production runner and
+  recovery behavior are unchanged. Reverting the harness removes the entry point.
+- **Commands and results:** `bun run lint`, `bun run check`, `bun test
+  --coverage`, `bun run drill`, `bun audit`, and `git diff --check` passed
+  locally; 312 tests, 96.45% function / 92.94% line coverage (equal to the
+  branch baseline), and 14 audited dependencies. Run `bun
+  tests/evals/p4-long-run-crash.ts` with the required `LOOM_LAB_*` pins and
+  `LOOM_LAB_CGROUP_MANAGER=systemd` for the second-host cell.
 
 #### Long-run repeats packet — 2026-12-16
 

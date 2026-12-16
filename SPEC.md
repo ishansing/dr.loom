@@ -5713,6 +5713,16 @@ green post-move); rootless Docker data-root moved via root
 overlayfs snapshot files owned by mapped UIDs) + symlink, daemon
 29.9.2 restarted with images intact. Root disk free recovered
 3.8G → 6.3G at move completion.
+Scan refresh (2026-12-16, on the VM): fresh Trivy DB `67f73478…`
+(NextUpdate 2026-12-17T01:11:48Z) rescanned the pinned rootfs:
+215 findings (CRITICAL 1, HIGH 9, MEDIUM 94, LOW 89, UNKNOWN 22),
+**2 fixable — both UNKNOWN severity** (`CVE-2026-150246` in
+`login`/`passwd`), so Decision 1's zero-fixable-CRITICAL/HIGH bar
+still passes; one new unfixed HIGH joins the named exceptions
+(`CVE-2026-91094` in `dpkg`) against manifest `9f233466…`. Scan
+JSON SHA-256 `37b1269e…`. Fixing the login/passwd item requires a
+rootfs rebuild (apt upgrade) and re-pin — deferred to the next
+rebuild cycle, recorded here so it is not lost.
 
 #### Domain→supervisor gateway channel execution — 2026-12-14
 

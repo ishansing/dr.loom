@@ -135,6 +135,7 @@ try {
 		authority: { kind: "root" },
 	};
 	const failedAttempts = new Map<string, number>();
+	let gatewayCallsMade = 0;
 	const summary: Record<string, unknown> = {};
 	for (const lane of lanes) {
 		const durations: number[] = [];
@@ -169,7 +170,10 @@ try {
 			// once, with failed attempts counted honestly in the summary.
 			let applied: s.GatewayCallResult | undefined;
 			let gatewayMs = 0;
-			for (let attempt = 0; attempt < 2 && !applied; attempt++) {
+			for (let attempt = 0; attempt < 3 && !applied; attempt++) {
+				// Pace live calls (free-tier windows are strict): 15s between calls.
+				if (gatewayCallsMade > 0) await Bun.sleep(15_000);
+				gatewayCallsMade++;
 				const callId = `real-${lane.name}-${rep}-a${attempt}`;
 				const actionId = randomUUID();
 				const intentId = randomUUID();
@@ -244,12 +248,11 @@ try {
 						lane.name,
 						(failedAttempts.get(lane.name) ?? 0) + 1,
 					);
-					if (attempt === 0)
-						s.cancelOutbox(db, ctx, {
-							intentId,
-							actor: "human:operator",
-							evidenceRef: "trace:gateway-cancel:real-baseline-retry",
-						});
+					s.cancelOutbox(db, ctx, {
+						intentId,
+						actor: "human:operator",
+						evidenceRef: "trace:gateway-cancel:real-baseline-retry",
+					});
 				}
 			}
 			assert.ok(

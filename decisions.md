@@ -3541,10 +3541,13 @@ against this design. Tracks are separate: acceptance here does not block
 on linger/second-host provisioning, and neither is satisfied by it.
 
 **Allowance (recorded 2026-12-13; amended 2026-12-16):** provider
-`openrouter.ai`, model `google/gemma-4-26b-a4b-it:free` (amended from
-`meta/muse-ember-1.1:free`, which began returning HTTP 404 on
+`openrouter.ai`, model `nvidia/nemotron-3.5-lightning:free` (amended
+from `meta/muse-ember-1.1:free`, which began returning HTTP 404 on
 2026-12-16 after serving the Dec 14 batch; the same-named base slug
-is now paid, so the owner chose a current `:free` model instead),
+is now paid, so the owner chose a current `:free` model instead —
+Gemma 4 variants were tried first the same day but their upstreams
+returned sustained HTTP 429s, while Nemotron Lightning answered
+correctly at $0),
 endpoint `POST /api/v1/chat/completions`,
 fixture-only chat calls (max output 2000 tokens/call), local cost-tokens
 budget cap **1,000,000,000** tokens for the allowance period (raised

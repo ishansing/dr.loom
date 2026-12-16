@@ -68,7 +68,7 @@ export const GATEWAY_FIXTURE_ALLOWANCE_EXPIRES_AT = Date.parse(
 );
 
 /** Recorded ADR-033 allowance model (amended 2026-12-16; predecessor retired). */
-export const GATEWAY_FIXTURE_MODEL = "google/gemma-4-26b-a4b-it:free";
+export const GATEWAY_FIXTURE_MODEL = "nvidia/nemotron-3.5-lightning:free";
 
 /** Recorded ADR-033 cost-tokens cap (decisions.md; 1B extension 2026-12-14). */
 export const GATEWAY_FIXTURE_TOKEN_CAP = 1_000_000_000;

@@ -3540,12 +3540,18 @@ approval recorded 2026-12-13, agent-recorded per owner instruction
 against this design. Tracks are separate: acceptance here does not block
 on linger/second-host provisioning, and neither is satisfied by it.
 
-**Allowance (recorded 2026-12-13):** provider `openrouter.ai`, model
-`meta/muse-ember-1.1:free`, endpoint `POST /api/v1/chat/completions`,
+**Allowance (recorded 2026-12-13; amended 2026-12-16):** provider
+`openrouter.ai`, model `google/gemma-4-26b-a4b-it:free` (amended from
+`meta/muse-ember-1.1:free`, which began returning HTTP 404 on
+2026-12-16 after serving the Dec 14 batch; the same-named base slug
+is now paid, so the owner chose a current `:free` model instead),
+endpoint `POST /api/v1/chat/completions`,
 fixture-only chat calls (max output 2000 tokens/call), local cost-tokens
 budget cap **1,000,000,000** tokens for the allowance period (raised
 from 200,000 by owner instruction 2026-12-14), expiry
-**2026-12-20T00:00:00Z** (unchanged by the extension). Credentials are supplied only supervisor-side:
+**2026-12-31T00:00:00Z** (extended from 2026-12-20 by owner decision
+2026-12-16). Dec 14 batch evidence was gathered under the predecessor
+model and is not retroactively restated. Credentials are supplied only supervisor-side:
 `OPENROUTER_API_KEY` environment variable, or the mode-600 env file
 `~/.config/loom/openrouter.env` outside the repo (fixture script resolves
 env first) — never in chat, repo, store rows, or domain mounts; the key is

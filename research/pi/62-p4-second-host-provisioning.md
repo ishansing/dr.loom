@@ -126,11 +126,17 @@ class — never silently skipped.
 2. **Subordinate IDs:** `/etc/subuid` and `/etc/subgid` entries
    `loom:100000:65536` (rootless runtimes map container uid 65532 to
    host 165531, matching the primary host card).
-3. **AppArmor exception (Ubuntu):** prefer the narrowest documented
-   grant that lets `loom` create unprivileged user namespaces
-   (scoped AppArmor profile for the runtime binaries). Fallback:
-   `kernel.apparmor_restrict_unprivileged_userns=0` persisted via
-   sysctl.d — recorded as a residual, single-purpose-host risk if used.
+3. **AppArmor exception (Ubuntu):** applied procedure — install the
+   scoped per-binary profiles from
+   `research/pi/probes/p4-second-host/apparmor/` (`loom-crun` for
+   `/usr/local/bin/crun`, `loom-rootlesskit` for
+   `/usr/bin/rootlesskit`; each `flags=(unconfined)` plus `userns,`,
+   modeled on Ubuntu's shipped crun profile) into `/etc/apparmor.d/`,
+   load with `apparmor_parser -r`, and keep
+   `kernel.apparmor_restrict_unprivileged_userns=1` (the Ubuntu
+   default; unprofiled binaries such as `unshare` remain denied).
+   The system-wide sysctl=0 fallback was used transiently during
+   initial provisioning and removed once profiles verified.
 4. **Toolchain pins:** Bun 1.4.4 (SHA-256 `10702245…` verified before
    execution), rootless Docker (`dockerd-rootless-setup` after
    linger), crun. Rebuild rootfs/seccomp artifacts and verify

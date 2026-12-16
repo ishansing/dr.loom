@@ -62,10 +62,13 @@ export interface GatewayCallResult {
 	usageTokens: number;
 }
 
-/** Recorded ADR-033 allowance expiry (decisions.md, 2026-12-13). */
+/** Recorded ADR-033 allowance expiry (decisions.md; extended 2026-12-16). */
 export const GATEWAY_FIXTURE_ALLOWANCE_EXPIRES_AT = Date.parse(
-	"2026-12-20T00:00:00Z",
+	"2026-12-31T00:00:00Z",
 );
+
+/** Recorded ADR-033 allowance model (amended 2026-12-16; predecessor retired). */
+export const GATEWAY_FIXTURE_MODEL = "google/gemma-4-26b-a4b-it:free";
 
 /** Recorded ADR-033 cost-tokens cap (decisions.md; 1B extension 2026-12-14). */
 export const GATEWAY_FIXTURE_TOKEN_CAP = 1_000_000_000;

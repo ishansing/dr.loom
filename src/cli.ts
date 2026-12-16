@@ -7,6 +7,7 @@ import { checkFrameworkInstallation } from "./framework.ts";
 import {
 	createHttpsGatewayTransport,
 	GATEWAY_FIXTURE_ALLOWANCE_EXPIRES_AT,
+	GATEWAY_FIXTURE_MODEL,
 	GATEWAY_FIXTURE_TOKEN_CAP,
 	type GatewayCallResult,
 	gatewayIntentPayload,
@@ -610,7 +611,7 @@ async function main(): Promise<void> {
 				const intentId = randomUUID();
 				const callId = randomUUID();
 				const body = JSON.stringify({
-					model: "meta/muse-ember-1.1:free",
+					model: GATEWAY_FIXTURE_MODEL,
 					messages: [{ role: "user", content: prompt }],
 					max_tokens: 2000,
 				});

@@ -134,6 +134,7 @@ try {
 		deadlineMs: Date.now() + 900_000,
 		authority: { kind: "root" },
 	};
+	const failedAttempts = new Map<string, number>();
 	const summary: Record<string, unknown> = {};
 	for (const lane of lanes) {
 		const durations: number[] = [];
@@ -163,87 +164,103 @@ try {
 			assert.equal(typeof out.durationMs, "number");
 			durations.push(out.durationMs);
 
-			const callId = `real-${lane.name}-${rep}`;
-			const actionId = randomUUID();
-			const intentId = randomUUID();
-			s.openAction(db, {
-				runId: RUN_ID,
-				threadId: THREAD,
-				actionId,
-				action: "fixture:gateway",
-				actor: "agent:real-baseline",
-				tier: "standard",
-			});
-			s.recordVerdict(db, {
-				runId: RUN_ID,
-				threadId: THREAD,
-				actionId,
-				actor: "human:operator",
-				decision: "allowed",
-				evidenceRef: "approval:real-baseline",
-			});
-			const body = JSON.stringify({
-				model: "meta/muse-ember-1.1:free",
-				messages: [
-					{
-						role: "user",
-						content: `Reply with exactly: loom-real-${lane.name}-${rep}`,
-					},
-				],
-				max_tokens: 2000,
-			});
-			const intent: s.OutboxIntent = {
-				intentId,
-				actionId,
-				kind: "fixture:gateway-call",
-				target: "fixture:gateway:fixture.chat",
-				payload: s.gatewayIntentPayload({
-					callId,
-					operationId: "fixture.chat",
-					body,
-					estimateTokens: 2500,
-				}),
-				replay: "reconcile",
-			};
-			db.transaction(() => s.enqueueOutbox(db, ctx, intent)).immediate();
-			const callLog = new Map<string, s.GatewayCallResult>();
-			const adapter = s.gatewayOutboxAdapter({
-				db,
-				ctx,
-				operationId: "fixture.chat",
-				allowlist: [
-					{
+			// One applied call per rep; a transient provider failure
+			// (e.g. free-tier 429) cancels the unknown intent and retries
+			// once, with failed attempts counted honestly in the summary.
+			let applied: s.GatewayCallResult | undefined;
+			let gatewayMs = 0;
+			for (let attempt = 0; attempt < 2 && !applied; attempt++) {
+				const callId = `real-${lane.name}-${rep}-a${attempt}`;
+				const actionId = randomUUID();
+				const intentId = randomUUID();
+				s.openAction(db, {
+					runId: RUN_ID,
+					threadId: THREAD,
+					actionId,
+					action: "fixture:gateway",
+					actor: "agent:real-baseline",
+					tier: "standard",
+				});
+				s.recordVerdict(db, {
+					runId: RUN_ID,
+					threadId: THREAD,
+					actionId,
+					actor: "human:operator",
+					decision: "allowed",
+					evidenceRef: "approval:real-baseline",
+				});
+				const body = JSON.stringify({
+					model: s.GATEWAY_FIXTURE_MODEL,
+					messages: [
+						{
+							role: "user",
+							content: `Reply with exactly: loom-real-${lane.name}-${rep}`,
+						},
+					],
+					max_tokens: 2000,
+				});
+				const intent: s.OutboxIntent = {
+					intentId,
+					actionId,
+					kind: "fixture:gateway-call",
+					target: "fixture:gateway:fixture.chat",
+					payload: s.gatewayIntentPayload({
+						callId,
 						operationId: "fixture.chat",
-						host: "openrouter.ai",
-						pathTemplate: "/api/v1/chat/completions",
-						method: "POST",
-					},
-				],
-				allowanceExpiresAt: s.GATEWAY_FIXTURE_ALLOWANCE_EXPIRES_AT,
-				transport: s.createHttpsGatewayTransport(() => ({
-					Authorization: `Bearer ${key}`,
-				})),
-				callLog,
-			});
-			const gwStart = performance.now();
-			await s.relayBatch(db, ctx, policy, adapter);
-			const gwMs = Math.round(performance.now() - gwStart);
-			const row = s.getOutbox(db, intentId);
-			const result = callLog.get(callId);
-			assert.equal(
-				row?.state,
-				"applied",
-				`${lane.name} rep ${rep} gateway state`,
-			);
+						body,
+						estimateTokens: 2500,
+					}),
+					replay: "reconcile",
+				};
+				db.transaction(() => s.enqueueOutbox(db, ctx, intent)).immediate();
+				const callLog = new Map<string, s.GatewayCallResult>();
+				const adapter = s.gatewayOutboxAdapter({
+					db,
+					ctx,
+					operationId: "fixture.chat",
+					allowlist: [
+						{
+							operationId: "fixture.chat",
+							host: "openrouter.ai",
+							pathTemplate: "/api/v1/chat/completions",
+							method: "POST",
+						},
+					],
+					allowanceExpiresAt: s.GATEWAY_FIXTURE_ALLOWANCE_EXPIRES_AT,
+					transport: s.createHttpsGatewayTransport(() => ({
+						Authorization: `Bearer ${key}`,
+					})),
+					callLog,
+				});
+				const gwStart = performance.now();
+				await s.relayBatch(db, ctx, policy, adapter);
+				gatewayMs = Math.round(performance.now() - gwStart);
+				const row = s.getOutbox(db, intentId);
+				const result = callLog.get(callId);
+				if (row?.state === "applied" && result && result.usageTokens > 0) {
+					applied = result;
+				} else {
+					failedAttempts.set(
+						lane.name,
+						(failedAttempts.get(lane.name) ?? 0) + 1,
+					);
+					if (attempt === 0)
+						s.cancelOutbox(db, ctx, {
+							intentId,
+							actor: "human:operator",
+							evidenceRef: "trace:gateway-cancel:real-baseline-retry",
+						});
+				}
+			}
 			assert.ok(
-				result && result.usageTokens > 0,
-				`${lane.name} rep ${rep} usage`,
+				applied,
+				`${lane.name} rep ${rep} gateway applied after retries`,
 			);
 			gateway.push({
 				rep,
-				durationMs: gwMs,
-				usageTokens: result.usageTokens,
-				bodySha256: createHash("sha256").update(result.body).digest("hex"),
+				durationMs: gatewayMs,
+				usageTokens: applied.usageTokens,
+				bodySha256: createHash("sha256").update(applied.body).digest("hex"),
 			});
 		}
 		durations.sort((a, b) => a - b);
@@ -254,7 +271,7 @@ try {
 			outcome: lane.outcome,
 			dispatchesPerRun: lane.dispatches,
 			interventionsPerRun: lane.interventionsPerRun,
-			failedAttempts: 0,
+			failedAttempts: failedAttempts.get(lane.name) ?? 0,
 			goldenMedianMs: durations[Math.floor(durations.length / 2)],
 			gatewayCalls: gateway,
 			gatewayMedianMs: gwDurations[Math.floor(gwDurations.length / 2)],

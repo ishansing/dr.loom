@@ -3743,3 +3743,10 @@ implement no runtime change. If approved, specify proof persistence across
 restarts, stale and concurrent disposition rejection, unresolved-effect
 refusal, and a same-ledger successor rehearsal. This lab result does not
 qualify deployment backup/restore.
+
+**Human review disposition — 2026-12-16:** Option 2 approved in direction,
+conditional on the follow-on SPEC pinning dirty workspace handling,
+cross-restart generation proof, separate append-only reconciliation with
+lease/kill semantics, and both pending action and outbox checks. The
+[activation packet](SPEC.md#offline-direct-lab-restore-activation--adr-034)
+records those conditions. This does not authorize deployment or a kill reset.

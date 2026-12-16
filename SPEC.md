@@ -5728,9 +5728,56 @@ Lint, typecheck, 312 tests with coverage, drill, dependency audit and
 diff check passed. The repository owner must approve the reconciliation
 authority and evidence before a successful takeover can be implemented.
 
-**Restore decision pending:** [ADR-034](decisions.md#adr-034---2026-12-16-p4-lab-restore-authority)
-proposes a separate, explicitly authorized reconciliation step. Existing
-stop-only behavior and the successor admission fence remain in force.
+#### Offline direct-lab restore activation — ADR-034
+
+1. **Objective and scope.** The human review approved Option 2 subject to
+   this packet. Rehearse same-ledger restore for the offline direct profile
+   (`crun`, profile version 2). Reconciliation neither clears kill nor
+   retries, adopts, or completes the interrupted domain or its effects.
+2. **Environment.** Use the recorded rootfs and seccomp pins, the staging
+   systemd cgroup manager and private SQLite/ext4 lab state. No provider,
+   deployment, or G4 backup/restore qualification.
+3. **Architecture and files.** Add an append-only `domain_reconciliations`
+   table in `src/store.ts`, unique per domain, binding the domain, started and
+   recovery event IDs, device/inode, approving human and successor lease epoch.
+   Verify and record through a trusted supervisor operation in
+   `src/runner-direct.ts`. Keep the last domain event `unknown`; expose the
+   disposition separately and let it resolve only the domain cleanup fence.
+   Preserve the dirty workspace as evidence. The fresh domain uses a new ID
+   and a fresh empty ext4 directory for the same logical workspace and run;
+   normal preflight and admission still apply.
+4. **Test matrix.** In store/runner tests cover legacy records, mismatched or
+   stale proof, recreated paths, expired or replaced leases, competing
+   dispositions, active kill, pending actions and unresolved outbox attempts.
+   Extend `tests/evals/p4-long-run-crash.ts` to rehearse supervisor death,
+   stop-only recovery, fresh process/database reopen, human disposition,
+   and a verified successor candidate with original events and workspace
+   files intact. Retain `--restore-fence` as the unapproved negative case.
+5. **Security and observability.** On restart, match the persisted started
+   and recovered-stopped device/inode from trusted events for the exact domain.
+   Require controller-death evidence from the trusted supervisor and absence
+   of both leaf and scope; if either exists, leave the fence in place and
+   require fresh identity-qualified stop-only recovery before retry. Absence
+   alone, a replaced generation, or an inspection error cannot establish proof.
+   In one immediate transaction recheck the approved event IDs, live successor
+   lease for the same run/workspace (strictly higher epoch), kill state and
+   absence of conflicting disposition. Reject pending actions and unresolved
+   outbox attempts (`dispatched` or `unknown`) across the full interrupted run
+   and other runs bound to the affected workspace; include unscoped effects
+   within those runs. Use the same pending predicates as `buildKillResetPlan`.
+   Refuse under any applicable active kill; reset stays separately authorized,
+   includes reconciliation in its snapshot, and still refuses unresolved
+   domains or effects. An active kill plus unresolved domain therefore stays
+   blocked pending a separately approved recovery policy.
+6. **Blast radius and rollback.** Additive local migration and lab-only
+   authority. Existing rows without disposition remain fenced. Disable the
+   operation on rollback and preserve the append-only evidence; do not
+   downgrade the schema destructively.
+7. **Definition of done.** Run `bun run lint`, `bun run check`,
+   `bun test --coverage` against the portable baseline, `bun run drill`,
+   `bun audit`, the required trusted secret scan, `git diff --check`, and
+   both staging restore cases under the recorded lab pins. Record exact
+   commands and sanitized outcomes before claiming restore qualification.
 
 Packet 65 scopes the remaining full-driver repeat item: a
 12-domain sequential pilot (sampling + kill/recovery + restore

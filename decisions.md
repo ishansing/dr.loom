@@ -3570,7 +3570,11 @@ both GLM free slugs returned sustained upstream 429s across spaced
 probes while Nemotron completed 24/24 + 22/24 (second run stopped
 by the provider's free-models-per-day quota, all attempts
 cancel-accounted, ledger clean at 857,945). Alpha remains barred
-pending report63 remaining items. **Backup-key completion
+pending report63 remaining items. Long-run scope recorded
+2026-12-16: packet 65 defines the 12-domain pilot (sampling,
+kill/recovery, restore rehearsal) as the next full-driver slice;
+production-profile stress stays a separate activation.
+**Backup-key completion
 2026-12-16:** after primary-key daily-quota exhaustion, the
 completion set ran on Nemotron with the owner-supplied backup key
 (exported as primary for the run; loader fallback is manual-toggle

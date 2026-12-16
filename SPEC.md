@@ -5642,6 +5642,15 @@ provisioning.md`. VM creation is owner-executed; qualification runs
 agent-executed over SSH once access verifies. No provider effect
 authorized by the decision itself.
 
+#### Long-run repeats packet — 2026-12-16
+
+Packet 65 scopes the remaining full-driver repeat item: a
+12-domain sequential pilot (sampling + kill/recovery + restore
+rehearsal) with pass criteria, production-profile stress explicitly
+separate. Design only; pilot execution is a future lab-gated slice
+(VM currently powered off — see rollup entry). Linked from report
+63's remaining items.
+
 #### Real-cost completion run (backup key) — 2026-12-16
 
 Primary-key free quota exhausted mid-run (see partial accounting

@@ -117,9 +117,10 @@ an explicit exception for that task.
   documentation/evidence). If five genuine units do not fit the task, stop and
   obtain a written owner/maintainer waiver before opening the PR; record its
   reason and scope in the PR. Never pad to pass the gate.
-- Commit only when the task packet or user authorizes committing. A request to
-  commit authorizes commits for that task only; it does not authorize pushing,
-  opening a PR, merging, deploying, or changing phase.
+- Follow [AGENTS.md](AGENTS.md#execution-loop) for end-of-task commits.
+  Delegated workers without commit authority hand off their verified diff to
+  the integrator. Commit authority does not authorize pushing, opening a PR,
+  merging, deploying, or changing phase.
 
 ### Pull requests
 

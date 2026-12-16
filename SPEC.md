@@ -5702,6 +5702,17 @@ Storage expansion (2026-12-16): owner attached a 50 GB disk
 (`/dev/sdb`); partitioned GPT + ext4 (`loom-data`), fstab-persisted
 mount at `/mnt/loom-data` (49G, 42G+ free after relocations below).
 Root disk is only 12G — the data disk now carries the heavy state.
+Relocations: workspace loop image moved to the data disk (fstab
+updated, marker verified after remount); lab artifacts
+(rootfs/cache, seccomp, trivy, scan caches) moved under
+`/mnt/loom-data/loom-lab` with `~/loom-lab` as a symlink back —
+note lab env paths must use REAL paths, not the symlink, because
+`canonical()` requires realpath == path (both lab smokes re-verified
+green post-move); rootless Docker data-root moved via root
+`cp -a` (3248 files verified identical; user `mv` cannot read
+overlayfs snapshot files owned by mapped UIDs) + symlink, daemon
+29.9.2 restarted with images intact. Root disk free recovered
+3.8G → 6.3G at move completion.
 
 #### Domain→supervisor gateway channel execution — 2026-12-14
 

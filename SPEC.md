@@ -5796,9 +5796,26 @@ Portable gates passed after final code edits:
   skipped cleanly without `LOOM_LAB_*` pins.
 - `bun audit` — exit 0 (no vulnerabilities across 14 packages).
 - `git diff --check` — exit 0.
-Remaining before restore qualification / PR sign-off: trusted secret scan
-(`gitleaks`/`trufflehog` unavailable on `PATH` here) and both staging VM
-rehearsals (`--restore` and `--restore-fence` under recorded `LOOM_LAB_*` pins).
+- Trusted secret scan (2026-12-16): `gitleaks` `8.30.1` (archive SHA-256
+  `551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb`, binary
+  SHA-256 `88f91962aa2f93ac6ab281d553b9e125f5197bbbce38f9f2437f7299c32e5509`)
+  clean in both `gitleaks git . --no-banner --redact` and
+  `gitleaks dir . --no-banner --redact` (exit 0, no leaks found).
+- Staging VM restore qualification (2026-12-16, synced `4c67f9b`,
+  `LOOM_LAB_CGROUP_MANAGER=systemd`, `crun 1.31`, `Bun 1.4.4`, verified
+  rootfs `0cdf75fb…` and minimized seccomp `4d3230dc…`, 2 GiB ext4 loop
+  workspace):
+  - `tests/evals/p4-long-run-crash.ts --restore`: **3/3 passed**
+    (`restored:true`, `epoch:2`, `successorStopped:true`,
+    `successorFailure:null`, `candidateShaOk:true`, `originalEventsIntact:true`,
+    `dirtyWorkspaceIntact:true`, `childExit:137`, `recorded:true`, `removed:true`).
+  - `tests/evals/p4-long-run-crash.ts --restore-fence`: **3/3 passed**
+    (`restored:false`, `successorBlocked:"admission"`, `epoch:2`,
+    `originalEvidencePreserved:true`, `childExit:137`, `recorded:true`,
+    `removed:true`).
+  - Zero leftover `loom-direct-*` scopes in `app.slice` afterward.
+Remaining before merge/closure: qualified human review and owner sign-off;
+this lab qualification does not authorize deployment or kill reset.
 
 Packet 65 scopes the remaining full-driver repeat item: a
 12-domain sequential pilot (sampling + kill/recovery + restore

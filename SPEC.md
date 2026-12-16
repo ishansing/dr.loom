@@ -5722,7 +5722,12 @@ still passes; one new unfixed HIGH joins the named exceptions
 (`CVE-2026-91094` in `dpkg`) against manifest `9f233466…`. Scan
 JSON SHA-256 `37b1269e…`. Fixing the login/passwd item requires a
 rootfs rebuild (apt upgrade) and re-pin — deferred to the next
-rebuild cycle, recorded here so it is not lost.
+rebuild cycle, recorded here so it is not lost. Capacity after
+relocations: root disk 6.3G free, data disk 42G free (scan caches
+and Docker data grow here first). Next scan refresh due at the new
+DB NextUpdate (2026-12-17T01:11:48Z); lab artifact paths on this
+host must use real `/mnt/loom-data/...` paths (symlinked
+`~/loom-lab` fails `canonical()` checks).
 
 #### Domain→supervisor gateway channel execution — 2026-12-14
 

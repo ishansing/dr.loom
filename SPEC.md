@@ -5728,6 +5728,10 @@ Lint, typecheck, 312 tests with coverage, drill, dependency audit and
 diff check passed. The repository owner must approve the reconciliation
 authority and evidence before a successful takeover can be implemented.
 
+**Restore decision pending:** [ADR-034](decisions.md#adr-034---2026-12-16-p4-lab-restore-authority)
+proposes a separate, explicitly authorized reconciliation step. Existing
+stop-only behavior and the successor admission fence remain in force.
+
 Packet 65 scopes the remaining full-driver repeat item: a
 12-domain sequential pilot (sampling + kill/recovery + restore
 rehearsal) with pass criteria, production-profile stress explicitly

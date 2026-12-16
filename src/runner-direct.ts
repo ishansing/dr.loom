@@ -203,7 +203,9 @@ export function buildDirectBundleConfig(
 	)
 		throw new Error("Invalid direct bundle cgroup parent for systemd manager");
 	const effectiveCgroupsPath =
-		options.cgroupManager === "systemd" ? systemdSlice : leafPath;
+		options.cgroupManager === "systemd"
+			? `${systemdSlice}:${domain.cgroupLeaf}`
+			: leafPath;
 	const mapping = [
 		{ containerID: 0, hostID: hostUid, size: 1 },
 		{ containerID: CONTAINER_UID, hostID: subordinateHostId, size: 1 },
@@ -474,6 +476,13 @@ function preflightDirect(
 ): void {
 	try {
 		inspectInput(input.config);
+		// systemd-manager crun needs a slice parent; fail before any
+		// budget draw or admission (review PR #36 follow-up).
+		if (options.cgroupManager === "systemd") {
+			const slice = options.cgroupParent.split("/").at(-1);
+			if (!slice?.endsWith(".slice"))
+				throw new Error("systemd cgroup parent must be a slice");
+		}
 		if (readdirSync(input.config.workspaceRoot).length > 0)
 			throw new Error("workspace not empty");
 		canonical(absolutePath(options.artifactRootfs, "rootfs"));
@@ -620,15 +629,12 @@ export async function runDirectDomain(
 	const containerId = createHash("sha256")
 		.update(domain.domainId)
 		.digest("hex");
-	// systemd-manager crun creates <slice>.scope under the parent slice
+	// systemd-manager crun creates <leaf>.scope under the parent slice
 	// instead of a cgroupfs leaf directory (verified on Ubuntu 24.04:
-	// cgroupsPath="app.slice" yields app.slice/app.slice.scope).
+	// cgroupsPath="app.slice:<leaf>" yields <leaf>.scope per domain).
 	const leafDir =
 		options.cgroupManager === "systemd"
-			? join(
-					options.cgroupParent,
-					`${options.cgroupParent.split("/").at(-1)}.scope`,
-				)
+			? join(options.cgroupParent, `${leaf}.scope`)
 			: join(options.cgroupParent, leaf);
 	const domainRoot = join(options.stateRoot, domain.domainId);
 	const bundleDir = join(domainRoot, "bundle");
@@ -1225,15 +1231,12 @@ export async function recoverDirectDomain(
 	)?.evidenceRef;
 	const m = /^trace:direct-started:leaf:(\d+):(\d+)$/.exec(startedRef ?? "");
 	if (!m) return refuse(domain, "cleanup");
-	// systemd-manager launches anchor the <slice>.scope cgroup instead
+	// systemd-manager launches anchor the <leaf>.scope cgroup instead
 	// of the cgroupfs leaf; try that generation when the leaf is absent
 	// (identity is still verified against started evidence).
 	const leafCandidates = [
 		join(options.cgroupParent, domain.cgroupLeaf),
-		join(
-			options.cgroupParent,
-			`${options.cgroupParent.split("/").at(-1)}.scope`,
-		),
+		join(options.cgroupParent, `${domain.cgroupLeaf}.scope`),
 	];
 	let fd: number | undefined;
 	let leafDir = leafCandidates[0]!;

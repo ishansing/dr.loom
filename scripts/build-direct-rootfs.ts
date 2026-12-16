@@ -12,6 +12,7 @@ import {
 	openSync,
 	readdirSync,
 	readFileSync,
+	readlinkSync,
 	readSync,
 	rmSync,
 	writeFileSync,
@@ -23,6 +24,11 @@ const DEBIAN_DIGEST =
 	"sha256:311f7a192fd9a92b165a86b32fa3aae9005b11849bfb1db2d4fd784559ee464f";
 const BUN_SHA256 =
 	"10702245766b225e70bbf6235fd6b47214fd94b4760d00ffaed8ab0df57ac235";
+// Pinned Debian snapshot for the in-chroot apt upgrade: freezing the
+// archive timestamp makes package versions (and the CA bundle from
+// the ca-certificates package) reproducible across hosts and time.
+// Bumping this timestamp is a deliberate re-pin (new rootfs manifest).
+const APT_SNAPSHOT_TS = "20251216T000000Z";
 const HUB_TAG_URL =
 	"https://hub.docker.com/v2/repositories/library/debian/tags/12-slim";
 const TOKEN_URL =
@@ -162,11 +168,17 @@ done
 mkdir -p "$ROOT/dev/pts" "$ROOT/dev/shm"
 mount -t devpts devpts "$ROOT/dev/pts" || true
 cp -L /etc/resolv.conf "$ROOT/etc/resolv.conf" || true
+for f in "$ROOT"/etc/apt/sources.list "$ROOT"/etc/apt/sources.list.d/*.sources; do
+  [ -f "$f" ] || continue
+  sed -i -e "s|https\?://deb.debian.org/debian|http://snapshot.debian.org/archive/debian/${APT_SNAPSHOT_TS}|g" -e "s|https\?://security.debian.org/debian-security|http://snapshot.debian.org/archive/debian-security/${APT_SNAPSHOT_TS}|g" "$f"
+done
 aptget() {
-  chroot "$ROOT" /usr/bin/env -i PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin DEBIAN_FRONTEND=noninteractive HOME=/root /usr/bin/apt-get -o APT::Sandbox::User=root "$@"
+  chroot "$ROOT" /usr/bin/env -i PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin DEBIAN_FRONTEND=noninteractive HOME=/root /usr/bin/apt-get -o APT::Sandbox::User=root -o Acquire::Check-Valid-Until=false "$@"
 }
 aptget update
+aptget -y -o Dpkg::Options::="--force-confdef" -o Dpkg::Options::="--force-confold" install -y ca-certificates
 aptget -y -o Dpkg::Options::="--force-confdef" -o Dpkg::Options::="--force-confold" upgrade
+chroot "$ROOT" /usr/bin/env -i PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin HOME=/root /usr/sbin/update-ca-certificates --fresh
 `,
 		);
 		run(
@@ -182,17 +194,21 @@ aptget -y -o Dpkg::Options::="--force-confdef" -o Dpkg::Options::="--force-confo
 		);
 	}
 
-	// CA bundle after apt: the upgrade's ca-certificates trigger can replace
-	// an earlier copy with a symlink; install the pinned host bundle last.
-	mkdirSync(join(out, "etc/ssl/certs"), { recursive: true });
-	rmSync(join(out, "etc/ssl/certs/ca-certificates.crt"), { force: true });
-	cpSync(
-		"/etc/ssl/certs/ca-certificates.crt",
-		join(out, "etc/ssl/certs/ca-certificates.crt"),
-		{
-			dereference: true,
-		},
-	);
+	// CA bundle after apt: generated inside the chroot by
+	// update-ca-certificates from the snapshot-pinned ca-certificates
+	// package (never the host bundle — that made the manifest
+	// host-dependent). Materialize a regular file if it is a symlink.
+	const etcBundle = join(out, "etc/ssl/certs/ca-certificates.crt");
+	if (lstatSync(etcBundle).isSymbolicLink()) {
+		const target = readlinkSync(etcBundle);
+		const resolved = join(
+			out,
+			target.startsWith("/") ? target.slice(1) : target,
+		);
+		const contents = readFileSync(resolved);
+		rmSync(etcBundle, { force: true });
+		writeFileSync(etcBundle, contents);
+	}
 	if (
 		lstatSync(join(out, "etc/ssl/certs/ca-certificates.crt")).isSymbolicLink()
 	)

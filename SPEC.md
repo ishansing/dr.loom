@@ -5655,6 +5655,13 @@ outcomes). GLM free upstreams remained 429-exhausted across spaced
 probes (latest alias + 5.3); the GLM repeat set is deferred to
 quota/upstream recovery — Nemotron evidence stands meanwhile.
 Alpha remains barred until the report's remaining items close.
+Current-master gates re-verified on the VM after resync (tarball
+transfer had left piecemeal copies): lint/typecheck clean, 312
+tests pass, drill pass, baseline medians 269–454 ms (unpriced) —
+same outcomes as host1, slower shared disk. The VM was briefly
+offline (powered off in Proxmox, no ARP/L2 presence) and returned
+with all persisted state intact (linger, workspace marker, Docker
+rootless, artifacts on the data disk).
 
 #### Real-cost baseline repeats — 2026-12-16
 

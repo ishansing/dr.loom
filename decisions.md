@@ -3579,15 +3579,17 @@ Docker CE pinned 29.9.2). The linger/second-host P4 entry item is
 evidenced; provider-backed alpha still requires the remaining P4
 entry items (repeated real-cost goldens, rows 4–5 remainders,
 full-driver repeats) and a live allowance.
-**Hardening follow-ups acknowledged (PR #36 review, 2026-12-14):**
-the VM's passwordless sudo should be tightened now that
-qualification provisioning is complete; the system-wide
-`kernel.apparmor_restrict_unprivileged_userns=0` fallback should give
-way to a scoped AppArmor profile for the runtime binaries; rootfs
-rebuild reproducibility should stop depending on the host CA bundle
-copy and the live apt snapshot (pinned bundle + snapshot) at the next
-rebuild, which is also when the fixable UNKNOWN `login`/`passwd`
-item gets fixed by the upgrade itself.
+**Hardening follow-ups dispositioned (PR #36 review, applied
+2026-12-16):** sudo tightening turned out unnecessary — no NOPASSWD
+grant exists on the VM (password-required verified). The system-wide
+`kernel.apparmor_restrict_unprivileged_userns=0` fallback was
+replaced with scoped per-binary AppArmor profiles (committed under
+`research/pi/probes/p4-second-host/apparmor/`), sysctl restored to 1,
+and both runtimes re-verified. Still open: rootfs rebuild
+reproducibility should stop depending on the host CA bundle copy and
+the live apt snapshot (pinned bundle + snapshot) at the next rebuild,
+which is also when the fixable UNKNOWN `login`/`passwd` item gets
+fixed by the upgrade itself.
 Implementation notes carried forward: (1) concurrent gateway calls sharing
 one run's cost-tokens budget must track in-flight reserved estimates
 (`used + inFlightReserved + estimate <= limit`), not `budgets.used` alone;

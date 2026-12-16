@@ -2998,6 +2998,14 @@ linger/second-host provisioning move to the P4 entry gate. No provider,
 egress, or headless authorization granted. G3 closure recording follows
 re-review of the amended revision.
 
+**Scan refresh 2026-12-16:** DB `67f73478…` (NextUpdate
+2026-12-17T01:11:48Z), 215 findings; 2 fixable, both UNKNOWN severity
+(`CVE-2026-150246` login/passwd) — Decision 1 blocks only fixable
+CRITICAL/HIGH, so reliance continues under unchanged policy. One new
+unfixed HIGH named exception joins the manifest `9f233466…` list:
+`CVE-2026-91094` (dpkg). Mechanical extension under unchanged
+Decision 1 policy. Review date 2027-01-11 unchanged.
+
 **Scan refresh 2026-12-14:** DB `364d7b6c…` (NextUpdate
 2026-12-15T01:16:37Z), 207 findings, 0 fixable, same 9 named exceptions;
 mechanical extension under unchanged Decision 1 policy. Review date

@@ -37,31 +37,44 @@ if (
 	process.exit(0);
 }
 
+const CGROUP_CANDIDATES = [
+	"/sys/fs/cgroup",
+	`/sys/fs/cgroup/user.slice/user-${process.getuid?.() ?? 1000}.slice/user@${process.getuid?.() ?? 1000}.service`,
+];
+
 function sample(): {
 	memoryCurrent: number | null;
 	pidsCurrent: number | null;
 	load1: number | null;
+	cgroupRoot: string | null;
 	error?: string;
 } {
-	try {
-		const num = (path: string) => {
-			const raw = readFileSync(path, "utf8").trim();
-			const n = Number(raw);
-			return Number.isSafeInteger(n) ? n : null;
-		};
-		return {
-			memoryCurrent: num("/sys/fs/cgroup/memory.current"),
-			pidsCurrent: num("/sys/fs/cgroup/pids.current"),
-			load1: Number(readFileSync("/proc/loadavg", "utf8").split(" ")[0]),
-		};
-	} catch (e) {
-		return {
-			memoryCurrent: null,
-			pidsCurrent: null,
-			load1: null,
-			error: e instanceof Error ? e.message : "sample-failed",
-		};
+	const errors: string[] = [];
+	for (const root of CGROUP_CANDIDATES) {
+		try {
+			const num = (name: string) => {
+				const n = Number(readFileSync(`${root}/${name}`, "utf8").trim());
+				return Number.isSafeInteger(n) ? n : null;
+			};
+			const memoryCurrent = num("memory.current");
+			if (memoryCurrent !== null)
+				return {
+					memoryCurrent,
+					pidsCurrent: num("pids.current"),
+					load1: Number(readFileSync("/proc/loadavg", "utf8").split(" ")[0]),
+					cgroupRoot: root,
+				};
+		} catch (e) {
+			errors.push(e instanceof Error ? e.message : "sample-failed");
+		}
 	}
+	return {
+		memoryCurrent: null,
+		pidsCurrent: null,
+		load1: null,
+		cgroupRoot: null,
+		error: errors.join("; "),
+	};
 }
 
 const before = sample();

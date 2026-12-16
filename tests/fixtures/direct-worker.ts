@@ -8,6 +8,21 @@ if (mode === "exit64") process.exit(64);
 if (mode === "bad-protocol") {
 	writeSync(1, "garbage\n");
 	setInterval(() => {}, 1000);
+} else if (mode === "scalar-json") {
+	writeSync(1, "123\n");
+	setInterval(() => {}, 1000);
+} else if (mode === "oversize-line") {
+	writeSync(1, `${"x".repeat(70_000)}\n`);
+	setInterval(() => {}, 1000);
+} else if (mode === "oversize-frame") {
+	writeSync(1, "x".repeat(70_000));
+	setInterval(() => {}, 1000);
+} else if (mode === "unknown-msg") {
+	writeSync(
+		1,
+		'{"version":1,"type":"ready","seq":1}\n{"version":1,"type":"bogus"}\n',
+	);
+	setInterval(() => {}, 1000);
 } else if (mode === "never-ready") {
 	setInterval(() => {}, 1000);
 } else {

@@ -668,6 +668,8 @@ function directFixture() {
 		base,
 		workspaceRoot,
 		input,
+		readyReal,
+		fakeSpawn,
 		run,
 		runPersistent,
 		runBudget,
@@ -1196,21 +1198,110 @@ test("direct driver real mode requires ext4 workspace proof before admission", a
 
 test("direct driver rejects tampered rootfs and wrong seccomp pin preflight", async () => {
 	const f = directFixture();
-	writeFileSync(join(f.base, "rootfs", "evil"), "x");
-	await expect(f.run("happy")).rejects.toThrow("preflight");
-	f.cleanup();
+	try {
+		const evil = join(f.base, "rootfs", "evil");
+		writeFileSync(evil, "x");
+		await expect(f.run("happy")).rejects.toThrow("preflight");
+		await expect(f.run("happy", { artifactRootfs: evil })).rejects.toThrow(
+			"preflight",
+		);
+	} finally {
+		f.cleanup();
+	}
 	const g = directFixture();
-	await expect(
-		g.run("happy", { seccompSha256: "0".repeat(64) }),
-	).rejects.toThrow("preflight");
-	g.cleanup();
+	try {
+		const notDir = join(g.base, "not-dir");
+		writeFileSync(notDir, "x");
+		await expect(g.run("happy", { cgroupParent: notDir })).rejects.toThrow(
+			"preflight",
+		);
+		await expect(
+			g.run("happy", { timeouts: { readyTimeoutMs: -1 } }),
+		).rejects.toThrow("preflight");
+		await expect(
+			g.run("happy", { seccompSha256: `sha256:${"0".repeat(64)}` }),
+		).rejects.toThrow("preflight");
+	} finally {
+		g.cleanup();
+	}
 });
 
 test("direct driver bad protocol fails closed", async () => {
+	for (const mode of [
+		"bad-protocol",
+		"scalar-json",
+		"oversize-line",
+		"oversize-frame",
+		"unknown-msg",
+	]) {
+		const f = directFixture();
+		try {
+			const result = await f.run(mode);
+			expect(result.failure).toBe("protocol");
+			expect(result.stopped).toBe(true);
+		} finally {
+			f.cleanup();
+		}
+	}
+});
+
+test("direct driver fails closed when spawn throws or lease drops before ready", async () => {
 	const f = directFixture();
-	const result = await f.run("bad-protocol");
-	expect(result.failure).toBe("protocol");
-	expect(result.stopped).toBe(true);
+	try {
+		const spawnErr = await f.run("happy", {
+			spawnProcess: () => {
+				throw new Error("spawn boom");
+			},
+		});
+		expect(spawnErr.failure).toBe("create");
+		expect(spawnErr.stopped).toBe(false);
+	} finally {
+		f.cleanup();
+	}
+	const g = directFixture();
+	try {
+		const { db, realCtx } = g.readyReal();
+		const inner = g.fakeSpawn("never-ready");
+		try {
+			const dropped = await runDirectDomain(
+				db,
+				realCtx,
+				{ ...g.input, domainId: crypto.randomUUID() },
+				policy,
+				{
+					artifactRootfs: join(g.base, "rootfs"),
+					cgroupParent: join(g.base, "sysfs"),
+					seccompProfile: seccomp,
+					seccompSha256: canonicalJsonSha256(seccomp),
+					hostUid: 1000,
+					subuidBase: 100000,
+					stateRoot: join(g.base, "state"),
+					spawnProcess: () => {
+						setTimeout(() => {
+							s.releaseWorkspaceLease(db, {
+								workspace: realCtx.workspace,
+								owner: realCtx.owner,
+								epoch: realCtx.epoch,
+								nowMs: Date.now(),
+							});
+						}, 20);
+						return inner();
+					},
+					timeouts: {
+						readyTimeoutMs: 1500,
+						stopGraceMs: 800,
+						leafEmptyTimeoutMs: 400,
+					},
+				},
+			);
+			expect(dropped.failure).toBe("interrupted");
+			expect(dropped.stopped).toBe(true);
+		} finally {
+			db.close();
+		}
+	} finally {
+		g.cleanup();
+	}
 });
 
 test("direct restore requires cgroup absence, valid proof, clean run/workspace state, and preserves dirty workspace", async () => {
@@ -1259,100 +1350,7 @@ test("direct restore requires cgroup absence, valid proof, clean run/workspace s
 			if (!lease.ok) throw new Error("Expected successor lease");
 			expect(lease.epoch).toBe(2);
 
-			const runnerDirect = await import("../src/runner-direct.ts");
-			const reconcileDirect = runnerDirect.reconcileDirectDomain;
-
-			// Leaf still exists -> must refuse and keep fence in place.
-			expect(() =>
-				reconcileDirect(db, domainId, {
-					cgroupParent: join(f.base, "sysfs"),
-					allowFakeParent: true,
-					controllerGone: true,
-					actor: "human:operator",
-					evidenceRef: "approval:restore-1",
-					successorOwner: "restore-operator",
-					successorEpoch: 2,
-				}),
-			).toThrow(/exists/);
-			expect(s.auditUnresolvedDomains(db).fenced).toBe(true);
-
-			// Recreated scope path -> must refuse, and fresh recoverDirectDomain clears it.
-			rmSync(leaf, { recursive: true, force: true });
-			const scope = `${leaf}.scope`;
-			mkdirSync(scope, { recursive: true });
-			expect(() =>
-				reconcileDirect(db, domainId, {
-					cgroupParent: join(f.base, "sysfs"),
-					allowFakeParent: true,
-					controllerGone: true,
-					actor: "human:operator",
-					evidenceRef: "approval:restore-1",
-					successorOwner: "restore-operator",
-					successorEpoch: 2,
-				}),
-			).toThrow(/exists/);
-			rmSync(scope, { recursive: true, force: true });
-
-			// Inspection error on cgroupParent (unreadable / missing) -> refuses.
-			expect(() =>
-				reconcileDirect(db, domainId, {
-					cgroupParent: join(f.base, "missing-sysfs"),
-					allowFakeParent: true,
-					controllerGone: true,
-					actor: "human:operator",
-					evidenceRef: "approval:restore-1",
-					successorOwner: "restore-operator",
-					successorEpoch: 2,
-				}),
-			).toThrow(/inspection/);
-			const blockedParent = join(f.base, "blocked-sysfs");
-			mkdirSync(blockedParent, { mode: 0o700 });
-			chmodSync(blockedParent, 0o000);
-			try {
-				if (process.geteuid?.() !== 0) {
-					expect(() =>
-						reconcileDirect(db, domainId, {
-							cgroupParent: blockedParent,
-							allowFakeParent: true,
-							controllerGone: true,
-							actor: "human:operator",
-							evidenceRef: "approval:restore-1",
-							successorOwner: "restore-operator",
-							successorEpoch: 2,
-						}),
-					).toThrow(/absence/);
-				}
-			} finally {
-				chmodSync(blockedParent, 0o700);
-			}
-
-			// Non-sysfs parent without allowFakeParent -> refuses.
-			expect(() =>
-				reconcileDirect(db, domainId, {
-					cgroupParent: join(f.base, "sysfs"),
-					controllerGone: true,
-					actor: "human:operator",
-					evidenceRef: "approval:restore-1",
-					successorOwner: "restore-operator",
-					successorEpoch: 2,
-				}),
-			).toThrow(/cgroup parent/);
-
-			// Missing controller attestation -> must refuse.
-			expect(() =>
-				reconcileDirect(db, domainId, {
-					cgroupParent: join(f.base, "sysfs"),
-					allowFakeParent: true,
-					controllerGone: false,
-					actor: "human:operator",
-					evidenceRef: "approval:restore-1",
-					successorOwner: "restore-operator",
-					successorEpoch: 2,
-				}),
-			).toThrow(/Controller death/);
-
-			// Clean absence -> reconciles while keeping last event unknown.
-			const reconciled = reconcileDirectDomain(db, domainId, {
+			const baseReconcile = {
 				cgroupParent: join(f.base, "sysfs"),
 				allowFakeParent: true,
 				controllerGone: true,
@@ -1360,7 +1358,52 @@ test("direct restore requires cgroup absence, valid proof, clean run/workspace s
 				evidenceRef: "approval:restore-1",
 				successorOwner: "restore-operator",
 				successorEpoch: 2,
-			});
+			};
+			const reconcileDirect = (
+				overrides: Partial<s.DirectReconcileOptions> = {},
+			) =>
+				reconcileDirectDomain(db, domainId, { ...baseReconcile, ...overrides });
+
+			// Leaf still exists -> must refuse and keep fence in place.
+			expect(() => reconcileDirect()).toThrow(/exists/);
+			expect(s.auditUnresolvedDomains(db).fenced).toBe(true);
+
+			// Recreated scope path -> must refuse.
+			rmSync(leaf, { recursive: true, force: true });
+			const scope = `${leaf}.scope`;
+			mkdirSync(scope, { recursive: true });
+			expect(() => reconcileDirect()).toThrow(/exists/);
+			rmSync(scope, { recursive: true, force: true });
+
+			// Inspection error on cgroupParent (unreadable / missing) -> refuses.
+			expect(() =>
+				reconcileDirect({ cgroupParent: join(f.base, "missing-sysfs") }),
+			).toThrow(/inspection/);
+			const blockedParent = join(f.base, "blocked-sysfs");
+			mkdirSync(blockedParent, { mode: 0o700 });
+			chmodSync(blockedParent, 0o000);
+			try {
+				if (process.geteuid?.() !== 0) {
+					expect(() =>
+						reconcileDirect({ cgroupParent: blockedParent }),
+					).toThrow(/absence/);
+				}
+			} finally {
+				chmodSync(blockedParent, 0o700);
+			}
+
+			// Non-sysfs parent without allowFakeParent -> refuses.
+			expect(() => reconcileDirect({ allowFakeParent: false })).toThrow(
+				/cgroup parent/,
+			);
+
+			// Missing controller attestation -> must refuse.
+			expect(() => reconcileDirect({ controllerGone: false })).toThrow(
+				/Controller death/,
+			);
+
+			// Clean absence -> reconciles while keeping last event unknown.
+			const reconciled = reconcileDirect();
 			expect(reconciled.events.at(-1)?.kind).toBe("unknown");
 			expect(reconciled.unresolved).toBe(true);
 			expect(reconciled.reconciliation).toMatchObject({
@@ -1372,14 +1415,9 @@ test("direct restore requires cgroup absence, valid proof, clean run/workspace s
 
 			// Competing disposition with different actor/evidence rejected.
 			expect(() =>
-				reconcileDirect(db, domainId, {
-					cgroupParent: join(f.base, "sysfs"),
-					allowFakeParent: true,
-					controllerGone: true,
+				reconcileDirect({
 					actor: "human:other",
 					evidenceRef: "approval:restore-2",
-					successorOwner: "restore-operator",
-					successorEpoch: 2,
 				}),
 			).toThrow(/Conflicting/);
 
@@ -1545,6 +1583,70 @@ test("reconcileDirectDomain refuses unqualified non-recovered unknown observatio
 					successorEpoch: 2,
 				}),
 			).toThrow(/recovery proof/);
+		} finally {
+			db.close();
+		}
+	} finally {
+		f.cleanup();
+	}
+});
+
+test("recoverDirectDomain fails closed on missing, v1, fake parent, and still-populated leaves", async () => {
+	const f = directFixture();
+	try {
+		const { result, dbPath } = await f.runPersistent("happy");
+		const domainId = result.domain!.domainId;
+		const leaf = join(f.base, "sysfs/loom-direct-leaf");
+		writeFileSync(join(leaf, "cgroup.events"), "populated 1\nfrozen 0\n");
+		writeFileSync(join(leaf, "cgroup.kill"), "");
+		const db = s.openExistingDb(dbPath);
+		try {
+			await expect(
+				recoverDirectDomain(db, crypto.randomUUID(), {
+					cgroupParent: join(f.base, "sysfs"),
+					allowFakeParent: true,
+					controllerGone: true,
+				}),
+			).rejects.toThrow("backend");
+			const badParent = await recoverDirectDomain(db, domainId, {
+				cgroupParent: join(f.base, "sysfs"),
+				controllerGone: true,
+			});
+			expect(badParent.stopped).toBe(false);
+			expect(badParent.failure).toBe("backend");
+			const stillPopulated = await recoverDirectDomain(db, domainId, {
+				cgroupParent: join(f.base, "sysfs"),
+				allowFakeParent: true,
+				controllerGone: true,
+				timeoutMs: 30,
+			});
+			expect(stillPopulated.stopped).toBe(false);
+			expect(stillPopulated.failure).toBe("cleanup");
+			const v1Id = "00000000-0000-4000-8000-000000000052";
+			const v1Db = ready();
+			try {
+				s.admitDomain(
+					v1Db,
+					ctx,
+					{
+						domainId: v1Id,
+						endpoint: "unix:///fixture/docker-sock",
+						config: v2Input.config,
+						deadlineMs: 10000,
+						authority: { kind: "root" },
+					},
+					policy,
+				);
+				const v1Res = await recoverDirectDomain(v1Db, v1Id, {
+					cgroupParent: join(f.base, "sysfs"),
+					allowFakeParent: true,
+					controllerGone: true,
+				});
+				expect(v1Res.stopped).toBe(false);
+				expect(v1Res.failure).toBe("backend");
+			} finally {
+				v1Db.close();
+			}
 		} finally {
 			db.close();
 		}

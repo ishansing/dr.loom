@@ -39,10 +39,14 @@ import {
 	type DomainRecord,
 	drawBudget,
 	type EffectDecision,
+	getAction,
 	getBudget,
 	getDomain,
+	isDomainAdmissionFenced,
 	listDomains,
+	reconcileDomain,
 	recordDomainObservation,
+	recordFinish,
 	recordUsage,
 	type WriteContext,
 	writeGate,
@@ -599,7 +603,7 @@ export async function runDirectDomain(
 	try {
 		admitted = db
 			.transaction(() => {
-				if (listDomains(db).some((domain) => domain.unresolved))
+				if (listDomains(db).some((domain) => isDomainAdmissionFenced(domain)))
 					throw new DirectLaunchError("busy");
 				return admitDomain(
 					db,
@@ -1271,10 +1275,31 @@ export async function recoverDirectDomain(
 			empty = drained();
 		}
 		if (!empty) return refuse(domain, "cleanup");
-		const recorded = recordDomainObservation(db, domainId, {
-			kind: "unknown",
-			evidenceRef: `trace:direct-recovered-stopped:leaf:${m[1]}:${m[2]}`,
-		});
+		const evidenceRef = `trace:direct-recovered-stopped:leaf:${m[1]}:${m[2]}`;
+		const recorded = db
+			.transaction(() => {
+				const updated = recordDomainObservation(db, domainId, {
+					kind: "unknown",
+					evidenceRef,
+				});
+				const action = getAction(db, {
+					runId: domain.runId,
+					threadId: domain.threadId,
+					actionId: domainId,
+				});
+				if (action?.outcome === "pending") {
+					recordFinish(db, {
+						runId: domain.runId,
+						threadId: domain.threadId,
+						actionId: domainId,
+						actor: "system:supervisor",
+						outcome: "interrupted",
+						evidenceRef,
+					});
+				}
+				return updated;
+			})
+			.immediate();
 		return { domain: recorded, stopped: true, failure: null };
 	} catch {
 		return refuse(domain, "cleanup");
@@ -1283,4 +1308,96 @@ export async function recoverDirectDomain(
 			closeSync(fd);
 		} catch {}
 	}
+}
+
+export interface DirectReconcileOptions {
+	cgroupParent: string;
+	controllerGone?: boolean;
+	actor: string;
+	evidenceRef: string;
+	successorOwner: string;
+	successorEpoch: number;
+	nowMs?: number;
+	/** Test seam only (fake sysfs parents); production/CLI never set it. */
+	allowFakeParent?: boolean;
+}
+
+/**
+ * Trusted supervisor verification and human-approved reconciliation of an
+ * interrupted v2 direct domain (ADR-034). Confirms controller death,
+ * matches persisted started/recovered-stopped device+inode, requires
+ * absence of both leaf and scope, and records the disposition atomically.
+ */
+export function reconcileDirectDomain(
+	db: import("bun:sqlite").Database,
+	domainId: string,
+	options: DirectReconcileOptions,
+): DomainRecord {
+	if (options.controllerGone !== true)
+		throw new Error("Controller death must be attested");
+	if (
+		!options.allowFakeParent &&
+		options.cgroupParent !== CGROUP_MOUNT &&
+		!options.cgroupParent.startsWith(`${CGROUP_MOUNT}/`)
+	)
+		throw new Error("Invalid cgroup parent");
+	let parentStat: ReturnType<typeof lstatSync>;
+	try {
+		parentStat = lstatSync(options.cgroupParent);
+	} catch {
+		throw new Error("Cgroup parent inspection failed");
+	}
+	if (!parentStat.isDirectory())
+		throw new Error("Cgroup parent is not a directory");
+	const domain = getDomain(db, domainId);
+	if (!domain) throw new Error("No such domain");
+	if (
+		domain.profileVersion !== 2 ||
+		domain.backend !== "crun" ||
+		typeof domain.cgroupLeaf !== "string"
+	)
+		throw new Error("Domain reconciliation requires profile v2 crun");
+	const started = domain.events.find((e) => e.kind === "started");
+	const startMatch = /^trace:direct-started:leaf:(\d+):(\d+)$/.exec(
+		started?.evidenceRef ?? "",
+	);
+	const last = domain.events.at(-1);
+	const recMatch = /^trace:direct-recovered-stopped:leaf:(\d+):(\d+)$/.exec(
+		last?.evidenceRef ?? "",
+	);
+	if (
+		!started ||
+		!startMatch ||
+		!last ||
+		last.kind !== "unknown" ||
+		!recMatch ||
+		last.id <= started.id ||
+		recMatch[1] !== startMatch[1] ||
+		recMatch[2] !== startMatch[2]
+	)
+		throw new Error("Missing or mismatched domain recovery proof");
+	for (const candidate of [
+		join(options.cgroupParent, domain.cgroupLeaf),
+		join(options.cgroupParent, `${domain.cgroupLeaf}.scope`),
+	]) {
+		try {
+			lstatSync(candidate, { bigint: true });
+		} catch (error) {
+			if ((error as { code?: string }).code === "ENOENT") continue;
+			throw new Error("Cgroup absence check failed");
+		}
+		throw new Error("Cgroup leaf or scope still exists; recover first");
+	}
+	return reconcileDomain(db, {
+		domainId,
+		startedEventId: started.id,
+		recoveryEventId: last.id,
+		dev: startMatch[1]!,
+		ino: startMatch[2]!,
+		actor: options.actor,
+		evidenceRef: options.evidenceRef,
+		successorOwner: options.successorOwner,
+		successorEpoch: options.successorEpoch,
+		...(options.nowMs !== undefined ? { nowMs: options.nowMs } : {}),
+	});
 }

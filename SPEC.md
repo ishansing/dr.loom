@@ -5649,8 +5649,7 @@ Report 63 maps every P4 entry item to evidence: real-cost repeats
 design+implementation, second-host qualification, full-driver
 repeats (greenfield ×3 VM + ×2 host1 on the new rootfs; Docker lab
 suite 19/19 on both hosts), rows 4–5 disposition (final-payload
-accepted residual; Pi output path open, scoped as packet 64 inside
-report 63). Current-master gates re-verified on the VM: 312 tests,
+accepted residual; Pi output path open, scoped in packet 64). Current-master gates re-verified on the VM: 312 tests,
 drill, baseline medians 269–454 ms (vs 24–28 ms host1; same
 outcomes). GLM free upstreams remained 429-exhausted across spaced
 probes (latest alias + 5.3); the GLM repeat set is deferred to

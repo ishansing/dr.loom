@@ -3563,14 +3563,7 @@ attempts (retired-model 404, Gemma upstream 429s) settled 15,000
 tokens across 6 cancelled intents; nothing unresolved. The
 repeated-goldens-with-real-costs P4 entry item is evidenced at
 baseline-lane scope; rows 4–5 remainders and full-driver repeat
-rollup remain open. **Rollup 2026-12-16 (report63):** full-driver
-repeats evidenced at lab scale on both hosts (greenfield ×3 VM +
-×2 host1, Docker suite 19/19 both); GLM free repeat deferred —
-both GLM free slugs returned sustained upstream 429s across spaced
-probes while Nemotron completed 24/24 + 22/24 (second run stopped
-by the provider's free-models-per-day quota, all attempts
-cancel-accounted, ledger clean at 857,945). Alpha remains barred
-pending report63 remaining items.
+rollup remain open.
 Credentials are supplied only supervisor-side:
 `OPENROUTER_API_KEY` environment variable, or the mode-600 env file
 `~/.config/loom/openrouter.env` outside the repo (fixture script resolves

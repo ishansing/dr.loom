@@ -73,6 +73,22 @@ export const GATEWAY_FIXTURE_MODEL = "nvidia/nemotron-3.5-lightning:free";
 /** Recorded ADR-033 cost-tokens cap (decisions.md; 1B extension 2026-12-14). */
 export const GATEWAY_FIXTURE_TOKEN_CAP = 1_000_000_000;
 
+function readEnvFileKey(homeDir: string, name: string): string | undefined {
+	const path = join(homeDir, ".config", "loom", "openrouter.env");
+	if (!existsSync(path)) return undefined;
+	try {
+		// Credential file must not be group/world accessible.
+		if ((statSync(path).mode & 0o077) !== 0) return undefined;
+	} catch {
+		return undefined;
+	}
+	for (const line of readFileSync(path, "utf8").split("\n")) {
+		const m = new RegExp(`^(?:export\\s+)?${name}=(.*)$`).exec(line.trim());
+		if (m?.[1]) return m[1].trim().replace(/^["']|["']$/g, "");
+	}
+	return undefined;
+}
+
 /**
  * Resolve the OpenRouter key supervisor-side only: process environment
  * first, else the mode-600 env file `~/.config/loom/openrouter.env`.
@@ -83,19 +99,7 @@ export function loadGatewayApiKey(
 	homeDir: string = homedir(),
 ): string | undefined {
 	if (env.OPENROUTER_API_KEY) return env.OPENROUTER_API_KEY;
-	const path = join(homeDir, ".config", "loom", "openrouter.env");
-	if (!existsSync(path)) return undefined;
-	try {
-		// Credential file must not be group/world accessible.
-		if ((statSync(path).mode & 0o077) !== 0) return undefined;
-	} catch {
-		return undefined;
-	}
-	for (const line of readFileSync(path, "utf8").split("\n")) {
-		const m = /^(?:export\s+)?OPENROUTER_API_KEY=(.*)$/.exec(line.trim());
-		if (m?.[1]) return m[1].trim().replace(/^["']|["']$/g, "");
-	}
-	return undefined;
+	return readEnvFileKey(homeDir, "OPENROUTER_API_KEY");
 }
 
 // In-flight reserves scoped per Database instance: two stores sharing a

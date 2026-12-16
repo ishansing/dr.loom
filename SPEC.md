@@ -5642,6 +5642,21 @@ provisioning.md`. VM creation is owner-executed; qualification runs
 agent-executed over SSH once access verifies. No provider effect
 authorized by the decision itself.
 
+#### Real-cost completion run (backup key) — 2026-12-16
+
+Primary-key free quota exhausted mid-run (see partial accounting
+there); owner supplied `OPENROUTER_API_KEY_BACKUP` (env-file,
+loader fallback added — manual toggle only, no auto-rotation).
+GLM free slugs remained upstream-429 on both keys across spaced
+probes, so the completion set ran on the recorded Nemotron model
+with the backup key exported as primary for the run: **24/24
+applied first-attempt, 5,056 tokens**, gateway medians 1.9–2.3 s,
+golden medians 25–29 ms. Ledger after: 863,001 / 1B, nothing
+unresolved. Combined repeat evidence now stands at three full
+24-rep sets (Dec 16 ×2 complete + 1 partial 22/24) across two
+keys/models churn; GLM repeat set still deferred to upstream
+recovery.
+
 #### P4 entry evidence rollup — 2026-12-16
 
 Report 63 maps every P4 entry item to evidence: real-cost repeats

@@ -73,16 +73,7 @@ export const GATEWAY_FIXTURE_MODEL = "nvidia/nemotron-3.5-lightning:free";
 /** Recorded ADR-033 cost-tokens cap (decisions.md; 1B extension 2026-12-14). */
 export const GATEWAY_FIXTURE_TOKEN_CAP = 1_000_000_000;
 
-/**
- * Resolve the OpenRouter key supervisor-side only: process environment
- * first, else the mode-600 env file `~/.config/loom/openrouter.env`.
- * Never persisted or logged by callers.
- */
-export function loadGatewayApiKey(
-	env: NodeJS.ProcessEnv = process.env,
-	homeDir: string = homedir(),
-): string | undefined {
-	if (env.OPENROUTER_API_KEY) return env.OPENROUTER_API_KEY;
+function readEnvFileKey(homeDir: string, name: string): string | undefined {
 	const path = join(homeDir, ".config", "loom", "openrouter.env");
 	if (!existsSync(path)) return undefined;
 	try {
@@ -92,10 +83,29 @@ export function loadGatewayApiKey(
 		return undefined;
 	}
 	for (const line of readFileSync(path, "utf8").split("\n")) {
-		const m = /^(?:export\s+)?OPENROUTER_API_KEY=(.*)$/.exec(line.trim());
+		const m = new RegExp(`^(?:export\\s+)?${name}=(.*)$`).exec(line.trim());
 		if (m?.[1]) return m[1].trim().replace(/^["']|["']$/g, "");
 	}
 	return undefined;
+}
+
+/**
+ * Resolve the OpenRouter key supervisor-side only, in order:
+ * OPENROUTER_API_KEY env, env-file OPENROUTER_API_KEY, then the
+ * OPENROUTER_API_KEY_BACKUP fallbacks (env, env file) — the backup
+ * exists so a primary-key daily-quota exhaustion does not block
+ * recorded-allowance work (owner-supplied 2026-12-16). Never
+ * persisted or logged by callers.
+ */
+export function loadGatewayApiKey(
+	env: NodeJS.ProcessEnv = process.env,
+	homeDir: string = homedir(),
+): string | undefined {
+	if (env.OPENROUTER_API_KEY) return env.OPENROUTER_API_KEY;
+	const primary = readEnvFileKey(homeDir, "OPENROUTER_API_KEY");
+	if (primary) return primary;
+	if (env.OPENROUTER_API_KEY_BACKUP) return env.OPENROUTER_API_KEY_BACKUP;
+	return readEnvFileKey(homeDir, "OPENROUTER_API_KEY_BACKUP");
 }
 
 // In-flight reserves scoped per Database instance: two stores sharing a

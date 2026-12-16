@@ -3570,12 +3570,22 @@ both GLM free slugs returned sustained upstream 429s across spaced
 probes while Nemotron completed 24/24 + 22/24 (second run stopped
 by the provider's free-models-per-day quota, all attempts
 cancel-accounted, ledger clean at 857,945). Alpha remains barred
-pending report63 remaining items.
+pending report63 remaining items. **Backup-key completion
+2026-12-16:** after primary-key daily-quota exhaustion, the
+completion set ran on Nemotron with the owner-supplied backup key
+(exported as primary for the run; loader fallback is manual-toggle
+only): 24/24 first-attempt, 5,056 tokens. GLM free slugs remained
+upstream-429 on both keys; GLM repeat set still deferred.
 Credentials are supplied only supervisor-side:
 `OPENROUTER_API_KEY` environment variable, or the mode-600 env file
 `~/.config/loom/openrouter.env` outside the repo (fixture script resolves
 env first) — never in chat, repo, store rows, or domain mounts; the key is
-created/rotated by the owner in the OpenRouter dashboard. No other
+created/rotated by the owner in the OpenRouter dashboard. A backup key
+(`OPENROUTER_API_KEY_BACKUP`, same channels, owner-supplied 2026-12-16)
+is the loader fallback when the primary is absent — note the loader
+cannot detect primary-quota exhaustion, so fallback selection remains
+an operator decision (toggle which variable is set), not automatic
+rotation: no silent account substitution (SPEC provider boundary). No other
 provider, model, or destination is within this allowance. Metering
 accumulates in a supervisor-chosen persistent ledger DB via
 `loom gateway call` (same key resolution, key checked before any DB

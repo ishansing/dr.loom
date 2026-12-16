@@ -490,6 +490,29 @@ test("loadGatewayApiKey prefers env, parses the env file, and refuses loose perm
 			s.loadGatewayApiKey({ OPENROUTER_API_KEY: "env-key" }, withFile),
 		).toBe("env-key");
 		expect(s.loadGatewayApiKey({}, withFile)).toBe("file-key");
+		// Backup fallbacks: env before file, primary always wins.
+		const withBackup = homeWithEnvFile(
+			"OPENROUTER_API_KEY=primary-file\nOPENROUTER_API_KEY_BACKUP=backup-file\n",
+		);
+		homes.push(withBackup);
+		expect(s.loadGatewayApiKey({}, withBackup)).toBe("primary-file");
+		expect(
+			s.loadGatewayApiKey(
+				{ OPENROUTER_API_KEY_BACKUP: "backup-env" },
+				withBackup,
+			),
+		).toBe("primary-file");
+		const backupOnly = homeWithEnvFile(
+			"OPENROUTER_API_KEY_BACKUP=backup-file\n",
+		);
+		homes.push(backupOnly);
+		expect(
+			s.loadGatewayApiKey(
+				{ OPENROUTER_API_KEY_BACKUP: "backup-env" },
+				backupOnly,
+			),
+		).toBe("backup-env");
+		expect(s.loadGatewayApiKey({}, backupOnly)).toBe("backup-file");
 		const exported = homeWithEnvFile(
 			'export OPENROUTER_API_KEY="quoted-key"\n',
 		);

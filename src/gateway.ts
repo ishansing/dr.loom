@@ -90,16 +90,22 @@ function readEnvFileKey(homeDir: string, name: string): string | undefined {
 }
 
 /**
- * Resolve the OpenRouter key supervisor-side only: process environment
- * first, else the mode-600 env file `~/.config/loom/openrouter.env`.
- * Never persisted or logged by callers.
+ * Resolve the OpenRouter key supervisor-side only, in order:
+ * OPENROUTER_API_KEY env, env-file OPENROUTER_API_KEY, then the
+ * OPENROUTER_API_KEY_BACKUP fallbacks (env, env file) — the backup
+ * exists so a primary-key daily-quota exhaustion does not block
+ * recorded-allowance work (owner-supplied 2026-12-16). Never
+ * persisted or logged by callers.
  */
 export function loadGatewayApiKey(
 	env: NodeJS.ProcessEnv = process.env,
 	homeDir: string = homedir(),
 ): string | undefined {
 	if (env.OPENROUTER_API_KEY) return env.OPENROUTER_API_KEY;
-	return readEnvFileKey(homeDir, "OPENROUTER_API_KEY");
+	const primary = readEnvFileKey(homeDir, "OPENROUTER_API_KEY");
+	if (primary) return primary;
+	if (env.OPENROUTER_API_KEY_BACKUP) return env.OPENROUTER_API_KEY_BACKUP;
+	return readEnvFileKey(homeDir, "OPENROUTER_API_KEY_BACKUP");
 }
 
 // In-flight reserves scoped per Database instance: two stores sharing a

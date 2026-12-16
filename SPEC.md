@@ -5736,7 +5736,11 @@ fallback was replaced with scoped per-binary AppArmor profiles
 `userns` grants for `/usr/local/bin/crun` and `/usr/bin/rootlesskit`
 only, modeled on Ubuntu's shipped crun profile) and the sysctl was
 restored to the Ubuntu default `1`; plain `unshare -Ur` is denied
-again as intended.
+again as intended. Post-hardening verification on the VM: crun
+systemd-manager bundle and Docker rootless container both execute
+under the scoped profiles at restrict=1; headless greenfield and
+Docker channel smokes pass (candidate UID/GID 165531, artifact ACL
+verified, 40 tokens settled in throwaway lab DBs).
 
 #### Domain→supervisor gateway channel execution — 2026-12-14
 

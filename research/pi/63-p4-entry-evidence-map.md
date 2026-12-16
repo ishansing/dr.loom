@@ -45,6 +45,8 @@ every item is met, and rows 4–5/Pi items below remain open.
 2. A GLM-model real-cost repeat set once the GLM free pool recovers
    (or paid-GLM amendment) — comparability across model families.
 3. Production-profile long-run repeats (many domains, sustained
-   load, restore rehearsal per ROADMAP P4 ordered work).
+   load, restore rehearsal per ROADMAP P4 ordered work) — scoped
+   in packet 65 (12-domain pilot definition; production-profile
+   stress run separate).
 4. Scan refresh cadence (next DB rollover 2026-12-17T01:11:48Z) and
    allowance expiry 2026-12-31 renewal decision.

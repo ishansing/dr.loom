@@ -5642,6 +5642,19 @@ provisioning.md`. VM creation is owner-executed; qualification runs
 agent-executed over SSH once access verifies. No provider effect
 authorized by the decision itself.
 
+#### Long-run pilot execution (VM) — 2026-12-16
+
+Packet 65 pilot executed on the second host (VM was briefly
+powered off, then restored): **12/12 sequential full-driver
+greenfield domains passed**, each with anchored stop proof; host
+cgroup sampling (user-slice path) before/after shows pids flat at
+60 and memory delta +565,248 bytes over the run (within noise, no
+leak accumulation); no leftover scopes in `app.slice` afterward.
+First pilot attempt was sample-blind (root cgroup path ENOENT on
+Ubuntu) — harness fixed to try the user-slice path and re-run
+clean. Kill/recovery and restore-rehearsal cells of packet 65
+remain separate future harnesses.
+
 #### Long-run repeats packet — 2026-12-16
 
 Packet 65 scopes the remaining full-driver repeat item: a

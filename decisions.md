@@ -3752,10 +3752,11 @@ lease/kill semantics, and both pending action and outbox checks. The
 records those conditions. This does not authorize deployment or a kill reset.
 
 **Implementation status — 2026-12-16:** Schema v13 (`domain_reconciliations`),
-`reconcileDomain` (`src/store.ts`), `reconcileDirectDomain` (`src/runner-direct.ts`),
-and the `--restore` rehearsal (`tests/evals/p4-long-run-crash.ts`) are
-implemented on `feat/p4-lab-restore` with portable gates green (317/317 tests),
-checksum-verified `gitleaks 8.30.1` clean (git and dir modes), and staging VM
-rehearsals passing (`--restore` 3/3 and `--restore-fence` 3/3 under recorded
-systemd/crun/rootfs/seccomp pins). Qualified human review and owner sign-off
-remain required before merge; no deployment or kill reset is authorized.
+proof-gated `commitDomainReconciliation` (`src/store.ts`), `reconcileDirectDomain`
+(`src/runner-direct.ts`, with public `reconcileDomain` removed), and the
+`--restore` rehearsal (`tests/evals/p4-long-run-crash.ts`) are implemented on
+`feat/p4-lab-restore` with portable gates green (319/319 tests, 96.61% funcs /
+93.12% lines), checksum-verified `gitleaks 8.30.1` clean (git and dir modes),
+and staging VM rehearsals passing (`--restore` and `--restore-fence` under
+recorded systemd/crun/rootfs/seccomp pins). Qualified human review and owner
+sign-off remain required before merge; no deployment or kill reset is authorized.

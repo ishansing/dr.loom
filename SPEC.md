@@ -5781,16 +5781,19 @@ authority and evidence before a successful takeover can be implemented.
 
 **Implementation record (2026-12-16, `feat/p4-lab-restore`):** implemented schema
 v13 (`domain_reconciliations` + append-only triggers), `DomainReconciliation` /
-`reconcileDomain` / `isDomainAdmissionFenced` in `src/store.ts`,
-`reconcileDirectDomain` and interrupted launch finishing on `recoverDirectDomain`
-in `src/runner-direct.ts`, exports in `src/index.ts`, and `--restore` in
+`DirectReconcileInput` / `commitDomainReconciliation` / `isDomainAdmissionFenced`
+in `src/store.ts` (enforcing live cgroup leaf/scope absence, `controllerGone`,
+and `started`/`recovered-stopped` `dev:ino` checks inside the immediate SQLite
+transaction), `reconcileDirectDomain` and interrupted launch finishing on
+`recoverDirectDomain` in `src/runner-direct.ts`, public exports in
+`src/index.ts` (no public `reconcileDomain` bypass export), and `--restore` in
 `tests/evals/p4-long-run-crash.ts` (retaining `--restore-fence`).
-Portable gates passed after final code edits:
+Portable gates passed after final code edits (`10caaac`):
 - `bun run lint` — exit 0 (68 files checked, Biome).
 - `bun run check` — exit 0 (`tsc --noEmit`).
-- `bun test --coverage` — exit 0, 317 pass / 0 fail / 3600 assertions across
-  21 files (96.62% funcs / 92.99% lines vs 96.45% / 93.11% baseline;
-  `src/store.ts` 100% / 98.33%, `src/runner-direct.ts` 91.80% / 89.31%). Note:
+- `bun test --coverage` — exit 0, 319 pass / 0 fail / 3628 expect() across
+  21 files (96.61% funcs / 93.12% lines vs 96.45% / 93.11% baseline;
+  `src/store.ts` 100% / 98.52%, `src/runner-direct.ts` 91.67% / 90.88%). Note:
   four `/tmp` `setfacl` tests require non-sandboxed execution on this host.
 - `bun run drill` — exit 0 (17 offline evals); `bun tests/evals/p4-long-run-crash.ts --restore`
   skipped cleanly without `LOOM_LAB_*` pins.
@@ -5799,21 +5802,21 @@ Portable gates passed after final code edits:
 - Trusted secret scan (2026-12-16): `gitleaks` `8.30.1` (archive SHA-256
   `551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb`, binary
   SHA-256 `88f91962aa2f93ac6ab281d553b9e125f5197bbbce38f9f2437f7299c32e5509`)
-  clean in both `gitleaks git . --no-banner --redact` and
-  `gitleaks dir . --no-banner --redact` (exit 0, no leaks found).
-- Staging VM restore qualification (2026-12-16, synced `4c67f9b`,
-  `LOOM_LAB_CGROUP_MANAGER=systemd`, `crun 1.31`, `Bun 1.4.4`, verified
-  rootfs `0cdf75fb…` and minimized seccomp `4d3230dc…`, 2 GiB ext4 loop
-  workspace):
-  - `tests/evals/p4-long-run-crash.ts --restore`: **3/3 passed**
+  clean in both `gitleaks dir . --no-banner --redact` and
+  `gitleaks git . --no-banner --redact` (335 commits scanned on `10caaac`, no
+  leaks found).
+- Staging VM restore qualification (2026-12-16, prior `4c67f9b` 3/3 each,
+  re-verified 1/1 each on `10caaac` with `LOOM_LAB_CGROUP_MANAGER=systemd`,
+  `crun 1.31`, `Bun 1.4.4`, verified rootfs `0cdf75fb…` and minimized seccomp
+  `4d3230dc…`, 2 GiB ext4 loop workspace):
+  - `tests/evals/p4-long-run-crash.ts --restore`: passed
     (`restored:true`, `epoch:2`, `successorStopped:true`,
     `successorFailure:null`, `candidateShaOk:true`, `originalEventsIntact:true`,
     `dirtyWorkspaceIntact:true`, `childExit:137`, `recorded:true`, `removed:true`).
-  - `tests/evals/p4-long-run-crash.ts --restore-fence`: **3/3 passed**
+  - `tests/evals/p4-long-run-crash.ts --restore-fence`: passed
     (`restored:false`, `successorBlocked:"admission"`, `epoch:2`,
     `originalEvidencePreserved:true`, `childExit:137`, `recorded:true`,
     `removed:true`).
-  - Zero leftover `loom-direct-*` scopes in `app.slice` afterward.
 Remaining before merge/closure: qualified human review and owner sign-off;
 this lab qualification does not authorize deployment or kill reset.
 

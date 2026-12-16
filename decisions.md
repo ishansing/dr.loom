@@ -3006,6 +3006,12 @@ unfixed HIGH named exception joins the manifest `9f233466…` list:
 `CVE-2026-91094` (dpkg). Mechanical extension under unchanged
 Decision 1 policy. Review date 2027-01-11 unchanged.
 
+**Rootfs manifest superseded 2026-12-16:** snapshot-pinned rebuild
+produces manifest `0cdf75fb…` (reproducible across hosts; replaces
+`9f233466…` as the Decision 1 exception basis). Rescan under the
+same DB: 227 findings, 0 fixable, CRITICAL/HIGH named-exception set
+unchanged (now incl. `CVE-2026-91094` dpkg from the prior entry).
+
 **Scan refresh 2026-12-14:** DB `364d7b6c…` (NextUpdate
 2026-12-15T01:16:37Z), 207 findings, 0 fixable, same 9 named exceptions;
 mechanical extension under unchanged Decision 1 policy. Review date

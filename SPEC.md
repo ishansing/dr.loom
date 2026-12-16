@@ -5740,7 +5740,23 @@ again as intended. Post-hardening verification on the VM: crun
 systemd-manager bundle and Docker rootless container both execute
 under the scoped profiles at restrict=1; headless greenfield and
 Docker channel smokes pass (candidate UID/GID 165531, artifact ACL
-verified, 40 tokens settled in throwaway lab DBs).
+verified, 40 tokens settled in throwaway lab DBs). Rootfs
+reproducibility fix (2026-12-16): the builder copied the HOST CA bundle in, and ran
+apt against live archives — both made the manifest host/time
+dependent. It now pins the Debian snapshot (20251216T000000Z),
+installs ca-certificates from it, regenerates the bundle in-chroot,
+and materializes the in-rootfs file. Rebuilt manifest:
+`0cdf75fb…` (supersedes `9f233466…`; login/passwd now
+4.13.1+dfsg1-0+deb12u1). Two consecutive host builds and one VM
+build (sysctl temporarily relaxed for the builder's own unshare
+step, restored to 1 after) produce the identical manifest —
+cross-host reproducibility proven. VM `/tmp` is tmpfs-wiped at
+reboot, so lab artifacts now live under persistent home/data paths.
+Rescan of the new rootfs on the VM under DB `67f73478…` (valid to
+2026-12-17T01:11:48Z): 227 findings (CRITICAL 1, HIGH 9, MEDIUM
+100, LOW 97, UNKNOWN 20), **0 fixable** — the UNKNOWN login/passwd
+pair is fixed by the upgrade; CRITICAL/HIGH named-exception set is
+unchanged (incl. `CVE-2026-91094` dpkg). Scan JSON `032da0fc…`.
 
 #### Domain→supervisor gateway channel execution — 2026-12-14
 

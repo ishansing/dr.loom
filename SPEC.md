@@ -5642,6 +5642,21 @@ provisioning.md`. VM creation is owner-executed; qualification runs
 agent-executed over SSH once access verifies. No provider effect
 authorized by the decision itself.
 
+#### P4 entry evidence rollup — 2026-12-16
+
+Report 63 maps every P4 entry item to evidence: real-cost repeats
+(24/24 + 22/24 partial under quota exhaustion), egress/metering
+design+implementation, second-host qualification, full-driver
+repeats (greenfield ×3 VM + ×2 host1 on the new rootfs; Docker lab
+suite 19/19 on both hosts), rows 4–5 disposition (final-payload
+accepted residual; Pi output path open, scoped as packet 64 inside
+report 63). Current-master gates re-verified on the VM: 312 tests,
+drill, baseline medians 269–454 ms (vs 24–28 ms host1; same
+outcomes). GLM free upstreams remained 429-exhausted across spaced
+probes (latest alias + 5.3); the GLM repeat set is deferred to
+quota/upstream recovery — Nemotron evidence stands meanwhile.
+Alpha remains barred until the report's remaining items close.
+
 #### Real-cost baseline repeats — 2026-12-16
 
 The recorded model `meta/muse-ember-1.1:free` began returning

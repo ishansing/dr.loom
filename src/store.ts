@@ -1,6 +1,7 @@
 import { Database } from "bun:sqlite";
 import { createHash, randomUUID } from "node:crypto";
-import { isAbsolute, normalize } from "node:path";
+import { lstatSync } from "node:fs";
+import { isAbsolute, join, normalize } from "node:path";
 import type {
 	ActionClass,
 	PolicyConfig,
@@ -3399,6 +3400,8 @@ interface DomainRow {
 	deadlineMs: number;
 	createdAt: string;
 }
+export const CGROUP_MOUNT = "/sys/fs/cgroup";
+
 export interface DomainReconciliation {
 	domainId: string;
 	startedEventId: number;
@@ -3410,17 +3413,19 @@ export interface DomainReconciliation {
 	successorEpoch: number;
 	createdAt: string;
 }
-export interface ReconcileDomainInput {
+export interface DirectReconcileInput {
 	domainId: string;
-	startedEventId: number;
-	recoveryEventId: number;
-	dev: string;
-	ino: string;
+	cgroupParent: string;
+	controllerGone?: boolean;
 	actor: string;
 	evidenceRef: string;
 	successorOwner: string;
 	successorEpoch: number;
+	expectedStartedEventId?: number;
+	expectedRecoveryEventId?: number;
 	nowMs?: number;
+	/** Test seam only (fake sysfs parents); production never sets it. */
+	allowFakeParent?: boolean;
 }
 export interface DomainRecord extends Omit<DomainRow, "config"> {
 	config: DomainConfig;
@@ -3800,41 +3805,59 @@ function affectedWorkspaceRuns(db: Database, domain: DomainRecord): string[] {
 }
 
 /**
- * Trusted-human disposition resolving only the domain cleanup fence for an
- * already identity-verified stopped v2 direct domain (ADR-034). Keeps the
- * last domain event `unknown` and preserves dirty workspace evidence.
+ * Internal trusted-supervisor commit for ADR-034 direct-lab restore: verifies
+ * controller-death attestation, live cgroup leaf+scope absence, persisted
+ * started/recovered dev+ino match, higher-epoch live successor lease, active
+ * kill absence, and clean run/workspace effects inside one immediate
+ * transaction. Public callers must go through `reconcileDirectDomain`.
  */
-export function reconcileDomain(
+export function commitDomainReconciliation(
 	db: Database,
-	args: ReconcileDomainInput,
+	args: DirectReconcileInput,
 ): DomainRecord {
 	checkFields(args, [
 		"domainId",
-		"startedEventId",
-		"recoveryEventId",
-		"dev",
-		"ino",
+		"cgroupParent",
+		"controllerGone",
 		"actor",
 		"evidenceRef",
 		"successorOwner",
 		"successorEpoch",
+		"expectedStartedEventId",
+		"expectedRecoveryEventId",
 		"nowMs",
+		"allowFakeParent",
 	]);
 	checkKey({ runId: "domain", threadId: "domain", actionId: args.domainId });
+	if (args.controllerGone !== true)
+		throw new Error("Controller death must be attested");
+	const cgroupParent = checkedText(args.cgroupParent, "cgroup parent", 4096);
 	if (
-		!Number.isSafeInteger(args.startedEventId) ||
-		args.startedEventId <= 0 ||
-		!Number.isSafeInteger(args.recoveryEventId) ||
-		args.recoveryEventId <= args.startedEventId
+		args.allowFakeParent !== true &&
+		cgroupParent !== CGROUP_MOUNT &&
+		!cgroupParent.startsWith(`${CGROUP_MOUNT}/`)
 	)
-		throw new Error("Invalid domain reconciliation event binding");
+		throw new Error("Invalid cgroup parent");
+	let parentStat: ReturnType<typeof lstatSync>;
+	try {
+		parentStat = lstatSync(cgroupParent);
+	} catch {
+		throw new Error("Cgroup parent inspection failed");
+	}
+	if (!parentStat.isDirectory())
+		throw new Error("Cgroup parent is not a directory");
 	if (
-		typeof args.dev !== "string" ||
-		typeof args.ino !== "string" ||
-		!/^\d{1,32}$/.test(args.dev) ||
-		!/^\d{1,32}$/.test(args.ino)
+		args.expectedStartedEventId !== undefined &&
+		(!Number.isSafeInteger(args.expectedStartedEventId) ||
+			args.expectedStartedEventId <= 0)
 	)
-		throw new Error("Invalid domain reconciliation leaf identity");
+		throw new Error("Invalid expected started event ID");
+	if (
+		args.expectedRecoveryEventId !== undefined &&
+		(!Number.isSafeInteger(args.expectedRecoveryEventId) ||
+			args.expectedRecoveryEventId <= 0)
+	)
+		throw new Error("Invalid expected recovery event ID");
 	checkActor(args.actor);
 	if (!args.actor.startsWith("human:"))
 		throw new Error("Trusted human reconciliation required");
@@ -3847,31 +3870,56 @@ export function reconcileDomain(
 		.transaction(() => {
 			const domain = readDomain(db, args.domainId);
 			if (!domain) throw new Error("No such domain");
-			if (domain.profileVersion !== 2 || domain.backend !== "crun")
+			if (
+				domain.profileVersion !== 2 ||
+				domain.backend !== "crun" ||
+				typeof domain.cgroupLeaf !== "string"
+			)
 				throw new Error("Domain reconciliation requires profile v2 crun");
 			if (!domain.unresolved) throw new Error("Domain is already resolved");
-			const started = domain.events.find(
-				(e) =>
-					e.id === args.startedEventId &&
-					e.kind === "started" &&
-					e.evidenceRef === `trace:direct-started:leaf:${args.dev}:${args.ino}`,
+			const started = domain.events.find((e) => e.kind === "started");
+			const startMatch = /^trace:direct-started:leaf:(\d+):(\d+)$/.exec(
+				started?.evidenceRef ?? "",
 			);
 			const last = domain.events.at(-1)!;
+			const recMatch = /^trace:direct-recovered-stopped:leaf:(\d+):(\d+)$/.exec(
+				last.evidenceRef,
+			);
 			if (
 				!started ||
-				last.id !== args.recoveryEventId ||
+				!startMatch ||
 				last.kind !== "unknown" ||
-				last.evidenceRef !==
-					`trace:direct-recovered-stopped:leaf:${args.dev}:${args.ino}`
+				!recMatch ||
+				last.id <= started.id ||
+				recMatch[1] !== startMatch[1] ||
+				recMatch[2] !== startMatch[2] ||
+				(args.expectedStartedEventId !== undefined &&
+					started.id !== args.expectedStartedEventId) ||
+				(args.expectedRecoveryEventId !== undefined &&
+					last.id !== args.expectedRecoveryEventId)
 			)
-				throw new Error("Stale or mismatched domain recovery proof");
+				throw new Error("Missing or mismatched domain recovery proof");
+			const dev = startMatch[1]!;
+			const ino = startMatch[2]!;
+			for (const candidate of [
+				join(cgroupParent, domain.cgroupLeaf),
+				join(cgroupParent, `${domain.cgroupLeaf}.scope`),
+			]) {
+				try {
+					lstatSync(candidate, { bigint: true });
+				} catch (error) {
+					if ((error as { code?: string }).code === "ENOENT") continue;
+					throw new Error("Cgroup absence check failed");
+				}
+				throw new Error("Cgroup leaf or scope still exists; recover first");
+			}
 			if (domain.reconciliation) {
 				const existing = domain.reconciliation;
 				if (
-					existing.startedEventId !== args.startedEventId ||
-					existing.recoveryEventId !== args.recoveryEventId ||
-					existing.dev !== args.dev ||
-					existing.ino !== args.ino ||
+					existing.startedEventId !== started.id ||
+					existing.recoveryEventId !== last.id ||
+					existing.dev !== dev ||
+					existing.ino !== ino ||
 					existing.actor !== args.actor ||
 					existing.evidenceRef !== evidenceRef ||
 					existing.successorEpoch !== args.successorEpoch
@@ -3915,10 +3963,10 @@ export function reconcileDomain(
 				)
 				.run(
 					domain.domainId,
-					args.startedEventId,
-					args.recoveryEventId,
-					args.dev,
-					args.ino,
+					started.id,
+					last.id,
+					dev,
+					ino,
 					args.actor,
 					evidenceRef,
 					args.successorEpoch,

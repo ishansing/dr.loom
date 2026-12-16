@@ -35,6 +35,9 @@ import {
 } from "./runner.ts";
 import {
 	admitDomain,
+	CGROUP_MOUNT,
+	commitDomainReconciliation,
+	type DirectReconcileInput,
 	type DomainLaunchInput,
 	type DomainRecord,
 	drawBudget,
@@ -44,7 +47,6 @@ import {
 	getDomain,
 	isDomainAdmissionFenced,
 	listDomains,
-	reconcileDomain,
 	recordDomainObservation,
 	recordFinish,
 	recordUsage,
@@ -130,7 +132,6 @@ export interface DirectBundleOptions {
 	cgroupManager?: "cgroupfs" | "systemd";
 }
 
-const CGROUP_MOUNT = "/sys/fs/cgroup";
 const CONTAINER_UID = 65532;
 
 function absolutePath(value: unknown, label: string): string {
@@ -1310,17 +1311,7 @@ export async function recoverDirectDomain(
 	}
 }
 
-export interface DirectReconcileOptions {
-	cgroupParent: string;
-	controllerGone?: boolean;
-	actor: string;
-	evidenceRef: string;
-	successorOwner: string;
-	successorEpoch: number;
-	nowMs?: number;
-	/** Test seam only (fake sysfs parents); production/CLI never set it. */
-	allowFakeParent?: boolean;
-}
+export type DirectReconcileOptions = Omit<DirectReconcileInput, "domainId">;
 
 /**
  * Trusted supervisor verification and human-approved reconciliation of an
@@ -1333,71 +1324,5 @@ export function reconcileDirectDomain(
 	domainId: string,
 	options: DirectReconcileOptions,
 ): DomainRecord {
-	if (options.controllerGone !== true)
-		throw new Error("Controller death must be attested");
-	if (
-		!options.allowFakeParent &&
-		options.cgroupParent !== CGROUP_MOUNT &&
-		!options.cgroupParent.startsWith(`${CGROUP_MOUNT}/`)
-	)
-		throw new Error("Invalid cgroup parent");
-	let parentStat: ReturnType<typeof lstatSync>;
-	try {
-		parentStat = lstatSync(options.cgroupParent);
-	} catch {
-		throw new Error("Cgroup parent inspection failed");
-	}
-	if (!parentStat.isDirectory())
-		throw new Error("Cgroup parent is not a directory");
-	const domain = getDomain(db, domainId);
-	if (!domain) throw new Error("No such domain");
-	if (
-		domain.profileVersion !== 2 ||
-		domain.backend !== "crun" ||
-		typeof domain.cgroupLeaf !== "string"
-	)
-		throw new Error("Domain reconciliation requires profile v2 crun");
-	const started = domain.events.find((e) => e.kind === "started");
-	const startMatch = /^trace:direct-started:leaf:(\d+):(\d+)$/.exec(
-		started?.evidenceRef ?? "",
-	);
-	const last = domain.events.at(-1);
-	const recMatch = /^trace:direct-recovered-stopped:leaf:(\d+):(\d+)$/.exec(
-		last?.evidenceRef ?? "",
-	);
-	if (
-		!started ||
-		!startMatch ||
-		!last ||
-		last.kind !== "unknown" ||
-		!recMatch ||
-		last.id <= started.id ||
-		recMatch[1] !== startMatch[1] ||
-		recMatch[2] !== startMatch[2]
-	)
-		throw new Error("Missing or mismatched domain recovery proof");
-	for (const candidate of [
-		join(options.cgroupParent, domain.cgroupLeaf),
-		join(options.cgroupParent, `${domain.cgroupLeaf}.scope`),
-	]) {
-		try {
-			lstatSync(candidate, { bigint: true });
-		} catch (error) {
-			if ((error as { code?: string }).code === "ENOENT") continue;
-			throw new Error("Cgroup absence check failed");
-		}
-		throw new Error("Cgroup leaf or scope still exists; recover first");
-	}
-	return reconcileDomain(db, {
-		domainId,
-		startedEventId: started.id,
-		recoveryEventId: last.id,
-		dev: startMatch[1]!,
-		ino: startMatch[2]!,
-		actor: options.actor,
-		evidenceRef: options.evidenceRef,
-		successorOwner: options.successorOwner,
-		successorEpoch: options.successorEpoch,
-		...(options.nowMs !== undefined ? { nowMs: options.nowMs } : {}),
-	});
+	return commitDomainReconciliation(db, { domainId, ...options });
 }

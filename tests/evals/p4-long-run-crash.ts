@@ -322,6 +322,10 @@ async function runRestoreChild(): Promise<void> {
 		if (!lease.ok || lease.epoch !== 2)
 			throw new Error("Successor lease not acquired");
 
+		const startedEventId = beforeDomain.events.find(
+			(e) => e.kind === "started",
+		)?.id;
+		const recoveryEventId = beforeDomain.events.at(-1)?.id;
 		const reconciled = reconcileDirectDomain(db, domainId, {
 			cgroupParent,
 			controllerGone: true,
@@ -329,6 +333,12 @@ async function runRestoreChild(): Promise<void> {
 			evidenceRef: "approval:p4-lab-restore",
 			successorOwner: args.owner,
 			successorEpoch: lease.epoch,
+			...(startedEventId !== undefined
+				? { expectedStartedEventId: startedEventId }
+				: {}),
+			...(recoveryEventId !== undefined
+				? { expectedRecoveryEventId: recoveryEventId }
+				: {}),
 		});
 		if (
 			!reconciled.unresolved ||

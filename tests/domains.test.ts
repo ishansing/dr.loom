@@ -1,7 +1,14 @@
 import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
 import { createHash, randomUUID } from "node:crypto";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import {
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import * as s from "../src/index.ts";
 import {
@@ -1104,6 +1111,8 @@ test("docker launcher paths reject profile v2 domains", async () => {
 });
 
 test("domain reconciliation enforces binding, leases, kill, pending actions, outbox, and dirty workspace isolation", () => {
+	expect("reconcileDomain" in s).toBe(false);
+	const sysfs = mkdtempSync(join(tmpdir(), "loom-reconcile-sysfs-"));
 	const db = ready();
 	try {
 		const workDir = "/fixture/ws-dirty-1";
@@ -1141,22 +1150,31 @@ test("domain reconciliation enforces binding, leases, kill, pending actions, out
 		});
 		const startedEventId = withStarted.events.at(-1)!.id;
 		const recoveryEventId = withRecovered.events.at(-1)!.id;
+		const baseReconcile: s.DirectReconcileOptions = {
+			cgroupParent: sysfs,
+			allowFakeParent: true,
+			controllerGone: true,
+			actor: "human:reviewer",
+			evidenceRef: "approval:restore-1",
+			successorOwner: "restore-operator",
+			successorEpoch: 2,
+			expectedStartedEventId: startedEventId,
+			expectedRecoveryEventId: recoveryEventId,
+			nowMs: 3000,
+		};
+		const reconcile = (
+			overrides: Partial<s.DirectReconcileOptions> = {},
+			id = domainId,
+		) => s.reconcileDirectDomain(db, id, { ...baseReconcile, ...overrides });
 
 		// Same epoch / unhanded-off lease rejected.
 		expect(() =>
-			s.reconcileDomain(db, {
-				domainId,
-				startedEventId,
-				recoveryEventId,
-				dev: "10",
-				ino: "20",
-				actor: "human:reviewer",
-				evidenceRef: "approval:restore-1",
+			reconcile({
 				successorOwner: ctx.owner,
 				successorEpoch: 1,
 				nowMs: 1000,
 			}),
-		).toThrow();
+		).toThrow(/lease/);
 
 		// Release supervisor lease -> missing/expired lease rejected; acquire epoch 2.
 		expect(
@@ -1167,20 +1185,7 @@ test("domain reconciliation enforces binding, leases, kill, pending actions, out
 				nowMs: 2000,
 			}),
 		).toBe(true);
-		expect(() =>
-			s.reconcileDomain(db, {
-				domainId,
-				startedEventId,
-				recoveryEventId,
-				dev: "10",
-				ino: "20",
-				actor: "human:reviewer",
-				evidenceRef: "approval:restore-1",
-				successorOwner: "restore-operator",
-				successorEpoch: 2,
-				nowMs: 2000,
-			}),
-		).toThrow(/lease/);
+		expect(() => reconcile({ nowMs: 2000 })).toThrow(/lease/);
 
 		const succLease = s.acquireWorkspaceLease(db, {
 			runId: ctx.runId,
@@ -1194,20 +1199,7 @@ test("domain reconciliation enforces binding, leases, kill, pending actions, out
 		expect(succLease.epoch).toBe(2);
 
 		// Interrupted domain's own pending launch action blocks reconciliation until finished.
-		expect(() =>
-			s.reconcileDomain(db, {
-				domainId,
-				startedEventId,
-				recoveryEventId,
-				dev: "10",
-				ino: "20",
-				actor: "human:reviewer",
-				evidenceRef: "approval:restore-1",
-				successorOwner: "restore-operator",
-				successorEpoch: 2,
-				nowMs: 3000,
-			}),
-		).toThrow(/pending/i);
+		expect(() => reconcile()).toThrow(/pending/i);
 		s.recordFinish(db, {
 			runId: ctx.runId,
 			threadId: ctx.threadId,
@@ -1218,78 +1210,27 @@ test("domain reconciliation enforces binding, leases, kill, pending actions, out
 		});
 
 		// Expired or wrong-owner lease rejected.
-		expect(() =>
-			s.reconcileDomain(db, {
-				domainId,
-				startedEventId,
-				recoveryEventId,
-				dev: "10",
-				ino: "20",
-				actor: "human:reviewer",
-				evidenceRef: "approval:restore-1",
-				successorOwner: "restore-operator",
-				successorEpoch: 2,
-				nowMs: 999999,
-			}),
-		).toThrow(/lease/);
-		expect(() =>
-			s.reconcileDomain(db, {
-				domainId,
-				startedEventId,
-				recoveryEventId,
-				dev: "10",
-				ino: "20",
-				actor: "human:reviewer",
-				evidenceRef: "approval:restore-1",
-				successorOwner: "other-operator",
-				successorEpoch: 2,
-				nowMs: 3000,
-			}),
-		).toThrow(/lease/);
+		expect(() => reconcile({ nowMs: 999999 })).toThrow(/lease/);
+		expect(() => reconcile({ successorOwner: "other-operator" })).toThrow(
+			/lease/,
+		);
 
-		// Non-human actor and mismatched dev/ino or stale event IDs rejected.
+		// Non-human actor, non-directory cgroupParent, and mismatched/invalid event IDs rejected.
+		expect(() => reconcile({ actor: "system:supervisor" })).toThrow(/human/);
+		const notADir = join(sysfs, "file-parent");
+		writeFileSync(notADir, "x");
+		expect(() => reconcile({ cgroupParent: notADir })).toThrow(
+			/not a directory/,
+		);
 		expect(() =>
-			s.reconcileDomain(db, {
-				domainId,
-				startedEventId,
-				recoveryEventId,
-				dev: "10",
-				ino: "20",
-				actor: "system:supervisor",
-				evidenceRef: "approval:restore-1",
-				successorOwner: "restore-operator",
-				successorEpoch: 2,
-				nowMs: 3000,
-			}),
-		).toThrow(/human/);
-		expect(() =>
-			s.reconcileDomain(db, {
-				domainId,
-				startedEventId,
-				recoveryEventId,
-				dev: "10",
-				ino: "99",
-				actor: "human:reviewer",
-				evidenceRef: "approval:restore-1",
-				successorOwner: "restore-operator",
-				successorEpoch: 2,
-				nowMs: 3000,
-			}),
+			reconcile({ expectedStartedEventId: recoveryEventId }),
 		).toThrow(/proof/);
-		expect(() =>
-			s.reconcileDomain(db, {
-				domainId,
-				startedEventId: recoveryEventId,
-				recoveryEventId,
-				dev: "10",
-				ino: "20",
-				actor: "human:reviewer",
-				evidenceRef: "approval:restore-1",
-				successorOwner: "restore-operator",
-				successorEpoch: 2,
-				nowMs: 3000,
-			}),
-		).toThrow();
+		expect(() => reconcile({ expectedRecoveryEventId: 0 })).toThrow(
+			/recovery event ID/,
+		);
+		expect(() => reconcile({ expectedStartedEventId: 0 })).toThrow(
+			/started event ID/,
+		);
 
 		// Unrelated run on unrelated workspace with pending action does NOT block.
 		const unrelatedRun = "unrelated-run";
@@ -1341,20 +1282,7 @@ test("domain reconciliation enforces binding, leases, kill, pending actions, out
 			tier: "standard",
 			evidenceRef: "trace:req-1",
 		});
-		expect(() =>
-			s.reconcileDomain(db, {
-				domainId,
-				startedEventId,
-				recoveryEventId,
-				dev: "10",
-				ino: "20",
-				actor: "human:reviewer",
-				evidenceRef: "approval:restore-1",
-				successorOwner: "restore-operator",
-				successorEpoch: 2,
-				nowMs: 3000,
-			}),
-		).toThrow(/pending/i);
+		expect(() => reconcile()).toThrow(/pending/i);
 		s.recordVerdict(db, {
 			runId: ctx.runId,
 			threadId: "worker-2",
@@ -1364,7 +1292,7 @@ test("domain reconciliation enforces binding, leases, kill, pending actions, out
 			evidenceRef: "trace:deny-1",
 		});
 
-		// Unresolved outbox attempt (unknown) on a different workspace within the interrupted run blocks.
+		// Unresolved outbox attempt (dispatched, then unknown) on a different workspace within the interrupted run blocks.
 		const unscopedWs = "/fixture/unscoped-ws";
 		const unscopedLease = s.acquireWorkspaceLease(db, {
 			runId: ctx.runId,
@@ -1414,7 +1342,6 @@ test("domain reconciliation enforces binding, leases, kill, pending actions, out
 				},
 			),
 		).immediate();
-		// Unresolved outbox attempt (dispatched, then unknown) on a different workspace within the interrupted run blocks.
 		const attemptId = randomUUID();
 		db.query(
 			"INSERT INTO outbox_events (intent_id, attempt_id, state, owner, epoch, actor, evidence_ref) VALUES (?, ?, 'dispatched', 'restore-operator', ?, 'system:relay', 'trace:dispatch-ob')",
@@ -1427,37 +1354,11 @@ test("domain reconciliation enforces binding, leases, kill, pending actions, out
 			outcome: "interrupted",
 			evidenceRef: "trace:unknown-ob",
 		});
-		expect(() =>
-			s.reconcileDomain(db, {
-				domainId,
-				startedEventId,
-				recoveryEventId,
-				dev: "10",
-				ino: "20",
-				actor: "human:reviewer",
-				evidenceRef: "approval:restore-1",
-				successorOwner: "restore-operator",
-				successorEpoch: 2,
-				nowMs: 3000,
-			}),
-		).toThrow(/outbox/i);
+		expect(() => reconcile()).toThrow(/outbox/i);
 		db.query(
 			"INSERT INTO outbox_events (intent_id, attempt_id, state, owner, epoch, actor, evidence_ref) VALUES (?, ?, 'unknown', 'restore-operator', ?, 'system:relay', 'trace:unknown-ob')",
 		).run(intentId, attemptId, unscopedLease.epoch);
-		expect(() =>
-			s.reconcileDomain(db, {
-				domainId,
-				startedEventId,
-				recoveryEventId,
-				dev: "10",
-				ino: "20",
-				actor: "human:reviewer",
-				evidenceRef: "approval:restore-1",
-				successorOwner: "restore-operator",
-				successorEpoch: 2,
-				nowMs: 3000,
-			}),
-		).toThrow(/outbox/i);
+		expect(() => reconcile()).toThrow(/outbox/i);
 		s.reconcileOutbox(db, {
 			intentId,
 			attemptId,
@@ -1466,7 +1367,7 @@ test("domain reconciliation enforces binding, leases, kill, pending actions, out
 			evidenceRef: "approval:ob-resolved",
 		});
 
-		// Other run bound to the affected workspace with a pending action blocks reconciliation.
+		// Other run bound via outbox, relay_cursors, or overlapping workspaceRoot blocks when pending.
 		const otherWsRun = "other-ws-run";
 		const otherActId = randomUUID();
 		s.openAction(db, {
@@ -1478,29 +1379,21 @@ test("domain reconciliation enforces binding, leases, kill, pending actions, out
 			tier: "standard",
 			evidenceRef: "trace:other-run-req",
 		});
+		const otherOutboxId = db
+			.query<{ id: number }, [string, string, string, string, string]>(
+				"INSERT INTO outbox (intent_id, action_id, run_id, thread_id, workspace, kind, target, payload, payload_hash, replay) VALUES (?, ?, ?, 'main', ?, 'fixture:emit', 'fixture:t', '{}', ?, 'idempotent') RETURNING id",
+			)
+			.get(
+				randomUUID(),
+				otherActId,
+				otherWsRun,
+				ctx.workspace,
+				createHash("sha256").update("{}").digest("hex"),
+			)!.id;
 		db.query(
-			"INSERT INTO outbox (intent_id, action_id, run_id, thread_id, workspace, kind, target, payload, payload_hash, replay) VALUES (?, ?, ?, 'main', ?, 'fixture:emit', 'fixture:t', '{}', ?, 'idempotent')",
-		).run(
-			randomUUID(),
-			otherActId,
-			otherWsRun,
-			ctx.workspace,
-			createHash("sha256").update("{}").digest("hex"),
-		);
-		expect(() =>
-			s.reconcileDomain(db, {
-				domainId,
-				startedEventId,
-				recoveryEventId,
-				dev: "10",
-				ino: "20",
-				actor: "human:reviewer",
-				evidenceRef: "approval:restore-1",
-				successorOwner: "restore-operator",
-				successorEpoch: 2,
-				nowMs: 3000,
-			}),
-		).toThrow(/pending/i);
+			"INSERT INTO relay_cursors (run_id, thread_id, workspace, last_id) VALUES (?, 'main', ?, ?)",
+		).run(otherWsRun, ctx.workspace, otherOutboxId);
+		expect(() => reconcile()).toThrow(/pending/i);
 		s.recordVerdict(db, {
 			runId: otherWsRun,
 			threadId: "main",
@@ -1526,20 +1419,7 @@ test("domain reconciliation enforces binding, leases, kill, pending actions, out
 			evidenceRef: "approval:kill-other",
 			synthetic: true,
 		});
-		expect(() =>
-			s.reconcileDomain(db, {
-				domainId,
-				startedEventId,
-				recoveryEventId,
-				dev: "10",
-				ino: "20",
-				actor: "human:reviewer",
-				evidenceRef: "approval:restore-1",
-				successorOwner: "restore-operator",
-				successorEpoch: 2,
-				nowMs: 3000,
-			}),
-		).toThrow(/kill/i);
+		expect(() => reconcile()).toThrow(/kill/i);
 		const otherPlan = s.prepareKillReset(db, { scope: `run:${otherWsRun}` });
 		s.resetKill(db, {
 			scope: otherPlan.scope,
@@ -1551,19 +1431,9 @@ test("domain reconciliation enforces binding, leases, kill, pending actions, out
 			synthetic: true,
 		});
 
-		// Successful reconciliation resolves only the cleanup fence.
-		const reconciled = s.reconcileDomain(db, {
-			domainId,
-			startedEventId,
-			recoveryEventId,
-			dev: "10",
-			ino: "20",
-			actor: "human:reviewer",
-			evidenceRef: "approval:restore-1",
-			successorOwner: "restore-operator",
-			successorEpoch: 2,
-			nowMs: 3000,
-		});
+		// Successful reconciliation resolves only the cleanup fence; identical retry is idempotent.
+		const reconciled = reconcile();
+		expect(reconcile()).toEqual(reconciled);
 		expect(reconciled.events.at(-1)?.kind).toBe("unknown");
 		expect(reconciled.unresolved).toBe(true);
 		expect(reconciled.reconciliation).toMatchObject({
@@ -1601,18 +1471,7 @@ test("domain reconciliation enforces binding, leases, kill, pending actions, out
 
 		// Competing disposition refused.
 		expect(() =>
-			s.reconcileDomain(db, {
-				domainId,
-				startedEventId,
-				recoveryEventId,
-				dev: "10",
-				ino: "20",
-				actor: "human:other",
-				evidenceRef: "approval:restore-2",
-				successorOwner: "restore-operator",
-				successorEpoch: 2,
-				nowMs: 3000,
-			}),
+			reconcile({ actor: "human:other", evidenceRef: "approval:restore-2" }),
 		).toThrow(/Conflicting/);
 
 		// Reusing the preserved dirty workspaceRoot fails even after reconciliation,
@@ -1712,10 +1571,12 @@ test("domain reconciliation enforces binding, leases, kill, pending actions, out
 		expect(s.auditUnresolvedDomains(db).fenced).toBe(true);
 	} finally {
 		db.close();
+		rmSync(sysfs, { recursive: true, force: true });
 	}
 });
 
-test("reconcileDomain rejects v1 legacy domains and fails closed on tampered reconciliation rows", () => {
+test("reconcileDirectDomain rejects v1 legacy domains and fails closed on tampered reconciliation rows", () => {
+	const sysfs = mkdtempSync(join(tmpdir(), "loom-reconcile-v1-"));
 	const db = ready();
 	try {
 		s.admitDomain(db, ctx, input, policy);
@@ -1746,12 +1607,10 @@ test("reconcileDomain rejects v1 legacy domains and fails closed on tampered rec
 			nowMs: 2000,
 		});
 		expect(() =>
-			s.reconcileDomain(db, {
-				domainId: input.domainId,
-				startedEventId: s1.events.at(-1)!.id,
-				recoveryEventId: r1.events.at(-1)!.id,
-				dev: "1",
-				ino: "2",
+			s.reconcileDirectDomain(db, input.domainId, {
+				cgroupParent: sysfs,
+				allowFakeParent: true,
+				controllerGone: true,
 				actor: "human:reviewer",
 				evidenceRef: "approval:v1-reject",
 				successorOwner: "restore-operator",
@@ -1760,15 +1619,76 @@ test("reconcileDomain rejects v1 legacy domains and fails closed on tampered rec
 			}),
 		).toThrow(/profile v2/);
 
-		// Tampered reconciliation row fails closed on readDomain.
+		// Tampered reconciliation rows fail closed on readDomain.
 		db.exec(`
       INSERT INTO domain_reconciliations
       (domain_id, started_event_id, recovery_event_id, dev, ino, actor, evidence_ref, successor_epoch)
       VALUES ('${input.domainId}', ${s1.events.at(-1)!.id}, ${r1.events.at(-1)!.id}, '1', '2', 'human:evil', 'approval:tamper', 2)
     `);
 		expect(() => s.getDomain(db, input.domainId)).toThrow(/profile/);
+
+		// Also cover tampered metadata/binding validation on a v2 domain row.
+		const db2 = ready();
+		try {
+			s.releaseWorkspaceLease(db2, {
+				workspace: ctx.workspace,
+				owner: ctx.owner,
+				epoch: 1,
+				nowMs: 2000,
+			});
+			s.acquireWorkspaceLease(db2, {
+				runId: ctx.runId,
+				workspace: ctx.workspace,
+				owner: "restore-operator",
+				ttlMs: 60000,
+				nowMs: 2000,
+			});
+			const v2Id = randomUUID();
+			s.admitDomain(
+				db2,
+				{ ...ctx, owner: "restore-operator", epoch: 2, nowMs: 3000 },
+				{
+					...input,
+					domainId: v2Id,
+					endpoint: "crun:///fixture/crun-tamper",
+					config: { ...input.config, workspaceRoot: "/fixture/ws-tamper" },
+					profileVersion: 2,
+					backend: "crun",
+					artifactDigest: `sha256:${"c".repeat(64)}`,
+					cgroupLeaf: "loom-tamper-leaf",
+				},
+				policy,
+			);
+			s.recordDomainObservation(db2, v2Id, {
+				kind: "created",
+				containerId: "e".repeat(64),
+				evidenceRef: "trace:v2-tamper-created",
+			});
+			const vs = s.recordDomainObservation(db2, v2Id, {
+				kind: "started",
+				evidenceRef: "trace:direct-started:leaf:3:4",
+			});
+			const vr = s.recordDomainObservation(db2, v2Id, {
+				kind: "unknown",
+				evidenceRef: "trace:direct-recovered-stopped:leaf:3:4",
+			});
+			db2.exec(`
+        INSERT INTO domain_reconciliations
+        (domain_id, started_event_id, recovery_event_id, dev, ino, actor, evidence_ref, successor_epoch)
+        VALUES ('${v2Id}', ${vs.events.at(-1)!.id}, ${vr.events.at(-1)!.id}, '3', '4', 'human:evil', 'approval:tamper2', 2)
+      `);
+			expect(() => s.getDomain(db2, v2Id)).toThrow(/metadata/);
+			db2.exec("DROP TRIGGER domain_reconciliations_no_update");
+			db2.exec(
+				`UPDATE domain_reconciliations SET successor_epoch = 3, dev = '99' WHERE domain_id = '${v2Id}'`,
+			);
+			expect(() => s.getDomain(db2, v2Id)).toThrow(/binding/);
+		} finally {
+			db2.close();
+		}
 	} finally {
 		db.close();
+		rmSync(sysfs, { recursive: true, force: true });
 	}
 });
 

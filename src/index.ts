@@ -41,6 +41,8 @@ export {
 	gatewayRequestFrames,
 } from "./gateway-channel.ts";
 export * from "./policy.ts";
+export type { DirectReconcileOptions } from "./runner-direct.ts";
+export { reconcileDirectDomain } from "./runner-direct.ts";
 export type {
 	RunInput,
 	RunRecord,
@@ -80,7 +82,6 @@ export type {
 	OutboxObservation,
 	OutboxRecord,
 	OutboxReplay,
-	ReconcileDomainInput,
 	RelayPolicy,
 	SyntheticOutboxAdapter,
 	Transition,
@@ -130,7 +131,6 @@ export {
 	prepareKillReset,
 	promoteMemory,
 	quarantineMemory,
-	reconcileDomain,
 	reconcileOutbox,
 	recordDomainObservation,
 	recordFinish,

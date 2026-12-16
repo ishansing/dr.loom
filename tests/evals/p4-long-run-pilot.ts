@@ -5,11 +5,11 @@ import { join } from "node:path";
 // greenfield runs via the existing greenfield-driver.ts, with host
 // cgroup sampling between runs. Skips cleanly (exit 0, JSON note)
 // unless LOOM_LAB_LONG_RUN=1 plus the full LOOM_LAB_DIRECT_* /
-// WORKSPACE pin set is present. Pilot scope only covers the
-// sequential-repeat + sampling cells of packet 65; kill/recovery
-// and restore cells are separate lab harnesses by design.
+// WORKSPACE pin set is present. --with-crash replaces one run
+// with supervisor-crash recovery. Restore remains a separate rehearsal.
 
 const RUNS = Number(process.env.LOOM_LAB_LONG_RUN_RUNS ?? "12");
+const withCrash = process.argv.includes("--with-crash");
 const required = [
 	"LOOM_LAB_DIRECT_ROOTFS",
 	"LOOM_LAB_DIRECT_SECCOMP",
@@ -36,6 +36,9 @@ if (
 	);
 	process.exit(0);
 }
+
+if (withCrash && RUNS < 3)
+	throw new Error("--with-crash requires at least three runs");
 
 const CGROUP_CANDIDATES = [
 	"/sys/fs/cgroup",
@@ -80,12 +83,15 @@ function sample(): {
 const before = sample();
 const runs: Array<Record<string, unknown>> = [];
 for (let i = 0; i < RUNS; i++) {
+	const crash = withCrash && i === Math.floor(RUNS / 2);
 	const child = Bun.spawnSync(
 		[
 			process.execPath,
 			join(
 				import.meta.dir,
-				"../../research/pi/probes/p3-crash-golden/greenfield-driver.ts",
+				crash
+					? "p4-long-run-crash.ts"
+					: "../../research/pi/probes/p3-crash-golden/greenfield-driver.ts",
 			),
 		],
 		{
@@ -102,15 +108,18 @@ for (let i = 0; i < RUNS; i++) {
 	} catch {}
 	const ok =
 		child.exitCode === 0 &&
-		summary.failure === null &&
-		summary.stopped === true &&
-		summary.candidateShaOk === true &&
-		summary.notesShaOk === true;
+		(crash
+			? summary.ok === true
+			: summary.failure === null &&
+				summary.stopped === true &&
+				summary.candidateShaOk === true &&
+				summary.notesShaOk === true);
 	runs.push({
 		run: i,
+		lane: crash ? "crash-recovery" : "greenfield",
 		exitCode: child.exitCode,
 		ok,
-		failure: summary.failure ?? null,
+		failure: summary.recoveredFailure ?? summary.failure ?? null,
 	});
 	if (!ok) break;
 }

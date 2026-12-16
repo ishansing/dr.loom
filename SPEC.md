@@ -5675,7 +5675,7 @@ clean. The integrated fault cell and restore rehearsal remain open.
   `cleanup` refusal after the worker exited on stdin EOF. Ungated invocation
   skipped as intended. On the second host, the harness from `4a2fbde` passed
   **three consecutive runs** with the same exit, recovery, observation and
-  removal results. The integrated fault cell and restore rehearsal remain open.
+  removal results. See the integrated fault run below; restore remains open.
 - **Security and observability:** Child receives only explicit lab/runtime
   environment values. No provider calls. Raw logs and SQLite evidence stay
   in private per-run lab state. Trusted secret scanner was unavailable.
@@ -5687,6 +5687,27 @@ clean. The integrated fault cell and restore rehearsal remain open.
   branch baseline), and 14 audited dependencies. Run `bun
   tests/evals/p4-long-run-crash.ts` with the required `LOOM_LAB_*` pins and
   `LOOM_LAB_CGROUP_MANAGER=systemd` for the second-host cell.
+
+#### Integrated long-run fault cell
+
+- **Scope:** Opt in to replacing the midpoint greenfield run with the
+  supervisor-crash cell; preserve the normal pilot by default.
+- **Environment:** Same pinned offline driver artifacts and dedicated lab state.
+- **Files:** `tests/evals/p4-long-run-pilot.ts` dispatches the existing harnesses
+  sequentially and reports the lane and outcome for each run.
+- **Verification:** Check default, ungated, and integrated invocations.
+  The full integrated run must complete all 12 lanes, including a greenfield
+  run after recovery. Restore takeover remains a separate rehearsal.
+- **Security and observability:** No provider calls. Record only sanitized
+  counts and sampling results; a failed fault lane must stop the pilot.
+- **Blast radius and rollback:** Eval only; omit `--with-crash` for the
+  original greenfield-only pilot.
+- **Commands:** `bun run lint`, `bun run check`, `git diff --check`, and
+  `bun tests/evals/p4-long-run-pilot.ts --with-crash` with the lab pins.
+- **Results:** The VM passed 12/12 lanes (11 greenfield, one crash/recovery
+  at lane 7), including all five successor greenfield lanes. Memory delta
+  was +741,376 bytes; PIDs stayed at 60. Default-mode smoke passed 1/1,
+  and the ungated invocation skipped. Lint, typecheck and diff check passed.
 
 #### Long-run repeats packet — 2026-12-16
 

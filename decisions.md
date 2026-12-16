@@ -3540,12 +3540,31 @@ approval recorded 2026-12-13, agent-recorded per owner instruction
 against this design. Tracks are separate: acceptance here does not block
 on linger/second-host provisioning, and neither is satisfied by it.
 
-**Allowance (recorded 2026-12-13):** provider `openrouter.ai`, model
-`meta/muse-ember-1.1:free`, endpoint `POST /api/v1/chat/completions`,
+**Allowance (recorded 2026-12-13; amended 2026-12-16):** provider
+`openrouter.ai`, model `nvidia/nemotron-3.5-lightning:free` (amended
+from `meta/muse-ember-1.1:free`, which began returning HTTP 404 on
+2026-12-16 after serving the Dec 14 batch; the same-named base slug
+is now paid, so the owner chose a current `:free` model instead —
+Gemma 4 variants were tried first the same day but their upstreams
+returned sustained HTTP 429s, while Nemotron Lightning answered
+correctly at $0),
+endpoint `POST /api/v1/chat/completions`,
 fixture-only chat calls (max output 2000 tokens/call), local cost-tokens
 budget cap **1,000,000,000** tokens for the allowance period (raised
 from 200,000 by owner instruction 2026-12-14), expiry
-**2026-12-20T00:00:00Z** (unchanged by the extension). Credentials are supplied only supervisor-side:
+**2026-12-31T00:00:00Z** (extended from 2026-12-20 by owner decision
+2026-12-16). Dec 14 batch evidence was gathered under the predecessor
+model and is not retroactively restated.
+**Real-cost repeats executed 2026-12-16:** 8 baseline lanes × 3 reps
+with live gateway calls under the amended model — 24/24 applied,
+5,352 tokens, gateway medians 1.8–2.9 s (golden outcomes
+offline-asserted; responses shape-checked only). Model-churn failed
+attempts (retired-model 404, Gemma upstream 429s) settled 15,000
+tokens across 6 cancelled intents; nothing unresolved. The
+repeated-goldens-with-real-costs P4 entry item is evidenced at
+baseline-lane scope; rows 4–5 remainders and full-driver repeat
+rollup remain open.
+Credentials are supplied only supervisor-side:
 `OPENROUTER_API_KEY` environment variable, or the mode-600 env file
 `~/.config/loom/openrouter.env` outside the repo (fixture script resolves
 env first) — never in chat, repo, store rows, or domain mounts; the key is

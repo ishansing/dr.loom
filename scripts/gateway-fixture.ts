@@ -58,7 +58,7 @@ try {
 		limit: loom.GATEWAY_FIXTURE_TOKEN_CAP,
 	});
 	const body = JSON.stringify({
-		model: "meta/muse-ember-1.1:free",
+		model: loom.GATEWAY_FIXTURE_MODEL,
 		messages: [
 			{ role: "user", content: "Reply with exactly: loom-fixture-ok" },
 		],

@@ -5642,6 +5642,26 @@ provisioning.md`. VM creation is owner-executed; qualification runs
 agent-executed over SSH once access verifies. No provider effect
 authorized by the decision itself.
 
+#### Real-cost baseline repeats — 2026-12-16
+
+The recorded model `meta/muse-ember-1.1:free` began returning
+HTTP 404 (retired; base slug now paid) and the first Gemma 4 free
+variants sustained upstream HTTP 429s in gateway context (isolated
+probe successes only). Under the owner's amended allowance (see
+decisions.md: `nvidia/nemotron-3.5-lightning:free`, expiry extended
+to 2026-12-31), `tests/evals/p4-real-baseline.ts` ran 8 lanes × 3
+reps: offline goldens asserted exactly as `p3-baseline` (medians
+24–28 ms fixture wall time) plus one live ledger-metered gateway
+call per rep — **24/24 applied on first attempt, 0 failed attempts,
+5,352 tokens** (gateway medians 1.8–2.9 s/lane). Failed-attempt
+metering along the way: retired-model 404 settles and Gemma 429
+settles totaled 15,000 tokens across 6 cancelled attempts, all
+intents resolved (nothing unresolved in the ledger). Ledger after:
+845,484 / 1B. Scope note: provider responses are shape-checked only
+(applied + usage>0); golden equivalence remains offline-asserted —
+this evidences real provider costs/durations at golden-repeat
+scale, not model-quality equivalence.
+
 #### Second-host qualification — Proxmox VM (2026-12-14)
 
 Executed per packet 62 on the owner-provisioned VM (direct LAN SSH,

@@ -37,7 +37,7 @@ on the target. It authorizes no provider-backed alpha claim by itself.
    `loom`, i.e. unprivileged user namespaces are permitted (Ubuntu
    AppArmor exception applied minimally and documented; see checklist).
 4. **Pin portability:** Bun 1.4.4 binary hash, rootfs manifest
-   `9f233466…`, and regenerated seccomp `4d3230dc…` verify identical
+   `0cdf75fb…`, and regenerated seccomp `4d3230dc…` verify identical
    on the target (artifact rebuild is hash-identical by design).
 5. **Workspace persistence:** ext4 workspace (loop image + fstab, as
    on the primary host) survives reboot with data intact.
@@ -141,7 +141,7 @@ class — never silently skipped.
    execution), rootless Docker (`dockerd-rootless-setup` after
    linger), crun. Rebuild rootfs/seccomp artifacts and verify
    manifest/profile hashes equal the primary-host pins
-   (`9f233466…` / `4d3230dc…`).
+   (`0cdf75fb…` / `4d3230dc…`).
 5. **Workspace:** 2 GiB ext4 loop image at `/mnt/loom-workspace`
    persisted via `/etc/fstab` (`loop,rw,nosuid,nodev,nofail`); verify
    mount + data survival across a reboot.

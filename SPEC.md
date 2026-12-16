@@ -5661,8 +5661,9 @@ clean. The integrated fault cell and restore rehearsal remain open.
   integrated fault cell; it does not exercise successor takeover.
 - **Environment:** Host1 with cgroupfs, using the snapshot-pinned rootfs
   `0cdf75fbd551cde9c3476ffee0caea695e6d6ce472fbb7a076097ada51f23dbd`
-  and the recorded minimized seccomp profile. Second-host systemd evidence
-  is blocked: the VM responded over SSH but rejected the staging login.
+  and the recorded minimized seccomp profile. The second host ran the same
+  pinned artifacts with systemd cgroups, Bun 1.4.4 and crun 1.31.
+  Key-only SSH succeeded via the owner-approved staging account.
 - **Architecture:** `tests/evals/p4-long-run-crash.ts` uses per-run state and
   a synthetic worker that keeps heartbeating after supervisor stdin closes.
   The parent holds a cgroup fd, proves it stays populated across SIGKILL,
@@ -5672,7 +5673,9 @@ clean. The integrated fault cell and restore rehearsal remain open.
   137, recovery returned stopped, identity-matched `unknown` observation
   persisted, and the cgroup disappeared. The pre-fix harness reproduced
   `cleanup` refusal after the worker exited on stdin EOF. Ungated invocation
-  skipped as intended.
+  skipped as intended. On the second host, the harness from `4a2fbde` passed
+  **three consecutive runs** with the same exit, recovery, observation and
+  removal results. The integrated fault cell and restore rehearsal remain open.
 - **Security and observability:** Child receives only explicit lab/runtime
   environment values. No provider calls. Raw logs and SQLite evidence stay
   in private per-run lab state. Trusted secret scanner was unavailable.

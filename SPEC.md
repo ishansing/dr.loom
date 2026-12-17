@@ -5708,6 +5708,13 @@ clean. The integrated fault cell and restore rehearsal remain open.
   at lane 7), including all five successor greenfield lanes. Memory delta
   was +741,376 bytes; PIDs stayed at 60. Default-mode smoke passed 1/1,
   and the ungated invocation skipped. Lint, typecheck and diff check passed.
+- **Follow-up (2026-12-17):** `--with-crash` now requires exactly 12 runs;
+  3- and 50-run crash invocations throw before sampling/launch. Verified
+  gated (dummy pins), ungated skip, lint, typecheck, and 319 tests.
+  Scan refresh due 2026-12-17T01:11:48Z is blocked: the staging VM is
+  powered off (SSH/ping unreachable) and host1 lab artifacts under
+  `/tmp/opencode` are no longer present. Owner action: power on the VM
+  or authorize a host1 rootfs rebuild + pinned Trivy 0.77.0 download.
 
 #### Long-run repeats packet — 2026-12-16
 
@@ -5827,6 +5834,46 @@ separate. Design only; pilot execution is a future lab-gated slice
 (VM currently powered off — see rollup entry). Linked from report
 63's remaining items.
 
+#### Production-profile stress activation — packet 65 (design, staged)
+
+1. **Objective and scope.** Prove cap behavior, not just sampling: one
+   domain held toward the shipped profile limit (`OFFLINE_DOMAIN_PROFILE_V2`:
+   4096 MiB, 256 PIDs, `maxWallMs` 1,200,000), then a successor greenfield
+   domain. Cells: (a) heartbeat load to deadline — expect fail-closed
+   `deadline` with anchored stop proof; (b) stepped allocation toward the
+   memory cap — expect OOMKill recorded as its failure class, host survives;
+   (c) successor proceeds unpoisoned. VM execution is **staged**: this
+   packet authorizes no run until the owner re-enables the VM/lab artifacts
+   and explicitly approves execution.
+2. **Environment.** Staging VM only (4 vCPU / 7.8 GiB; a 4 GiB domain cap
+   is ~half host RAM, so sequential execution only), pinned rootfs
+   `0cdf75fb…` / seccomp `4d3230dc…`, `LOOM_LAB_CGROUP_MANAGER=systemd`.
+   Pre-run guard: abort before launch if host `MemAvailable` is below the
+   domain cap plus a recorded reserve. No provider calls.
+3. **Architecture and files.** New lab-gated
+   `tests/evals/p4-long-run-stress.ts` reusing the crash harness's
+   per-run state, held-fd cgroup anchor, and synthetic worker (heartbeat
+   interval; stepped allocation in cell b). No `src/` changes expected;
+   if a cap breach is not surfaced by existing domain events, record that
+   as the finding — do not invent observability API inside this slice.
+4. **Test matrix.** Ungated invocation skips; gated deadline cell stops
+   anchored; gated memory cell records OOM class and the next domain
+   passes; sampling failure is reported separately and never masks the
+   domain outcome; leftover-scope check returns zero after every cell.
+5. **Security and observability.** Private throwaway state only; sanitized
+   summary JSON (counts, failure classes, sampling deltas) into SPEC.
+   A wall-clock ceiling on the harness itself (profile `maxWallMs` plus
+   grace) bounds every cell; the operator-held abort is SIGKILL to the
+   supervisor followed by existing stop-only recovery.
+6. **Blast radius and rollback.** Deliberate cap stress on a staging host:
+   worst case is a wedged lab domain, contained by cgroup limits and the
+   existing recovery path. Rollback is discarding lab state; no profile
+   values change. A failed cell is evidence, not a gate pass.
+7. **Definition of done.** Lint, typecheck, coverage vs baseline, drill,
+   audit, trusted secret scan, diff check; then, only when unstaged and
+   authorized, the gated stress run on the VM with results recorded here.
+   Estimated wall time: ~25 min for both cells plus successor checks.
+
 #### Real-cost completion run (backup key) — 2026-12-16
 
 Primary-key free quota exhausted mid-run (see partial accounting
@@ -5849,7 +5896,10 @@ Report 63 maps every P4 entry item to evidence: real-cost repeats
 design+implementation, second-host qualification, full-driver
 repeats (greenfield ×3 VM + ×2 host1 on the new rootfs; Docker lab
 suite 19/19 on both hosts), rows 4–5 disposition (final-payload
-accepted residual; Pi output path open, scoped in packet 64). Current-master gates re-verified on the VM: 312 tests,
+accepted residual; Pi output path open, scoped in packet 64 — owner
+decision 2026-12-17: defer Pi adoption until a Pi integration consumer
+exists; redactor/shim remain unbuilt (no speculative code without a
+caller). Current-master gates re-verified on the VM: 312 tests,
 drill, baseline medians 269–454 ms (vs 24–28 ms host1; same
 outcomes). GLM free upstreams remained 429-exhausted across spaced
 probes (latest alias + 5.3); the GLM repeat set is deferred to

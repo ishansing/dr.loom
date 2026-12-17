@@ -37,8 +37,8 @@ if (
 	process.exit(0);
 }
 
-if (withCrash && RUNS < 3)
-	throw new Error("--with-crash requires at least three runs");
+if (withCrash && RUNS !== 12)
+	throw new Error("--with-crash requires exactly 12 runs (packet 65)");
 
 const CGROUP_CANDIDATES = [
 	"/sys/fs/cgroup",

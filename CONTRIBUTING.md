@@ -98,19 +98,70 @@ never commit lab values or raw logs.
 
 ## Pull requests
 
-Open PRs against `master` using the PR template. Every PR carries at
-least five commits (owner preference, 2026-12-14) — verify with
-`git log --oneline origin/master..HEAD | wc -l` before opening it.
-Natural splits that reach five without padding: failing tests,
-core implementation, integration/callers and fixtures, hardening or
-error-path fixes, and docs/evidence (SPEC/ADR records). Size task
-packets accordingly instead of landing one squashed change.
-Include SPEC/ADR links, exact
-verification commands and results, known limitations, risk and rollback.
-Governance, schema, security, dependency and CI changes need maintainer/human
-review; an AI review is advisory only. Publishing issues, pushing, deploying,
-merging or advancing a phase each needs its applicable authorization — none is
-implied by an open PR.
+These rules bind every human contributor, agent, delegated worker and
+integrator. A task packet may narrow ownership or add gates; it cannot waive
+these rules unless the repository owner or designated human maintainer records
+an explicit exception for that task.
+
+### Commits
+
+- Use a task branch/worktree and the Conventional Commit format listed above.
+  Each commit must be a coherent, buildable, independently reviewable change;
+  keep unrelated work separate and include only task-owned files.
+- Do not use empty, cosmetic, duplicate, or artificially split commits to meet
+  a count. Do not rewrite or discard another contributor's commits.
+- Before opening a PR, the branch must contain **at least five meaningful
+  commits** beyond its target base. Verify the base and count with
+  `git log --oneline <target-base>..HEAD`. Plan the task packet around natural
+  units (for example tests, core behavior, integration, hardening, and
+  documentation/evidence). If five genuine units do not fit the task, stop and
+  obtain a written owner/maintainer waiver before opening the PR; record its
+  reason and scope in the PR. Never pad to pass the gate.
+- Follow [AGENTS.md](AGENTS.md#execution-loop) for end-of-task commits.
+  Delegated workers without commit authority hand off their verified diff to
+  the integrator. Commit authority does not authorize pushing, opening a PR,
+  merging, deploying, or changing phase.
+
+### Pull requests
+
+- Open against the agreed target branch (normally `master`) only when authorized.
+  Use the PR template and include: objective/scope, linked SPEC/ADR, notable
+  design choices, exact checks and results, unavailable checks, risks/limits,
+  rollback, and any waiver. Link evidence to the reviewed commit range.
+- Before opening and before requesting final review, verify the target base,
+  five-commit minimum (or recorded waiver), clean intended diff, no accidental
+  secrets/private evidence, and current required checks. Re-run checks after
+  resolving review comments or rebasing; report the resulting head SHA.
+- Request a qualified human review for governance, schema/migrations, security,
+  dependencies, CI, public contracts, and other high-impact changes. AI review
+  is advisory and never counts as human approval. The author must resolve or
+  explicitly disposition every blocking comment; do not self-approve.
+- Keep PR scope stable. Scope changes that affect authority, security, data,
+  billing, compatibility, or rollback require the appropriate SPEC/ADR update
+  and human decision before implementation.
+
+### Merge and release
+
+- Only an explicitly authorized human maintainer may merge. Agents and
+  contributors may prepare, review, and report a merge-ready PR; they do not
+  merge, bypass branch protection, dismiss required reviews, or treat silence,
+  an open PR, a green bot, or a prior task authorization as merge approval.
+- Merge only the reviewed head SHA after required CI is green, required human
+  approvals are present, all blocking comments are resolved, the target/base is
+  current, and the PR description and evidence are complete. A failed, skipped,
+  stale, or unavailable required check blocks merge unless the owner/maintainer
+  records an explicit, scoped exception before merging.
+- Use the repository's protected merge method and preserve the PR's reviewable
+  commit history where supported. Never force-push shared branches or rewrite
+  commits after approval without invalidating approval and re-running affected
+  review/check gates.
+- Merge is not deployment, publication, phase advancement, or production
+  authorization. Each is a separate, explicit decision. After an authorized
+  merge, verify the resulting target commit and report the merge SHA and any
+  follow-up work.
+
+Pushing, publishing, deploying, merging or advancing a phase each requires its
+own applicable authorization; none follows implicitly from another.
 
 Larger features and research start as a SPEC change in a PR, not as a bare
 issue. Use the bug template only for defects with a sanitized reproduction.

@@ -124,13 +124,21 @@ if (readFrame().type === "stop") process.exit(0);
 process.exit(64);
 `;
 
-function buildInput(
-	stateDir: string,
-	domainId: string,
-	leaf: string,
-	workspaceRoot: string,
-	worker: string,
-) {
+type CrashDomainInput = {
+	stateDir: string;
+	domainId: string;
+	leaf: string;
+	workspaceRoot: string;
+	worker: string;
+};
+
+function buildInput({
+	stateDir,
+	domainId,
+	leaf,
+	workspaceRoot,
+	worker,
+}: CrashDomainInput) {
 	mkdirSync(join(stateDir, "input"), { recursive: true });
 	writeFileSync(join(stateDir, "input", "worker.ts"), worker, { mode: 0o600 });
 	for (const args of [
@@ -204,13 +212,13 @@ async function runChild(): Promise<void> {
 	const result = await launch(
 		db,
 		ctx,
-		buildInput(
+		buildInput({
 			stateDir,
-			process.env.LOOM_CRASH_DOMAIN_ID!,
-			process.env.LOOM_CRASH_LEAF!,
-			process.env.LOOM_CRASH_WORKSPACE!,
-			WORKER,
-		),
+			domainId: process.env.LOOM_CRASH_DOMAIN_ID!,
+			leaf: process.env.LOOM_CRASH_LEAF!,
+			workspaceRoot: process.env.LOOM_CRASH_WORKSPACE!,
+			worker: WORKER,
+		}),
 	);
 	console.log(
 		JSON.stringify({
@@ -350,13 +358,13 @@ async function runRestoreChild(): Promise<void> {
 			throw new Error("Reconciliation altered events or left fence active");
 
 		const successorId = randomUUID();
-		const successor = buildInput(
-			join(stateDir, "successor"),
-			successorId,
-			`loom-direct-${randomUUID().slice(0, 8)}`,
-			successorWorkspaceRoot,
-			SUCCESSOR_WORKER,
-		);
+		const successor = buildInput({
+			stateDir: join(stateDir, "successor"),
+			domainId: successorId,
+			leaf: `loom-direct-${randomUUID().slice(0, 8)}`,
+			workspaceRoot: successorWorkspaceRoot,
+			worker: SUCCESSOR_WORKER,
+		});
 		const result = await launch(
 			db,
 			{
@@ -525,13 +533,13 @@ try {
 				'setInterval(() => appendFileSync("heartbeat.log", "x"), 50);',
 				"process.exit(64);",
 			);
-			const successor = buildInput(
-				join(stateDir, "successor"),
-				randomUUID(),
-				`loom-direct-${randomUUID().slice(0, 8)}`,
+			const successor = buildInput({
+				stateDir: join(stateDir, "successor"),
+				domainId: randomUUID(),
+				leaf: `loom-direct-${randomUUID().slice(0, 8)}`,
 				workspaceRoot,
 				worker,
-			);
+			});
 			try {
 				await launch(
 					db,

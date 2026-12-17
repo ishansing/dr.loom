@@ -5848,8 +5848,12 @@ separate. Design only; pilot execution is a future lab-gated slice
 2. **Environment.** Staging VM only (4 vCPU / 7.8 GiB; a 4 GiB domain cap
    is ~half host RAM, so sequential execution only), pinned rootfs
    `0cdf75fb…` / seccomp `4d3230dc…`, `LOOM_LAB_CGROUP_MANAGER=systemd`.
-   Pre-run guard: abort before launch if host `MemAvailable` is below the
-   domain cap plus a recorded reserve. No provider calls.
+   Pre-run guard: abort before launch if host `MemAvailable`
+   (`/proc/meminfo`, supervisor-side) is below **6144 MiB** — the 4096 MiB
+   domain cap plus a **2048 MiB host reserve** for kernel, systemd, crun
+   and the supervisor; recheck before every cell. The reserve is a
+   deliberate lab constant: raise it only by amending this packet, never
+   by sampling a busier host down to the cap. No provider calls.
 3. **Architecture and files.** New lab-gated
    `tests/evals/p4-long-run-stress.ts` reusing the crash harness's
    per-run state, held-fd cgroup anchor, and synthetic worker (heartbeat

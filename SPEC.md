@@ -502,6 +502,28 @@ Merged in PR #54 (`42a838d`).
    (`dir` and `git`), `git diff --check`, >=5 atomic commits. Live VM run +
    Trivy DB refresh remain required before claiming real staging qualification.
 
+**Slice 2 implementation record (2026-12-19, `feat/p4-staging-systemd`,
+`23fdb93`..`bf0e524`):** implemented in spec-first + red-before-green order:
+`createSystemdDeployAdapter` (`src/deploy-systemd.ts`, exported from
+`src/index.ts`), `tests/deploy-systemd.test.ts`, and lab-gated
+`tests/evals/p4-staging-deploy.ts`.
+Verified on `bf0e524`:
+- `bun run fmt && bun run lint` — exit 0 (75 files, Biome).
+- `bun run check` — exit 0 (`tsc --noEmit`).
+- `bun test --coverage` (unsandboxed) — exit 0, **329 pass / 0 fail / 3749
+  expect()** across 23 files (**96.38% funcs / 93.40% lines** vs `96.72% /
+  93.29%` baseline; `src/deploy-systemd.ts` `91.67% / 94.94%`, 1 uncovered
+  `catch`/default branch note; `src/deploy.ts` `98.18% / 95.52%`).
+- `bun run drill` and `bun tests/evals/p4-deploy-golden.ts` — exit 0.
+- `bun tests/evals/p4-staging-deploy.ts` (ungated) — exit 0 (skipped cleanly).
+- `bun audit` — exit 0 (0 vulnerabilities across 14 packages).
+- `gitleaks` `8.30.1` (`dir` `7.53 MB`, `git` `367 commits` on `bf0e524`) —
+  exit 0, no leaks found.
+- `git diff --check` — exit 0.
+- **Blocked on staging VM availability:** SSH timed out at `2026-12-19T15:25Z`;
+  Trivy DB `f229158e…` refresh (`NextUpdate 2026-12-19T19:11:35Z`) and the live
+  `tests/evals/p4-staging-deploy.ts` rehearsal remain pending VM power-on.
+
 ### P3 / G3 preparation — draft, awaiting activation
 
 1. **Objective and scope.** PR #8 merged at

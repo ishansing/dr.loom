@@ -14,6 +14,55 @@ function assert(cond: unknown, msg: string): asserts cond {
 	if (!cond) throw new Error(msg);
 }
 
+interface StoreState {
+	manifestSha256: string | null;
+	healthy: boolean;
+	schemaSteps: string[];
+}
+
+function createStatefulTarget() {
+	const stores = new Map<string, StoreState>();
+	const get = (store: string): StoreState => {
+		let state = stores.get(store);
+		if (!state) {
+			state = { manifestSha256: null, healthy: true, schemaSteps: [] };
+			stores.set(store, state);
+		}
+		return state;
+	};
+	const adapter: s.DeployTargetAdapter = {
+		applyStep: async (step) => {
+			const state = get(step.targetStore);
+			if (step.stepId === "bundle") {
+				state.manifestSha256 = step.manifestSha256;
+			} else if (step.direction === "up") {
+				state.schemaSteps.push(step.stepId);
+			} else {
+				state.schemaSteps.pop();
+			}
+			return {
+				outcome: "applied",
+				receiptRef: `trace:receipt:${step.targetStore}:${step.stepId}`,
+			};
+		},
+		inspect: async (targetStore) => {
+			const state = get(targetStore);
+			return {
+				healthy: state.healthy,
+				manifestSha256: state.manifestSha256,
+				schemaSteps: [...state.schemaSteps],
+			};
+		},
+	};
+	return {
+		adapter,
+		setHealthy: (store: string, healthy: boolean) => {
+			get(store).healthy = healthy;
+		},
+		state: (store: string) => get(store),
+	};
+}
+
 async function main() {
 	const v1 = makeBundle("export const version = 1;\n");
 	const v2 = makeBundle("export const version = 2;\n");
@@ -92,25 +141,21 @@ async function main() {
 				evidenceRef: `approval:golden-${env}`,
 			});
 		}
-		const target: s.DeployTargetAdapter = {
-			applyStep: async (step) => ({
-				outcome: "applied",
-				receiptRef: `trace:receipt:${step.stepId}`,
-			}),
-		};
+		const target = createStatefulTarget();
 		const m1 = s.buildDeployManifest(v1.dir);
 		const m2 = s.buildDeployManifest(v2.dir);
 		const runFull = async (
 			ctx: s.WriteContext,
+			artifactDir: string,
 			args: Parameters<typeof s.proposeDeploy>[2],
-			healthy: boolean,
+			targetHealthyAfterApply: boolean,
 			approver: string,
 		) => {
 			s.proposeDeploy(db, ctx, args);
 			s.verifyDeploy(db, ctx, {
 				actionId: args.actionId,
 				actor: "system:verifier",
-				verifiedManifestSha256: args.manifest.manifestSha256,
+				artifactDir,
 				evidenceRef: `trace:verify:${args.actionId}`,
 			});
 			s.authorizeDeploy(db, ctx, {
@@ -122,28 +167,35 @@ async function main() {
 				db,
 				ctx,
 				{ actionId: args.actionId },
-				target,
+				target.adapter,
 				policy,
 			);
 			assert(exec.ok, "execute failed");
-			return s.confirmDeploy(db, ctx, {
-				actionId: args.actionId,
-				actor: "system:health",
-				healthy,
-				observedManifestSha256: args.manifest.manifestSha256,
-				evidenceRef: `trace:health:${args.actionId}`,
-			});
+			target.setHealthy(args.targetStore, targetHealthyAfterApply);
+			return s.confirmDeploy(
+				db,
+				ctx,
+				{
+					actionId: args.actionId,
+					actor: "system:health",
+					evidenceRef: `trace:health:${args.actionId}`,
+				},
+				target.adapter,
+			);
 		};
 
 		const stgV1 = "00000000-0000-4000-8000-000000001001";
 		const prodV1 = "00000000-0000-4000-8000-000000001002";
 		const stgV2 = "00000000-0000-4000-8000-000000001003";
-		const stgRb = "00000000-0000-4000-8000-000000001004";
+		const stgRbOk = "00000000-0000-4000-8000-000000001004";
+		const stgV2b = "00000000-0000-4000-8000-000000001005";
+		const stgRbFail = "00000000-0000-4000-8000-000000001006";
 
 		assert(
 			(
 				await runFull(
 					stagingCtx,
+					v1.dir,
 					{
 						actionId: stgV1,
 						environment: "staging",
@@ -163,6 +215,7 @@ async function main() {
 			(
 				await runFull(
 					prodCtx,
+					v1.dir,
 					{
 						actionId: prodV1,
 						environment: "prod",
@@ -179,8 +232,10 @@ async function main() {
 			).confirmed,
 			"prod v1 promote",
 		);
+		// v2 deploys with migration and fails live health probe -> opens rollback.
 		const failed = await runFull(
 			stagingCtx,
+			v2.dir,
 			{
 				actionId: stgV2,
 				environment: "staging",
@@ -189,6 +244,7 @@ async function main() {
 				reason: "deploy",
 				why: "golden failing v2",
 				actor: "agent:builder",
+				migration: { steps: [{ stepId: "mig-v2", downStepId: "down-v2" }] },
 			},
 			false,
 			"human:ops",
@@ -196,19 +252,63 @@ async function main() {
 		assert(
 			!failed.confirmed &&
 				failed.rollbackOpened &&
+				failed.observedManifestSha256 === m2.manifestSha256 &&
 				failed.defaultRollbackTarget === m1.manifestSha256,
-			"failed confirm must open rollback targeting m1",
+			"failed confirm must observe m2 and open rollback targeting m1",
 		);
-		const escalated = await runFull(
+		// Successful rollback restores BOTH schema and prior v1 bundle.
+		const rbOk = await runFull(
 			stagingCtx,
+			v1.dir,
 			{
-				actionId: stgRb,
+				actionId: stgRbOk,
 				environment: "staging",
 				manifest: m1,
 				targetStore: "store:staging",
 				reason: "rollback",
 				linkedActionId: stgV2,
-				why: "golden rollback",
+				why: "restore confirmed v1 and revert schema",
+				actor: "human:ops",
+				migration: { steps: [{ stepId: "mig-v2", downStepId: "down-v2" }] },
+			},
+			true,
+			"human:ops",
+		);
+		assert(
+			rbOk.confirmed &&
+				rbOk.observedManifestSha256 === m1.manifestSha256 &&
+				target.state("store:staging").manifestSha256 === m1.manifestSha256 &&
+				target.state("store:staging").schemaSteps.length === 0,
+			"successful rollback must restore prior bundle and schema",
+		);
+		// Second incident: failed deploy + failed rollback -> escalates to needs-human.
+		const failed2 = await runFull(
+			stagingCtx,
+			v2.dir,
+			{
+				actionId: stgV2b,
+				environment: "staging",
+				manifest: m2,
+				targetStore: "store:staging",
+				reason: "deploy",
+				why: "golden failing v2b",
+				actor: "agent:builder",
+			},
+			false,
+			"human:ops",
+		);
+		assert(failed2.rollbackOpened, "second failure opens rollback");
+		const escalated = await runFull(
+			stagingCtx,
+			v1.dir,
+			{
+				actionId: stgRbFail,
+				environment: "staging",
+				manifest: m1,
+				targetStore: "store:staging",
+				reason: "rollback",
+				linkedActionId: stgV2b,
+				why: "golden failing rollback",
 				actor: "human:ops",
 			},
 			false,
@@ -224,6 +324,7 @@ async function main() {
 				outcome: "p4-deploy-verified",
 				stagingHash: s.deriveCurrentDeployHash(db, "staging")?.slice(0, 12),
 				prodHash: s.deriveCurrentDeployHash(db, "prod")?.slice(0, 12),
+				restoredSchemaSteps: target.state("store:staging").schemaSteps.length,
 				escalated: true,
 			}),
 		);

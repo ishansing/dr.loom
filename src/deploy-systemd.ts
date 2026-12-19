@@ -91,11 +91,8 @@ function validateHealthUrl(url: string): string {
 	} catch {
 		throw new Error("Invalid health URL");
 	}
-	if (
-		(parsed.protocol !== "http:" && parsed.protocol !== "https:") ||
-		!LOOPBACK_HOSTS.has(parsed.hostname)
-	)
-		throw new Error("Health URL must target a loopback address");
+	if (parsed.protocol !== "http:" || !LOOPBACK_HOSTS.has(parsed.hostname))
+		throw new Error("Health URL must be an http:// loopback address");
 	return parsed.toString();
 }
 

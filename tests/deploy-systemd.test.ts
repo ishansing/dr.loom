@@ -99,6 +99,16 @@ test("systemd adapter validates config boundaries (serviceName, healthUrl, targe
 				resolveArtifactDir: () => f.v1Dir,
 			}),
 		).toThrow(/loopback/i);
+		expect(() =>
+			createSystemdDeployAdapter({
+				targetStore: "store:staging",
+				targetDir: f.targetDir,
+				artifactRoot: f.artifactRoot,
+				serviceName: "loom-staging.service",
+				healthUrl: "https://127.0.0.1:9999/health",
+				resolveArtifactDir: () => f.v1Dir,
+			}),
+		).toThrow(/http/i);
 		const linkPath = `${f.targetDir}-link`;
 		symlinkSync(f.targetDir, linkPath);
 		try {
@@ -544,7 +554,7 @@ test("systemd adapter covers default probe, default command, and remaining edge 
 		const insp = await okAdapter.inspect("store:staging");
 		expect(insp.manifestSha256).toBe(m1.manifestSha256);
 		expect(insp.healthy).toBe(false);
-		// Closed port exercises defaultProbe catch -> false.
+		// Closed port exercises defaultProbe catch -> false; hanging server hits abort timer.
 		server.stop(true);
 		const activeStub = createSystemdDeployAdapter({
 			targetStore: "store:staging",
@@ -557,6 +567,29 @@ test("systemd adapter covers default probe, default command, and remaining edge 
 			healthTimeoutMs: 500,
 		});
 		expect((await activeStub.inspect("store:staging")).healthy).toBe(false);
+		const slowServer = Bun.serve({
+			port: 0,
+			hostname: "127.0.0.1",
+			fetch: async () => {
+				await Bun.sleep(200);
+				return new Response("late");
+			},
+		});
+		try {
+			const timeoutStub = createSystemdDeployAdapter({
+				targetStore: "store:staging",
+				targetDir: f.targetDir,
+				artifactRoot: f.artifactRoot,
+				serviceName: "loom-staging.service",
+				healthUrl: `http://127.0.0.1:${slowServer.port}/health`,
+				resolveArtifactDir: () => f.v1Dir,
+				runCommand: () => 0,
+				healthTimeoutMs: 25,
+			});
+			expect((await timeoutStub.inspect("store:staging")).healthy).toBe(false);
+		} finally {
+			slowServer.stop(true);
+		}
 	} finally {
 		server.stop(true);
 		f.cleanup();
@@ -698,6 +731,62 @@ test("systemd adapter enforces release containment, artifactRoot, probe requirem
 		const beforeProbes = probeCalls;
 		expect((await adapter.inspect("store:staging")).healthy).toBe(true);
 		expect(probeCalls).toBe(beforeProbes + 1);
+
+		// fsync failure during staging cleans up tmp dir and fails closed.
+		const failStageSpy = spyOn(nodeFs, "fsyncSync").mockImplementationOnce(
+			() => {
+				throw new Error("simulated fsync EIO");
+			},
+		);
+		try {
+			await expect(
+				adapter.applyStep({
+					environment: "staging",
+					direction: "up",
+					stepId: "bundle",
+					manifestSha256: m2.manifestSha256,
+					targetStore: "store:staging",
+					actionId: "00000000-0000-4000-8000-000000001001",
+					intentId: "00000000-0000-4000-8000-000000001002",
+					attemptId: "00000000-0000-4000-8000-000000001007",
+				}),
+			).rejects.toThrow(/fsync EIO/);
+		} finally {
+			failStageSpy.mockRestore();
+		}
+		expect(
+			nodeFs
+				.readdirSync(releasesLink)
+				.filter((name) => name.startsWith(".tmp-")),
+		).toEqual([]);
+
+		// fsync failure during current symlink swap cleans up temp link and fails closed.
+		const failSwapSpy = spyOn(nodeFs, "fsyncSync").mockImplementationOnce(
+			() => {
+				throw new Error("simulated swap fsync EIO");
+			},
+		);
+		try {
+			await expect(
+				adapter.applyStep({
+					environment: "staging",
+					direction: "up",
+					stepId: "bundle",
+					manifestSha256: m1.manifestSha256,
+					targetStore: "store:staging",
+					actionId: "00000000-0000-4000-8000-000000001001",
+					intentId: "00000000-0000-4000-8000-000000001002",
+					attemptId: "00000000-0000-4000-8000-000000001008",
+				}),
+			).rejects.toThrow(/swap fsync EIO/);
+		} finally {
+			failSwapSpy.mockRestore();
+		}
+		expect(
+			nodeFs
+				.readdirSync(f.targetDir)
+				.filter((name) => name.startsWith(".current-")),
+		).toEqual([]);
 
 		// Five-gate workflow: live release digest drift records confirm failure with
 		// measured digest and opens rollback instead of throwing.

@@ -5919,8 +5919,9 @@ exists; redactor/shim remain unbuilt (no speculative code without a
 caller). Current-master gates re-verified on the VM: 312 tests,
 drill, baseline medians 269–454 ms (vs 24–28 ms host1; same
 outcomes). GLM free upstreams remained 429-exhausted across spaced
-probes (latest alias + 5.3); the GLM repeat set is deferred to
-quota/upstream recovery — Nemotron evidence stands meanwhile.
+probes (latest alias + 5.3); owner decision 2026-12-18: the GLM repeat
+set is removed and no longer needed — Nemotron evidence stands as the
+recorded-model repeat evidence.
 Alpha remains barred until the report's remaining items close.
 Current-master gates re-verified on the VM after resync (tarball
 transfer had left piecemeal copies): lint/typecheck clean, 312
@@ -6035,7 +6036,13 @@ relocations: root disk 6.3G free, data disk 42G free (scan caches
 and Docker data grow here first). Next scan refresh due at the new
 DB NextUpdate (2026-12-17T01:11:48Z); lab artifact paths on this
 host must use real `/mnt/loom-data/...` paths (symlinked
-`~/loom-lab` fails `canonical()` checks). VM hardening follow-up
+`~/loom-lab` fails `canonical()` checks). **Scan refresh (2026-12-19,
+on the VM):** fresh Trivy DB `f229158e…` (NextUpdate
+2026-12-19T19:11:35Z) rescanned the pinned rootfs `0cdf75fb…`:
+227 findings (CRITICAL 1, HIGH 9, MEDIUM 110, LOW 97, UNKNOWN 10),
+**0 fixable** — Decision 1 bar still passes with the same named
+exceptions. Scan JSON SHA-256 `e564aaaf…`. Next refresh due at the
+new DB NextUpdate. VM hardening follow-up
 (2026-12-16): sudo posture needed no tightening — no NOPASSWD grant
 exists on the VM (owner-provisioned user, password-required sudo
 verified). The system-wide `apparmor_restrict_unprivileged_userns=0`

@@ -25,8 +25,12 @@ function makeDir(prefix: string, files: Record<string, string> = {}) {
 
 function makeFixture() {
 	const targetDir = makeDir("loom-sysd-target-");
-	const v1Dir = makeDir("loom-sysd-v1-", { "app/index.js": "export const v=1;" });
-	const v2Dir = makeDir("loom-sysd-v2-", { "app/index.js": "export const v=2;" });
+	const v1Dir = makeDir("loom-sysd-v1-", {
+		"app/index.js": "export const v=1;",
+	});
+	const v2Dir = makeDir("loom-sysd-v2-", {
+		"app/index.js": "export const v=2;",
+	});
 	const badDir = makeDir("loom-sysd-bad-", { "app/index.js": "evil" });
 	const calls: string[] = [];
 	const state = {
@@ -45,7 +49,17 @@ function makeFixture() {
 		for (const d of [targetDir, v1Dir, v2Dir, badDir])
 			rmSync(d, { recursive: true, force: true });
 	};
-	return { targetDir, v1Dir, v2Dir, badDir, calls, state, runCommand, probe, cleanup };
+	return {
+		targetDir,
+		v1Dir,
+		v2Dir,
+		badDir,
+		calls,
+		state,
+		runCommand,
+		probe,
+		cleanup,
+	};
 }
 
 test("systemd adapter validates config boundaries (serviceName, healthUrl, targetDir symlink)", () => {
@@ -142,7 +156,9 @@ test("systemd adapter stages immutably, swaps atomically, rejects tamper/store m
 		});
 		expect(res.outcome).toBe("applied");
 		expect(res.receiptRef).toMatch(
-			new RegExp(`^trace:systemd:loom-staging\\.service:${m1.manifestSha256.slice(0, 12)}$`),
+			new RegExp(
+				`^trace:systemd:loom-staging\\.service:${m1.manifestSha256.slice(0, 12)}$`,
+			),
 		);
 		const currentLink = join(f.targetDir, "current");
 		expect(lstatSync(currentLink).isSymbolicLink()).toBe(true);
@@ -225,6 +241,7 @@ test("systemd adapter executes full R-19 deploy -> failing v2 -> rollback restor
 			targetStore: "store:staging",
 			targetDir: f.targetDir,
 			serviceName: "loom-staging.service",
+			healthUrl: "http://127.0.0.1:9999/health",
 			resolveArtifactDir: (hash) => {
 				const dir = dirs.get(hash);
 				if (!dir) throw new Error("Unknown artifact hash");
@@ -314,7 +331,13 @@ test("systemd adapter executes full R-19 deploy -> failing v2 -> rollback restor
 				actor: "human:ops",
 				evidenceRef: `approval:${actionId}`,
 			});
-			const exec = await s.executeDeploy(db, ctx, { actionId }, adapter, policy);
+			const exec = await s.executeDeploy(
+				db,
+				ctx,
+				{ actionId },
+				adapter,
+				policy,
+			);
 			expect(exec.ok).toBe(true);
 			f.state.healthy = healthyAfter;
 			return s.confirmDeploy(

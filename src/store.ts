@@ -1336,6 +1336,21 @@ function checkTier(tier: AuditTier): void {
 		throw new Error("Invalid tier");
 }
 
+export function validateEvidenceRef(value: string): string {
+	const evidence = checkedEvidence(value);
+	if (!evidence) throw new Error("Invalid evidence reference");
+	return evidence;
+}
+
+export function hasSecretPattern(value: string): boolean {
+	return SECRET_PATTERNS.some(([, re]) => re.test(value));
+}
+
+export function checkNoSecretText(value: string, label: string): void {
+	if (hasSecretPattern(value))
+		throw new Error(`${label} rejected: secret-shaped content`);
+}
+
 function checkedEvidence(value: unknown, optional = false): string | null {
 	if (value === undefined && optional) return null;
 	const evidence = checkedText(value, "evidence reference", 4096);
@@ -3133,11 +3148,19 @@ function hasEffectAdmission(
 		db
 			.query<
 				{ id: number },
-				[string, string, string, string]
+				[string, string, string, string, string, string, string]
 			>(`SELECT e.id FROM outbox_events e JOIN outbox o ON o.intent_id = e.intent_id
     WHERE o.run_id = ? AND o.action_id = ?
-    UNION ALL SELECT 1 FROM domains WHERE run_id=? AND domain_id=? LIMIT 1`)
-			.get(runId, actionId, runId, actionId) !== null
+    UNION ALL SELECT 1 FROM domains WHERE run_id=? AND domain_id=?
+    UNION ALL SELECT 1 FROM deploy_gate_events WHERE chain_action_id = ? AND gate = 'execute'
+    UNION ALL SELECT 1 FROM outbox o
+      JOIN deploy_chains c ON c.run_id = o.run_id
+      JOIN outbox_events e ON e.intent_id = o.intent_id
+      WHERE c.run_id = ? AND c.action_id = ?
+        AND o.kind = 'fixture:deploy.step'
+        AND o.target LIKE 'fixture:deploy:' || c.environment || ':' || c.action_id || ':%'
+    LIMIT 1`)
+			.get(runId, actionId, runId, actionId, actionId, runId, actionId) !== null
 	);
 }
 

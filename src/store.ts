@@ -684,6 +684,76 @@ const reconciliationsSql = `
   END;
 `;
 
+const deploySql = `
+  CREATE TABLE deploy_artifacts (
+    manifest_sha256 TEXT PRIMARY KEY NOT NULL CHECK (length(manifest_sha256) = 64 AND manifest_sha256 NOT GLOB '*[^a-f0-9]*'),
+    files_json TEXT NOT NULL,
+    total_bytes INTEGER NOT NULL CHECK (typeof(total_bytes) = 'integer' AND total_bytes >= 1),
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+  );
+  CREATE TRIGGER deploy_artifacts_no_update BEFORE UPDATE ON deploy_artifacts BEGIN
+    SELECT RAISE(ABORT, 'deploy history is append-only');
+  END;
+  CREATE TRIGGER deploy_artifacts_no_delete BEFORE DELETE ON deploy_artifacts BEGIN
+    SELECT RAISE(ABORT, 'deploy history is append-only');
+  END;
+  CREATE TRIGGER deploy_artifacts_no_replace BEFORE INSERT ON deploy_artifacts
+  WHEN EXISTS (SELECT 1 FROM deploy_artifacts WHERE manifest_sha256 = NEW.manifest_sha256) BEGIN
+    SELECT RAISE(ABORT, 'deploy history is append-only');
+  END;
+
+  CREATE TABLE deploy_chains (
+    action_id TEXT PRIMARY KEY NOT NULL,
+    run_id TEXT NOT NULL,
+    thread_id TEXT NOT NULL,
+    environment TEXT NOT NULL CHECK (environment IN ('staging', 'prod')),
+    manifest_sha256 TEXT NOT NULL REFERENCES deploy_artifacts(manifest_sha256),
+    reason TEXT NOT NULL CHECK (reason IN ('deploy', 'promote', 'rollback')),
+    linked_action_id TEXT REFERENCES deploy_chains(action_id),
+    target_store TEXT NOT NULL,
+    lease_workspace TEXT NOT NULL,
+    lease_epoch INTEGER NOT NULL CHECK (typeof(lease_epoch) = 'integer' AND lease_epoch >= 1),
+    migration_json TEXT,
+    why TEXT NOT NULL,
+    proposer TEXT NOT NULL CHECK (length(trim(proposer)) > 0),
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+    CHECK (
+      reason = 'deploy'
+      OR (reason IN ('promote', 'rollback') AND linked_action_id IS NOT NULL)
+    )
+  );
+  CREATE TRIGGER deploy_chains_no_update BEFORE UPDATE ON deploy_chains BEGIN
+    SELECT RAISE(ABORT, 'deploy history is append-only');
+  END;
+  CREATE TRIGGER deploy_chains_no_delete BEFORE DELETE ON deploy_chains BEGIN
+    SELECT RAISE(ABORT, 'deploy history is append-only');
+  END;
+  CREATE TRIGGER deploy_chains_no_replace BEFORE INSERT ON deploy_chains
+  WHEN EXISTS (SELECT 1 FROM deploy_chains WHERE action_id = NEW.action_id) BEGIN
+    SELECT RAISE(ABORT, 'deploy history is append-only');
+  END;
+
+  CREATE TABLE deploy_gate_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    chain_action_id TEXT NOT NULL REFERENCES deploy_chains(action_id),
+    gate TEXT NOT NULL CHECK (gate IN ('propose', 'verify', 'authorize', 'execute', 'confirm', 'rollback-opened', 'escalated')),
+    outcome TEXT NOT NULL CHECK (outcome IN ('recorded', 'passed', 'failed', 'unknown', 'needs-human')),
+    actor TEXT NOT NULL CHECK (length(trim(actor)) > 0),
+    evidence_ref TEXT NOT NULL,
+    manifest_sha256 TEXT NOT NULL CHECK (length(manifest_sha256) = 64 AND manifest_sha256 NOT GLOB '*[^a-f0-9]*'),
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+  );
+  CREATE UNIQUE INDEX deploy_gate_single_shot
+    ON deploy_gate_events(chain_action_id, gate)
+    WHERE gate IN ('propose', 'verify', 'authorize', 'confirm', 'rollback-opened', 'escalated');
+  CREATE TRIGGER deploy_gate_events_no_update BEFORE UPDATE ON deploy_gate_events BEGIN
+    SELECT RAISE(ABORT, 'deploy history is append-only');
+  END;
+  CREATE TRIGGER deploy_gate_events_no_delete BEFORE DELETE ON deploy_gate_events BEGIN
+    SELECT RAISE(ABORT, 'deploy history is append-only');
+  END;
+`;
+
 function schemaSignature(db: Database): string {
 	return JSON.stringify(
 		db
@@ -731,6 +801,8 @@ const supportedSchemas = (() => {
 		db.exec(cancellationsSql);
 		const v12 = schemaSignature(db);
 		db.exec(reconciliationsSql);
+		const v13 = schemaSignature(db);
+		db.exec(deploySql);
 		return {
 			empty,
 			legacy,
@@ -745,6 +817,7 @@ const supportedSchemas = (() => {
 			v10,
 			v11,
 			v12,
+			v13,
 			current: schemaSignature(db),
 		};
 	} finally {
@@ -768,6 +841,7 @@ function schemaKind(
 	| "v10"
 	| "v11"
 	| "v12"
+	| "v13"
 	| "current" {
 	const version = db
 		.query<{ user_version: number }, []>("PRAGMA user_version")
@@ -787,7 +861,8 @@ function schemaKind(
 		(version === 10 && signature === supportedSchemas.v10) ||
 		(version === 11 && signature === supportedSchemas.v11) ||
 		(version === 12 && signature === supportedSchemas.v12) ||
-		(version === 13 && signature === supportedSchemas.current)
+		(version === 13 && signature === supportedSchemas.v13) ||
+		(version === 14 && signature === supportedSchemas.current)
 	) {
 		const rows = db
 			.query<{ version: number; applied_at: string }, []>(
@@ -825,7 +900,9 @@ function schemaKind(
 													? "v11"
 													: version === 12
 														? "v12"
-														: "current";
+														: version === 13
+															? "v13"
+															: "current";
 	}
 	throw new Error("Unsupported Loom schema; database left unchanged");
 }
@@ -890,40 +967,42 @@ export function initSchema(db: Database): void {
 					`INSERT INTO schema_migrations (version, applied_at) VALUES (5, strftime('%Y-%m-%dT%H:%M:%fZ','now'));`,
 				);
 			}
-			if (!["v6", "v7", "v8", "v9", "v10", "v11", "v12"].includes(kind)) {
+			if (
+				!["v6", "v7", "v8", "v9", "v10", "v11", "v12", "v13"].includes(kind)
+			) {
 				db.exec(domainsSql);
 				db.exec(`INSERT INTO schema_migrations (version, applied_at)
         VALUES (6, strftime('%Y-%m-%dT%H:%M:%fZ','now'));`);
 			}
-			if (!["v7", "v8", "v9", "v10", "v11", "v12"].includes(kind)) {
+			if (!["v7", "v8", "v9", "v10", "v11", "v12", "v13"].includes(kind)) {
 				db.exec(domainsV2Sql);
 				db.exec(`
       INSERT INTO schema_migrations (version, applied_at)
       VALUES (7, strftime('%Y-%m-%dT%H:%M:%fZ','now'));
     `);
 			}
-			if (!["v8", "v9", "v10", "v11", "v12"].includes(kind)) {
+			if (!["v8", "v9", "v10", "v11", "v12", "v13"].includes(kind)) {
 				db.exec(memorySql);
 				db.exec(`
       INSERT INTO schema_migrations (version, applied_at)
       VALUES (8, strftime('%Y-%m-%dT%H:%M:%fZ','now'));
     `);
 			}
-			if (!["v9", "v10", "v11", "v12"].includes(kind)) {
+			if (!["v9", "v10", "v11", "v12", "v13"].includes(kind)) {
 				db.exec(tasksSql);
 				db.exec(`
       INSERT INTO schema_migrations (version, applied_at)
       VALUES (9, strftime('%Y-%m-%dT%H:%M:%fZ','now'));
     `);
 			}
-			if (!["v10", "v11", "v12"].includes(kind)) {
+			if (!["v10", "v11", "v12", "v13"].includes(kind)) {
 				db.exec(rolesSql);
 				db.exec(`
       INSERT INTO schema_migrations (version, applied_at)
       VALUES (10, strftime('%Y-%m-%dT%H:%M:%fZ','now'));
     `);
 			}
-			if (!["v11", "v12"].includes(kind)) {
+			if (!["v11", "v12", "v13"].includes(kind)) {
 				db.exec(deadlinesSql);
 				db.exec(`
       INSERT INTO schema_migrations (version, applied_at)
@@ -931,7 +1010,7 @@ export function initSchema(db: Database): void {
       PRAGMA user_version = 11;
     `);
 			}
-			if (kind !== "v12") {
+			if (!["v12", "v13"].includes(kind)) {
 				db.exec(cancellationsSql);
 				db.exec(`
       INSERT INTO schema_migrations (version, applied_at)
@@ -939,11 +1018,19 @@ export function initSchema(db: Database): void {
       PRAGMA user_version = 12;
     `);
 			}
-			db.exec(reconciliationsSql);
-			db.exec(`
+			if (kind !== "v13") {
+				db.exec(reconciliationsSql);
+				db.exec(`
       INSERT INTO schema_migrations (version, applied_at)
       VALUES (13, strftime('%Y-%m-%dT%H:%M:%fZ','now'));
       PRAGMA user_version = 13;
+    `);
+			}
+			db.exec(deploySql);
+			db.exec(`
+      INSERT INTO schema_migrations (version, applied_at)
+      VALUES (14, strftime('%Y-%m-%dT%H:%M:%fZ','now'));
+      PRAGMA user_version = 14;
     `);
 			const violations = db.query("PRAGMA foreign_key_check").all();
 			if (violations.length > 0)
@@ -1247,6 +1334,21 @@ function checkActor(actor: string): void {
 function checkTier(tier: AuditTier): void {
 	if (!["standard", "high-risk", "critical"].includes(tier))
 		throw new Error("Invalid tier");
+}
+
+export function validateEvidenceRef(value: string): string {
+	const evidence = checkedEvidence(value);
+	if (!evidence) throw new Error("Invalid evidence reference");
+	return evidence;
+}
+
+export function hasSecretPattern(value: string): boolean {
+	return SECRET_PATTERNS.some(([, re]) => re.test(value));
+}
+
+export function checkNoSecretText(value: string, label: string): void {
+	if (hasSecretPattern(value))
+		throw new Error(`${label} rejected: secret-shaped content`);
 }
 
 function checkedEvidence(value: unknown, optional = false): string | null {
@@ -3046,11 +3148,20 @@ function hasEffectAdmission(
 		db
 			.query<
 				{ id: number },
-				[string, string, string, string]
+				[string, string, string, string, string, string, string]
 			>(`SELECT e.id FROM outbox_events e JOIN outbox o ON o.intent_id = e.intent_id
     WHERE o.run_id = ? AND o.action_id = ?
-    UNION ALL SELECT 1 FROM domains WHERE run_id=? AND domain_id=? LIMIT 1`)
-			.get(runId, actionId, runId, actionId) !== null
+    UNION ALL SELECT 1 FROM domains WHERE run_id=? AND domain_id=?
+    UNION ALL SELECT 1 FROM deploy_gate_events WHERE chain_action_id = ? AND gate = 'execute'
+    -- shortcut: target-string coupling to src/deploy.ts stepTargetFor; add parent_action_id if other child actions share this pattern.
+    UNION ALL SELECT 1 FROM outbox o
+      JOIN deploy_chains c ON c.run_id = o.run_id
+      JOIN outbox_events e ON e.intent_id = o.intent_id
+      WHERE c.run_id = ? AND c.action_id = ?
+        AND o.kind = 'fixture:deploy.step'
+        AND o.target LIKE 'fixture:deploy:' || c.environment || ':' || c.action_id || ':%'
+    LIMIT 1`)
+			.get(runId, actionId, runId, actionId, actionId, runId, actionId) !== null
 	);
 }
 

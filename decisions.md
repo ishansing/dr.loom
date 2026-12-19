@@ -3776,3 +3776,38 @@ proof-gated `commitDomainReconciliation` (`src/store.ts`), `reconcileDirectDomai
 and staging VM rehearsals passing (`--restore` and `--restore-fence` under
 recorded systemd/crun/rootfs/seccomp pins). Merged in PR #44 (`427c572`);
 no deployment or kill reset is authorized.
+
+## [ADR-035] - 2026-12-19 (P4 controlled delivery Slice 1 — T-18 / R-19)
+
+**Status:** Slice 1 implemented and PR #54 review rounds 1–2 addressed
+(`0f8a9d4`..`3751a47`, local synthetic test target only); checksum-verified
+`gitleaks 8.30.1` clean on `3751a47` (`dir` and `git`); re-review and owner
+sign-off pending before merge.
+
+**Context & Problem Statement:** With P4 entry-gate items closed/dispositioned
+(PR #53, `81f9eb3`), T-18 requires R-19's five deployment gates, immutable
+artifact manifests, environment separation, outbox reconciliation, paired
+migration down-step enforcement, and rollback with double-failed-restore
+escalation.
+
+**Decision & Rationale (owner-approved 2026-12-19, `C / A / A / A`):**
+1. Defer choosing the first real staging target (systemd swap vs rootless
+   Docker on the VM) until Slice 1 merges; keep Slice 1 decoupled behind
+   `DeployTargetAdapter` on a local synthetic test target.
+2. Require **human-only** Gate 3 (`authorize`) for both `staging` and `prod`
+   in Slice 1 (distinct from proposer on `prod`), avoiding premature agent
+   delegation logic.
+3. Keep Slice 1 library-only (`src/deploy.ts` + `src/index.ts`; no `src/cli.ts`
+   changes) until Slice 2 reveals real staging operator flags.
+4. Reuse `src/store.ts` primitives (`openAction`, `recordVerdict`,
+   `recordFinish`, `enqueueOutbox`, `relayBatch`, `reconcileOutbox`,
+   `writeGate`, `getKillStatus`, `grants`) with additive schema **v14**
+   (`deploy_artifacts`, `deploy_chains`, `deploy_gate_events`, append-only).
+   Because `outbox` enforces `UNIQUE(run_id, action_id)`, each deploy step
+   opens a deterministic child `deploy-step` action (`tier: "standard"`, linked
+   to the parent deploy action via `trace:link:<chainActionId>`) while the
+   parent chain keeps its environment risk tier (`high-risk` / `critical`).
+
+**Consequences & Tech Debt:** Zero staging/prod deployment or credential
+authority is granted by Slice 1. Slice 2 needs a separate activation packet
+once the real staging target is selected.

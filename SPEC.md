@@ -5715,6 +5715,8 @@ clean. The integrated fault cell and restore rehearsal remain open.
   powered off (SSH/ping unreachable) and host1 lab artifacts under
   `/tmp/opencode` are no longer present. Owner action: power on the VM
   or authorize a host1 rootfs rebuild + pinned Trivy 0.77.0 download.
+  *(Superseded 2026-12-19: VM returned and Trivy DB refreshed to
+  `f229158e…`; host1 pilot parity deferred by owner decision.)*
 
 #### Long-run repeats packet — 2026-12-16
 
@@ -5824,15 +5826,16 @@ Portable gates passed after final code edits (`10caaac`):
     (`restored:false`, `successorBlocked:"admission"`, `epoch:2`,
     `originalEvidencePreserved:true`, `childExit:137`, `recorded:true`,
     `removed:true`).
-Remaining before merge/closure: qualified human review and owner sign-off;
-this lab qualification does not authorize deployment or kill reset.
+Merged in PR #44 (`427c572`); this lab qualification does not authorize
+deployment or kill reset.
 
 Packet 65 scopes the remaining full-driver repeat item: a
 12-domain sequential pilot (sampling + kill/recovery + restore
 rehearsal) with pass criteria, production-profile stress explicitly
-separate. Design only; pilot execution is a future lab-gated slice
-(VM currently powered off — see rollup entry). Linked from report
-63's remaining items.
+separate. *(Executed on staging VM by 2026-12-19: 12/12 pilot, PR #46
+exact-12 guard, and full production-profile stress in PR #48 / #52;
+DoD amended to VM-only by owner decision 2026-12-19, host1 parity
+deferred.)* Linked from report 63's remaining items.
 
 #### Production-profile stress activation — packet 65 (design, staged)
 
@@ -5925,7 +5928,12 @@ outcomes). GLM free upstreams remained 429-exhausted across spaced
 probes (latest alias + 5.3); owner decision 2026-12-18: the GLM repeat
 set is removed and no longer needed — Nemotron evidence stands as the
 recorded-model repeat evidence.
-Alpha remains barred until the report's remaining items close.
+Entry-gate closeout (2026-12-19): owner confirmed Packet 64 (Pi) stays
+deferred and out-of-scope for the non-Pi P4 path until a Pi integration
+consumer exists, and accepted staging VM results for Packet 65 (12/12
+pilot + full production-profile stress; host1 pilot parity deferred).
+Ongoing maintenance items remain Trivy DB rollover (`2026-12-19T19:11:35Z`)
+and allowance expiry (`2026-12-31`).
 Current-master gates re-verified on the VM after resync (tarball
 transfer had left piecemeal copies): lint/typecheck clean, 312
 tests pass, drill pass, baseline medians 269–454 ms (unpriced) —

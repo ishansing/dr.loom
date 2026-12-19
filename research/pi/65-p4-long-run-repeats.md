@@ -66,6 +66,24 @@ preserve raw failure classes for the record.
 ## Definition of done (pilot slice)
 
 Harness committed under `tests/evals/` (lab-gated env pins, skipped
-cleanly without them), pilot run on both hosts, results + sampling
+cleanly without them), pilot run on the staging VM (amended from
+"both hosts" by owner decision 2026-12-19; host1 pilot parity is
+deferred — host1 lab artifacts were cleared and the VM ran both the
+12/12 pilot and full production-profile stress), results + sampling
 deltas recorded in SPEC/decisions, lint/typecheck/coverage/drill
 gates green. This packet alone authorizes no run.
+
+## Closeout status (2026-12-19)
+
+- **12-domain sequential pilot (`tests/evals/p4-long-run-pilot.ts --with-crash`):**
+  passed 12/12 lanes on the staging VM (11 greenfield, crash/recovery
+  at lane 7, +741,376 bytes memory delta, PIDs 60; exact-12 guard added
+  in PR #46).
+- **Restore rehearsal (`tests/evals/p4-long-run-crash.ts --restore` / `--restore-fence`):**
+  passed on the staging VM (ADR-034, PR #44).
+- **Production-profile stress (`tests/evals/p4-long-run-stress.ts`):**
+  passed full profile on the staging VM (PR #48: deadline 1,200,074 ms
+  at 1,200,000 ms, memory cell OOM-killed at cap `failure="worker"`,
+  both successors greenfield-pass, `MemAvailable` 7431→7380 MiB, zero
+  leftover `loom-direct-*` scopes; hardened + smoke re-verified in PR #52).
+- **Host1 parity:** not run (deferred by owner decision 2026-12-19).

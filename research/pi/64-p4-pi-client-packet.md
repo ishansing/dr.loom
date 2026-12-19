@@ -50,3 +50,11 @@
    E2E in both runtimes, then one bounded live call only under a
    recorded allowance. This packet authorizes no Pi adoption or
    code by itself.
+
+**Disposition (2026-12-19, reaffirming 2026-12-17):** Owner confirmed
+that Pi adoption remains deferred until a real Pi integration consumer
+exists. This packet is explicitly out-of-scope for the non-Pi P4 path
+and does not block non-Pi P4 controlled-delivery work; no speculative
+shim, redactor, or Pi SDK dependency is built here. Any future Pi
+integration must reopen this packet with a pinned revision and a
+seven-section `SPEC.md` activation before code.

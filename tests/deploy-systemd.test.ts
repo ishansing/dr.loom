@@ -760,7 +760,8 @@ test("systemd adapter enforces release containment, artifactRoot, probe requirem
 				.filter((name) => name.startsWith(".tmp-")),
 		).toEqual([]);
 
-		// fsync failure during current symlink swap cleans up temp link and fails closed.
+		// fsync failure after current symlink rename cleans up any temp link and throws
+		// so the relay records unknown and inspect reveals the published release.
 		const failSwapSpy = spyOn(nodeFs, "fsyncSync").mockImplementationOnce(
 			() => {
 				throw new Error("simulated swap fsync EIO");

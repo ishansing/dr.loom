@@ -108,7 +108,8 @@ if (JSON.parse(frame).type !== "start") process.exit(64);
 `;
 
 const DEADLINE_WORKER = `${PREAMBLE}
-setInterval(() => appendFileSync("heartbeat.log", "x"), 100);
+let steps = 0;
+setInterval(() => appendFileSync("heartbeat.log", String(++steps) + NL), 100);
 `;
 
 const MEMORY_WORKER = `${PREAMBLE}
@@ -116,7 +117,7 @@ const held = [];
 setInterval(() => {
   const buf = Buffer.alloc(256 * 1024 * 1024, 0x61);
   held.push(buf);
-  appendFileSync("heartbeat.log", String(held.length));
+  appendFileSync("heartbeat.log", String(held.length) + NL);
 }, 200);
 `;
 
@@ -153,8 +154,21 @@ type Cell = {
 function heartbeatSteps(workspaceRoot: string): number {
 	const path = join(workspaceRoot, "heartbeat.log");
 	if (!existsSync(path)) return 0;
-	const steps = readFileSync(path, "utf8").match(/\d+/g) ?? [];
-	return steps.length ? Math.max(...steps.map(Number)) : 0;
+	const steps = readFileSync(path, "utf8")
+		.split("\n")
+		.map((line) => Number(line.trim()))
+		.filter((n) => Number.isSafeInteger(n) && n > 0);
+	return steps.length ? Math.max(...steps) : 0;
+}
+
+function leftoverScopeCount(): number | null {
+	try {
+		return readdirSync(cgroupParent).filter((name) =>
+			name.startsWith("loom-direct-"),
+		).length;
+	} catch {
+		return null;
+	}
 }
 
 async function runCell(
@@ -304,6 +318,7 @@ const memBefore = guardHostMemory("start");
 const deadlineCell = await runCell("deadline", DEADLINE_WORKER, DEADLINE_MS);
 const deadlineOk = deadlineCell.failure === "deadline" && deadlineCell.stopped;
 const afterDeadline = successor();
+const leftoverAfterDeadline = leftoverScopeCount();
 
 guardHostMemory("memory cell");
 const memoryCell = await runCell("memory", MEMORY_WORKER, 600000);
@@ -314,20 +329,16 @@ const memoryOk =
 	memoryCell.stopped &&
 	memoryCell.heartbeatSteps >= 2;
 const afterMemory = successor();
+const leftoverAfterMemory = leftoverScopeCount();
 
 const memAfter = memAvailableMiB();
-let leftoverScopes: number | null = null;
-try {
-	leftoverScopes = readdirSync(cgroupParent).filter((name) =>
-		name.startsWith("loom-direct-"),
-	).length;
-} catch {}
 const ok =
 	deadlineOk &&
 	memoryOk &&
 	afterDeadline.ok &&
 	afterMemory.ok &&
-	leftoverScopes === 0;
+	leftoverAfterDeadline === 0 &&
+	leftoverAfterMemory === 0;
 console.log(
 	JSON.stringify({
 		ok,
@@ -335,7 +346,10 @@ console.log(
 		memAvailableMiB: { before: memBefore, after: memAfter },
 		cells: [deadlineCell, memoryCell],
 		successors: { afterDeadline, afterMemory },
-		leftoverScopes,
+		leftoverScopes: {
+			afterDeadline: leftoverAfterDeadline,
+			afterMemory: leftoverAfterMemory,
+		},
 	}),
 );
 if (!ok) process.exitCode = 1;

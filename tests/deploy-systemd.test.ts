@@ -387,3 +387,140 @@ test("systemd adapter executes full R-19 deploy -> failing v2 -> rollback restor
 		f.cleanup();
 	}
 });
+
+test("systemd adapter covers default probe, default command, and remaining edge validations", async () => {
+	const f = makeFixture();
+	const server = Bun.serve({
+		port: 0,
+		hostname: "127.0.0.1",
+		fetch: () => new Response("ok"),
+	});
+	try {
+		const m1 = s.buildDeployManifest(f.v1Dir);
+		const url = `http://127.0.0.1:${server.port}/health`;
+		expect(() =>
+			createSystemdDeployAdapter({
+				targetStore: "  ",
+				targetDir: f.targetDir,
+				serviceName: "loom-staging.service",
+				resolveArtifactDir: () => f.v1Dir,
+			}),
+		).toThrow(/targetStore/);
+		expect(() =>
+			createSystemdDeployAdapter({
+				targetStore: "store:staging",
+				targetDir: "relative/dir",
+				serviceName: "loom-staging.service",
+				resolveArtifactDir: () => f.v1Dir,
+			}),
+		).toThrow(/absolute/);
+		expect(() =>
+			createSystemdDeployAdapter({
+				targetStore: "store:staging",
+				targetDir: f.targetDir,
+				serviceName: "loom-staging.service",
+				healthUrl: "not-a-url",
+				resolveArtifactDir: () => f.v1Dir,
+			}),
+		).toThrow(/health URL/i);
+		const parentLink = `${f.targetDir}-plink`;
+		symlinkSync(f.targetDir, parentLink);
+		try {
+			const nested = join(parentLink, "sub");
+			mkdirSync(nested, { recursive: true });
+			expect(() =>
+				createSystemdDeployAdapter({
+					targetStore: "store:staging",
+					targetDir: nested,
+					serviceName: "loom-staging.service",
+					resolveArtifactDir: () => f.v1Dir,
+				}),
+			).toThrow(/symlink/);
+		} finally {
+			rmSync(parentLink, { force: true });
+		}
+
+		// Default probe + default runCommand (nonexistent unit -> inactive -> healthy: false).
+		const liveAdapter = createSystemdDeployAdapter({
+			targetStore: "store:staging",
+			targetDir: f.targetDir,
+			serviceName: "loom-nonexistent-unit-check.service",
+			healthUrl: url,
+			resolveArtifactDir: () => f.badDir,
+			healthTimeoutMs: 500,
+		});
+		// Missing current symlink.
+		expect(await liveAdapter.inspect("store:staging")).toEqual({
+			healthy: false,
+			manifestSha256: null,
+		});
+		// Source digest mismatch rejected before staging.
+		await expect(
+			liveAdapter.applyStep({
+				environment: "staging",
+				direction: "up",
+				stepId: "bundle",
+				manifestSha256: m1.manifestSha256,
+				targetStore: "store:staging",
+				actionId: "00000000-0000-4000-8000-000000000901",
+				intentId: "00000000-0000-4000-8000-000000000902",
+				attemptId: "00000000-0000-4000-8000-000000000903",
+			}),
+		).rejects.toThrow(/digest mismatch/i);
+		// Non-symlink current path.
+		const currentLink = join(f.targetDir, "current");
+		writeFileSync(currentLink, "not-a-link");
+		expect(await liveAdapter.inspect("store:staging")).toEqual({
+			healthy: false,
+			manifestSha256: null,
+		});
+		rmSync(currentLink, { force: true });
+		// Symlink inside releases/ with non-64-hex leaf name.
+		const badLeaf = join(f.targetDir, "releases", "not-a-hash");
+		mkdirSync(badLeaf, { recursive: true });
+		symlinkSync(badLeaf, currentLink);
+		expect(await liveAdapter.inspect("store:staging")).toEqual({
+			healthy: false,
+			manifestSha256: null,
+		});
+		rmSync(currentLink, { force: true });
+		// Valid release exercises default runCommand + defaultProbe (healthy: false since unit inactive).
+		const okAdapter = createSystemdDeployAdapter({
+			targetStore: "store:staging",
+			targetDir: f.targetDir,
+			serviceName: "loom-nonexistent-unit-check.service",
+			healthUrl: url,
+			resolveArtifactDir: () => f.v1Dir,
+			healthTimeoutMs: 500,
+		});
+		const unk = await okAdapter.applyStep({
+			environment: "staging",
+			direction: "up",
+			stepId: "bundle",
+			manifestSha256: m1.manifestSha256,
+			targetStore: "store:staging",
+			actionId: "00000000-0000-4000-8000-000000000901",
+			intentId: "00000000-0000-4000-8000-000000000902",
+			attemptId: "00000000-0000-4000-8000-000000000904",
+		});
+		expect(unk.outcome).toBe("unknown");
+		const insp = await okAdapter.inspect("store:staging");
+		expect(insp.manifestSha256).toBe(m1.manifestSha256);
+		expect(insp.healthy).toBe(false);
+		// Closed port exercises defaultProbe catch -> false.
+		server.stop(true);
+		const activeStub = createSystemdDeployAdapter({
+			targetStore: "store:staging",
+			targetDir: f.targetDir,
+			serviceName: "loom-staging.service",
+			healthUrl: url,
+			resolveArtifactDir: () => f.v1Dir,
+			runCommand: () => 0,
+			healthTimeoutMs: 500,
+		});
+		expect((await activeStub.inspect("store:staging")).healthy).toBe(false);
+	} finally {
+		server.stop(true);
+		f.cleanup();
+	}
+});

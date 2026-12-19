@@ -3779,8 +3779,9 @@ no deployment or kill reset is authorized.
 
 ## [ADR-035] - 2026-12-19 (P4 controlled delivery Slice 1 — T-18 / R-19)
 
-**Status:** Slice 1 implemented (local synthetic test target only); review and
-secret scan pending before merge.
+**Status:** Slice 1 implemented (local synthetic test target only);
+checksum-verified `gitleaks 8.30.1` clean (`dir` and `git`); review and owner
+sign-off pending before merge.
 
 **Context & Problem Statement:** With P4 entry-gate items closed/dispositioned
 (PR #53, `81f9eb3`), T-18 requires R-19's five deployment gates, immutable
@@ -3807,6 +3808,5 @@ escalation.
    parent chain keeps its environment risk tier (`high-risk` / `critical`).
 
 **Consequences & Tech Debt:** Zero staging/prod deployment or credential
-authority is granted by Slice 1. `gitleaks` is absent on this host and must be
-restored and run before PR merge; Slice 2 needs a separate activation packet
+authority is granted by Slice 1. Slice 2 needs a separate activation packet
 once the real staging target is selected.

@@ -302,8 +302,8 @@ high-risk taxonomy and audit retention (`research/phase-1/06-r11-audit-vocabular
    **96.61% funcs / 93.12% lines**. No new dependencies in Slice 1. Ongoing
    maintenance (non-blocking for offline Slice 1): Trivy DB `f229158e…`
    rollover `2026-12-19T19:11:35Z` and allowance expiry `2026-12-31`.
-   Secret-scanner status: `gitleaks` is currently absent from `PATH` and
-   `/tmp/opencode` (record honestly if still unavailable at PR close).
+   Secret-scanner status: checksum-verified `gitleaks 8.30.1` restored under
+   `/tmp/opencode/gitleaks-8.30.1` (see verification record below).
 3. **Architecture and file manifest.** Reuse existing `src/store.ts` primitives
    (`openAction`, `recordVerdict`, `recordFinish`, `createGrant`, `authorize`,
    `acquireWorkspaceLease`, `writeGate`, `getKillStatus`, `drawRetry`,
@@ -370,11 +370,13 @@ Verification results:
   (`{"outcome":"p4-deploy-verified","stagingHash":"acba60e89e70","prodHash":"acba60e89e70","escalated":true}`).
 - `bun audit` — exit 0 (0 vulnerabilities across 14 packages).
 - `git diff --check` — exit 0.
-- Secret scan (`gitleaks`): **blocked / unavailable** (`gitleaks` is absent
-  from `PATH` and `/tmp/opencode` on this host); restore a checksum-verified
-  `gitleaks` binary before closing the Slice 1 PR.
-Remaining before merge: restore/run `gitleaks`, `ishan-reviewer` fixed-artifact
-report, and owner sign-off. Slice 2 real staging target remains deferred.
+- Secret scan (`gitleaks` `8.30.1`, archive SHA-256
+  `551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb`, binary
+  SHA-256 `88f91962aa2f93ac6ab281d553b9e125f5197bbbce38f9f2437f7299c32e5509`):
+  exit 0, no leaks found in both `dir` (`7.46 MB`) and `git` (`353 commits`
+  on `1119b41`).
+Remaining before merge: `ishan-reviewer` fixed-artifact report and owner
+sign-off. Slice 2 real staging target remains deferred.
 
 ### P3 / G3 preparation — draft, awaiting activation
 

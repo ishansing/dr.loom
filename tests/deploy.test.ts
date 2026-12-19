@@ -1028,3 +1028,388 @@ test("review blockers: cross-intent isolation, grant thread & dispatch recheck, 
 		v2.cleanup();
 	}
 });
+
+test("round-2 blockers: reserved bundle step, confirm-order hash, not-applied settlement under kill, target reservation, dispatch-time escalation, and bound rollback plan", async () => {
+	const v1 = makeArtifact({ "app.js": "v1" });
+	const v2 = makeArtifact({ "app.js": "v2" });
+	try {
+		const m1 = buildDeployManifest(v1.dir);
+		const m2 = buildDeployManifest(v2.dir);
+
+		// 1. Migration step named "bundle" must be rejected.
+		const f1 = setup();
+		try {
+			expect(() =>
+				proposeDeploy(f1.db, f1.stagingCtx, {
+					actionId: "00000000-0000-4000-8000-000000000601",
+					environment: "staging",
+					manifest: m1,
+					targetStore: "store:staging",
+					reason: "deploy",
+					why: "reserved bundle name",
+					actor: "agent:builder",
+					migration: { steps: [{ stepId: "up-b", downStepId: "bundle" }] },
+				}),
+			).toThrow(/reserved/i);
+		} finally {
+			f1.db.close();
+		}
+
+		// 2. deriveCurrentDeployHash orders by confirm event, not propose order.
+		const f2 = setup();
+		const target2 = fakeTarget();
+		try {
+			f2.grantEnv(f2.stagingCtx, "staging");
+			const earlier = "00000000-0000-4000-8000-000000000602";
+			const later = "00000000-0000-4000-8000-000000000603";
+			for (const [id, m, dir, store] of [
+				[earlier, m1, v1.dir, "store:stg-a"],
+				[later, m2, v2.dir, "store:stg-b"],
+			] as const) {
+				proposeDeploy(f2.db, f2.stagingCtx, {
+					actionId: id,
+					environment: "staging",
+					manifest: m,
+					targetStore: store,
+					reason: "deploy",
+					why: `order ${id}`,
+					actor: "agent:builder",
+				});
+				verifyDeploy(f2.db, f2.stagingCtx, {
+					actionId: id,
+					actor: "system:verifier",
+					artifactDir: dir,
+					evidenceRef: `trace:verify:${id}`,
+				});
+				authorizeDeploy(f2.db, f2.stagingCtx, {
+					actionId: id,
+					actor: "human:ops",
+					evidenceRef: `approval:${id}`,
+				});
+				await executeDeploy(
+					f2.db,
+					f2.stagingCtx,
+					{ actionId: id },
+					target2,
+					f2.relayPolicy,
+				);
+			}
+			// Confirm later-proposed FIRST, then earlier-proposed SECOND -> earlier wins.
+			await confirmDeploy(
+				f2.db,
+				f2.stagingCtx,
+				{
+					actionId: later,
+					actor: "system:health",
+					evidenceRef: "trace:health:later",
+				},
+				target2,
+			);
+			await confirmDeploy(
+				f2.db,
+				f2.stagingCtx,
+				{
+					actionId: earlier,
+					actor: "system:health",
+					evidenceRef: "trace:health:earlier",
+				},
+				target2,
+			);
+			expect(deriveCurrentDeployHash(f2.db, "staging")).toBe(m1.manifestSha256);
+		} finally {
+			f2.db.close();
+		}
+
+		// 3. Target reservation blocks interleaving two chains on the same (env, targetStore).
+		const f3 = setup();
+		const target3 = fakeTarget();
+		try {
+			f3.grantEnv(f3.stagingCtx, "staging");
+			const c1 = "00000000-0000-4000-8000-000000000604";
+			const c2 = "00000000-0000-4000-8000-000000000605";
+			for (const [id, m, dir] of [
+				[c1, m1, v1.dir],
+				[c2, m2, v2.dir],
+			] as const) {
+				proposeDeploy(f3.db, f3.stagingCtx, {
+					actionId: id,
+					environment: "staging",
+					manifest: m,
+					targetStore: "store:shared",
+					reason: "deploy",
+					why: `reserve ${id}`,
+					actor: "agent:builder",
+				});
+				verifyDeploy(f3.db, f3.stagingCtx, {
+					actionId: id,
+					actor: "system:verifier",
+					artifactDir: dir,
+					evidenceRef: `trace:verify:${id}`,
+				});
+				authorizeDeploy(f3.db, f3.stagingCtx, {
+					actionId: id,
+					actor: "human:ops",
+					evidenceRef: `approval:${id}`,
+				});
+			}
+			await executeDeploy(
+				f3.db,
+				f3.stagingCtx,
+				{ actionId: c1 },
+				target3,
+				f3.relayPolicy,
+			);
+			await expect(
+				executeDeploy(
+					f3.db,
+					f3.stagingCtx,
+					{ actionId: c2 },
+					target3,
+					f3.relayPolicy,
+				),
+			).rejects.toThrow(/reserv|active/i);
+		} finally {
+			f3.db.close();
+		}
+
+		// 4. not-applied reconciliation + confirm under kill finishes child & unblocks kill-reset.
+		const f4 = setup();
+		const target4 = fakeTarget();
+		try {
+			f4.grantEnv(f4.stagingCtx, "staging");
+			const kId = "00000000-0000-4000-8000-000000000606";
+			proposeDeploy(f4.db, f4.stagingCtx, {
+				actionId: kId,
+				environment: "staging",
+				manifest: m1,
+				targetStore: "store:kill",
+				reason: "deploy",
+				why: "kill settle test",
+				actor: "agent:builder",
+			});
+			verifyDeploy(f4.db, f4.stagingCtx, {
+				actionId: kId,
+				actor: "system:verifier",
+				artifactDir: v1.dir,
+				evidenceRef: "trace:verify:kId",
+			});
+			authorizeDeploy(f4.db, f4.stagingCtx, {
+				actionId: kId,
+				actor: "human:ops",
+				evidenceRef: "approval:kId",
+			});
+			const res = await executeDeploy(
+				f4.db,
+				f4.stagingCtx,
+				{ actionId: kId },
+				{
+					applyStep: async () => {
+						throw new Error("timeout");
+					},
+					inspect: target4.inspect,
+				},
+				f4.relayPolicy,
+			);
+			s.engageKill(f4.db, {
+				scope: `run:${f4.stagingCtx.runId}`,
+				actor: "human:ops",
+				reason: "halt",
+				evidenceRef: "trace:kill:halt",
+				synthetic: true,
+			});
+			const intent = res.outbox[0]!;
+			reconcileDeploy(f4.db, f4.stagingCtx, {
+				actionId: kId,
+				intentId: intent.intentId,
+				attemptId: intent.attempts[0]!.attemptId,
+				outcome: "not-applied",
+				actor: "human:ops",
+				evidenceRef: "trace:receipt:not-applied",
+			});
+			const settled = await confirmDeploy(
+				f4.db,
+				f4.stagingCtx,
+				{
+					actionId: kId,
+					actor: "human:ops",
+					evidenceRef: "trace:health:killed-settle",
+				},
+				target4,
+			);
+			expect(settled.confirmed).toBe(false);
+			expect(s.listOpenActions(f4.db, { runId: f4.stagingCtx.runId })).toEqual(
+				[],
+			);
+			const plan = s.prepareKillReset(f4.db, {
+				scope: `run:${f4.stagingCtx.runId}`,
+			});
+			expect(plan.blocked).toBe(false);
+		} finally {
+			f4.db.close();
+		}
+
+		// 5. Sibling rollback proposed BEFORE escalation cannot dispatch AFTER escalation.
+		const f5 = setup();
+		const target5 = fakeTarget();
+		try {
+			f5.grantEnv(f5.stagingCtx, "staging");
+			const base = "00000000-0000-4000-8000-000000000607";
+			const rbA = "00000000-0000-4000-8000-000000000608";
+			const rbB = "00000000-0000-4000-8000-000000000609";
+			proposeDeploy(f5.db, f5.stagingCtx, {
+				actionId: base,
+				environment: "staging",
+				manifest: m1,
+				targetStore: "store:sib",
+				reason: "deploy",
+				why: "base fail",
+				actor: "agent:builder",
+			});
+			verifyDeploy(f5.db, f5.stagingCtx, {
+				actionId: base,
+				actor: "system:verifier",
+				artifactDir: v1.dir,
+				evidenceRef: "trace:verify:base",
+			});
+			authorizeDeploy(f5.db, f5.stagingCtx, {
+				actionId: base,
+				actor: "human:ops",
+				evidenceRef: "approval:base",
+			});
+			await executeDeploy(
+				f5.db,
+				f5.stagingCtx,
+				{ actionId: base },
+				target5,
+				f5.relayPolicy,
+			);
+			target5.setHealthy("store:sib", false);
+			await confirmDeploy(
+				f5.db,
+				f5.stagingCtx,
+				{
+					actionId: base,
+					actor: "system:health",
+					evidenceRef: "trace:health:base-fail",
+				},
+				target5,
+			);
+			// Propose TWO sibling rollbacks before either fails.
+			for (const id of [rbA, rbB]) {
+				proposeDeploy(f5.db, f5.stagingCtx, {
+					actionId: id,
+					environment: "staging",
+					manifest: m1,
+					targetStore: "store:sib",
+					reason: "rollback",
+					linkedActionId: base,
+					why: `sibling ${id}`,
+					actor: "human:ops",
+				});
+				verifyDeploy(f5.db, f5.stagingCtx, {
+					actionId: id,
+					actor: "system:verifier",
+					artifactDir: v1.dir,
+					evidenceRef: `trace:verify:${id}`,
+				});
+				authorizeDeploy(f5.db, f5.stagingCtx, {
+					actionId: id,
+					actor: "human:ops",
+					evidenceRef: `approval:${id}`,
+				});
+			}
+			await executeDeploy(
+				f5.db,
+				f5.stagingCtx,
+				{ actionId: rbA },
+				target5,
+				f5.relayPolicy,
+			);
+			await confirmDeploy(
+				f5.db,
+				f5.stagingCtx,
+				{
+					actionId: rbA,
+					actor: "system:health",
+					evidenceRef: "trace:health:rbA-fail",
+				},
+				target5,
+			);
+			await expect(
+				executeDeploy(
+					f5.db,
+					f5.stagingCtx,
+					{ actionId: rbB },
+					target5,
+					f5.relayPolicy,
+				),
+			).rejects.toThrow(/escalated/i);
+		} finally {
+			f5.db.close();
+		}
+
+		// 6. Rollback cannot invent unapplied migration down-steps not applied on linked failed chain.
+		const f6 = setup();
+		const target6 = fakeTarget();
+		try {
+			f6.grantEnv(f6.stagingCtx, "staging");
+			const base2 = "00000000-0000-4000-8000-000000000610";
+			proposeDeploy(f6.db, f6.stagingCtx, {
+				actionId: base2,
+				environment: "staging",
+				manifest: m1,
+				targetStore: "store:bind",
+				reason: "deploy",
+				why: "no mig",
+				actor: "agent:builder",
+			});
+			verifyDeploy(f6.db, f6.stagingCtx, {
+				actionId: base2,
+				actor: "system:verifier",
+				artifactDir: v1.dir,
+				evidenceRef: "trace:verify:base2",
+			});
+			authorizeDeploy(f6.db, f6.stagingCtx, {
+				actionId: base2,
+				actor: "human:ops",
+				evidenceRef: "approval:base2",
+			});
+			await executeDeploy(
+				f6.db,
+				f6.stagingCtx,
+				{ actionId: base2 },
+				target6,
+				f6.relayPolicy,
+			);
+			target6.setHealthy("store:bind", false);
+			await confirmDeploy(
+				f6.db,
+				f6.stagingCtx,
+				{
+					actionId: base2,
+					actor: "system:health",
+					evidenceRef: "trace:health:base2-fail",
+				},
+				target6,
+			);
+			expect(() =>
+				proposeDeploy(f6.db, f6.stagingCtx, {
+					actionId: "00000000-0000-4000-8000-000000000611",
+					environment: "staging",
+					manifest: m1,
+					targetStore: "store:bind",
+					reason: "rollback",
+					linkedActionId: base2,
+					why: "invented mig",
+					actor: "human:ops",
+					migration: { steps: [{ stepId: "up-x", downStepId: "down-x" }] },
+				}),
+			).toThrow(/rollback.*migration|applied/i);
+		} finally {
+			f6.db.close();
+		}
+	} finally {
+		v1.cleanup();
+		v2.cleanup();
+	}
+});

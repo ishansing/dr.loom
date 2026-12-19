@@ -450,8 +450,9 @@ Merged in PR #54 (`42a838d`).
      validates canonical absolute `targetDir` (must already exist as a real
      directory, no symlink), `artifactRoot` (must exist as a real directory),
      `serviceName` (`^[a-z0-9][a-z0-9._-]{0,63}\.service$`), and optional
-     `healthUrl` (loopback `http://127.0.0.1` / `http://[::1]` only unless
-     custom `probe` injected).
+     `healthUrl` (loopback `http://127.0.0.1` / `http://[::1]` only; required
+     for the default probe — when omitted with an injected `probe`, `probe` is
+     invoked with `""`).
      - `applyStep(step)`: for `stepId === "bundle"`, verifies the staged
        source bundle matches `step.manifestSha256` via `buildDeployManifest`,
        copies atomically into `<targetDir>/releases/<manifestSha256>` (staging
@@ -568,6 +569,17 @@ Verified on `bf0e524`:
   post-rehearsal state confirmed `active`, `current` symlink pointing to
   `releases/0c46286da8f0…`, and loopback health returning `v1-ok` (HTTP 200);
   unit and temporary directories cleaned up afterwards via `trap EXIT`.
+- **PR #55 review round 2 fixes (coverage floor + contract drift):**
+  tightened `validateHealthUrl` to `http://` loopback only (rejects
+  `https://127.0.0.1`), clarified in §3 above that custom-probe-only mode calls
+  `probe("")`, and added tests for `https://` rejection, `defaultProbe` abort
+  timeout, and `fsyncSync` failure cleanup in `stageRelease` and
+  `atomicSwapCurrent`. Re-verified: `bun run fmt && bun run lint` exit 0 (75
+  files), `bun run check` exit 0, `bun test --coverage` (unsandboxed) exit 0
+  (**330 pass / 0 fail / 3775 expect()**, **`96.94%` funcs / `93.65%` lines**
+  — above `96.72% / 93.29%` baseline; `src/deploy-systemd.ts` **`100.00% /
+  98.68%`**), `bun run drill`, `p4-deploy-golden.ts`, ungated
+  `p4-staging-deploy.ts` (`skipped: true`), and `git diff --check` exit 0.
 
 ### P3 / G3 preparation — draft, awaiting activation
 

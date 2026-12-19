@@ -561,9 +561,13 @@ Verified on `bf0e524`:
   `src/deploy-systemd.ts` `94.12% / 96.09%`), `bun run drill` exit 0,
   `p4-deploy-golden.ts` exit 0, ungated `p4-staging-deploy.ts` exit 0
   (`skipped: true`), `bun audit` exit 0 (0 vulnerabilities across 14 packages),
-  `git diff --check` exit 0. Post-hardening live VM re-run timed out on SSH
-  (`2026-12-19T16:05Z`; earlier live rehearsal ran on `bf0e524`) and remains
-  pending VM reachability.
+  `git diff --check` exit 0. Post-hardening live VM rehearsal (`441b266`
+  source, pinned Bun `1.4.4`, temporary user unit `loom-stage-s2.service`,
+  real data-disk target dir, loopback health URL) — exit 0:
+  `{"outcome":"p4-staging-systemd-verified","v1Sha":"0c46286da8f0","v2Sha":"e4a8a376c42a","restored":true}`;
+  post-rehearsal state confirmed `active`, `current` symlink pointing to
+  `releases/0c46286da8f0…`, and loopback health returning `v1-ok` (HTTP 200);
+  unit and temporary directories cleaned up afterwards via `trap EXIT`.
 
 ### P3 / G3 preparation — draft, awaiting activation
 

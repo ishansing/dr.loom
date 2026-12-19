@@ -5877,6 +5877,19 @@ separate. Design only; pilot execution is a future lab-gated slice
    audit, trusted secret scan, diff check; then, only when unstaged and
    authorized, the gated stress run on the VM with results recorded here.
    Estimated wall time: ~25 min for both cells plus successor checks.
+   **Execution record (2026-12-19):** harness
+   `tests/evals/p4-long-run-stress.ts` landed test-first (ungated skip,
+   lint/typecheck clean). Scaled smoke on the VM
+   (`LOOM_LAB_STRESS_DEADLINE_MS=15000`): deadline cell
+   `failure="deadline"`, stopped, 15,074 ms; memory cell
+   `failure="worker"` (OOM-killed at cap), stopped; both successors
+   greenfield-pass; `MemAvailable` 7450→7393 MiB. **Full profile run
+   (2026-12-19): passed** — deadline cell `failure="deadline"`,
+   stopped, 1,200,074 ms at the configured 1,200,000 ms; memory cell
+   `failure="worker"`, stopped, 4,825 ms; both successors
+   greenfield-pass; `MemAvailable` 7431→7380 MiB; zero leftover
+   `loom-direct-*` scopes. Execution unstaged by owner instruction
+   2026-12-18 ("VM available now proceed with the staged work").
 
 #### Real-cost completion run (backup key) — 2026-12-16
 

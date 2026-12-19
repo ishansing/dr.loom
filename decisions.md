@@ -3779,8 +3779,9 @@ no deployment or kill reset is authorized.
 
 ## [ADR-035] - 2026-12-19 (P4 controlled delivery Slice 1 — T-18 / R-19)
 
-**Status:** Slice 1 implemented (local synthetic test target only);
-checksum-verified `gitleaks 8.30.1` clean (`dir` and `git`); review and owner
+**Status:** Slice 1 implemented and PR #54 review blockers addressed
+(`0f8a9d4`..`ab53d7b`, local synthetic test target only); checksum-verified
+`gitleaks 8.30.1` clean on `ab53d7b` (`dir` and `git`); re-review and owner
 sign-off pending before merge.
 
 **Context & Problem Statement:** With P4 entry-gate items closed/dispositioned

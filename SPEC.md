@@ -373,10 +373,40 @@ Verification results:
 - Secret scan (`gitleaks` `8.30.1`, archive SHA-256
   `551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb`, binary
   SHA-256 `88f91962aa2f93ac6ab281d553b9e125f5197bbbce38f9f2437f7299c32e5509`):
-  exit 0, no leaks found in both `dir` (`7.46 MB`) and `git` (`353 commits`
-  on `1119b41`).
-Remaining before merge: `ishan-reviewer` fixed-artifact report and owner
-sign-off. Slice 2 real staging target remains deferred.
+  exit 0, no leaks found in both `dir` (`7.47 MB`) and `git` (`358 commits`
+  on `ab53d7b`).
+**PR #54 review follow-up (2026-12-19, `0f8a9d4`..`ab53d7b`):**
+- `0f8a9d4` (red-before-green regression tests before fixes): reproduced
+  `verifyDeploy` accepting invalid evidence refs and added coverage for
+  `v14` `SQLITE_FULL` migration fault rollback + clean retry.
+- `772ff0b` (`src/store.ts`): extended `hasEffectAdmission` to protect parent
+  deploy chains once any child step has `execute` or `outbox_events` rows
+  (prevents `engageKill` classifying dispatched parents as `not-executed`);
+  exported `validateEvidenceRef`, `hasSecretPattern`, and `checkNoSecretText`.
+- `4330dfd` (`src/deploy.ts`, `src/index.ts`, `tests/deploy.test.ts`):
+  unique per-chain outbox target (`fixture:deploy:<env>:<actionId>:<stepId>`)
+  and payload-bound `adapter.applyStep` (including `targetStore`);
+  `chain.runId/threadId/workspace` check + grant recheck in both
+  `authorizeDeploy` and `executeDeploy`; `verifyDeploy` re-hashes `artifactDir`
+  against stored `deploy_artifacts`; `confirmDeploy` calls
+  `adapter.inspect(chain.targetStore)` and refuses unsettled execution;
+  `executeDeploy` rejects terminal parents; `finishStepIfPending` runs before
+  skipping already-`applied` children on restart; migration rollback runs
+  reversed down-steps **and** restores `bundle`; `incidentHasEscalation`
+  walks the full rollback incident graph; strict `validateEvidenceRef` +
+  `checkNoSecretText` enforced across evidence, `why`, and target receipts.
+- `ab53d7b` (`tests/evals/p4-deploy-golden.ts`): stateful synthetic target
+  observing actual applied bundle/schema state, including a verified
+  successful rollback restoring prior `v1` bundle and schema (`restoredSchemaSteps: 0`).
+- Re-verified on `ab53d7b`: `bun run fmt && bun run lint` exit 0 (72 files),
+  `bun run check` exit 0, `bun test --coverage` **324 pass / 0 fail / 3700
+  expect()** (**96.71% funcs / 93.28% lines**; `src/deploy.ts` `98.08% / 95.41%`,
+  `src/store.ts` `100.00% / 98.50%`), `bun run drill` exit 0,
+  `p4-deploy-golden.ts` exit 0, `bun audit` exit 0 (0 vulnerabilities across
+  14 packages), `gitleaks 8.30.1` clean (`dir` `7.47 MB`, `git` `358 commits`
+  on `ab53d7b`), `git diff --check` exit 0.
+Remaining before merge: `ishan-reviewer` re-review / owner sign-off.
+Slice 2 real staging target remains deferred.
 
 ### P3 / G3 preparation — draft, awaiting activation
 

@@ -5906,8 +5906,9 @@ exists; redactor/shim remain unbuilt (no speculative code without a
 caller). Current-master gates re-verified on the VM: 312 tests,
 drill, baseline medians 269–454 ms (vs 24–28 ms host1; same
 outcomes). GLM free upstreams remained 429-exhausted across spaced
-probes (latest alias + 5.3); the GLM repeat set is deferred to
-quota/upstream recovery — Nemotron evidence stands meanwhile.
+probes (latest alias + 5.3); owner decision 2026-12-18: the GLM repeat
+set is removed and no longer needed — Nemotron evidence stands as the
+recorded-model repeat evidence.
 Alpha remains barred until the report's remaining items close.
 Current-master gates re-verified on the VM after resync (tarball
 transfer had left piecemeal copies): lint/typecheck clean, 312

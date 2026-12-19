@@ -262,6 +262,8 @@ function validateMigration(spec?: DeployMigrationSpec): string | null {
 		const up = checkId(step.stepId, "migration stepId");
 		if (typeof step.downStepId !== "string" || !ID_RE.test(step.downStepId))
 			throw new Error("Migration step must declare a paired down-step");
+		if (up === "bundle" || step.downStepId === "bundle")
+			throw new Error("Migration step ID 'bundle' is reserved");
 		if (seen.has(up) || seen.has(step.downStepId) || up === step.downStepId)
 			throw new Error("Duplicate or self-paired migration step ID");
 		seen.add(up);
@@ -553,7 +555,7 @@ export function deriveCurrentDeployHash(
        FROM deploy_chains c
        JOIN deploy_gate_events e ON e.chain_action_id = c.action_id
        WHERE c.environment = ? AND e.gate = 'confirm' AND e.outcome = 'passed'
-       ORDER BY c.rowid DESC
+       ORDER BY e.id DESC
        LIMIT 1`,
 		)
 		.get(environment);
@@ -584,7 +586,7 @@ export function proposeDeploy(
 	const why = checkNonEmpty(input.why, "deploy reason text", 512);
 	const actor = checkNonEmpty(input.actor, "deploy proposer", 128);
 	const verified = verifyManifest(input.manifest);
-	const migrationJson = validateMigration(input.migration);
+	let migrationJson = validateMigration(input.migration);
 	const otherEnv: DeployEnvironment =
 		input.environment === "staging" ? "prod" : "staging";
 
@@ -636,6 +638,25 @@ export function proposeDeploy(
 					)
 				)
 					throw new Error("Rollback requires a failed confirm chain");
+				// Bind rollback migration plan strictly to the prior failed chain's applied forward steps.
+				const appliedPriorSteps = (prior.migration?.steps ?? []).filter(
+					(step) =>
+						getOutbox(db, intentIdFor(prior.actionId, step.stepId))?.state ===
+						"applied",
+				);
+				if (input.migration) {
+					const expected = JSON.stringify(appliedPriorSteps);
+					const requested = JSON.stringify(input.migration.steps);
+					if (appliedPriorSteps.length === 0 || requested !== expected)
+						throw new Error(
+							"Rollback migration plan must match applied steps on the failed chain",
+						);
+				} else if (
+					appliedPriorSteps.length > 0 &&
+					prior.reason !== "rollback"
+				) {
+					migrationJson = JSON.stringify({ steps: appliedPriorSteps });
+				}
 				linkedActionId = prior.actionId;
 			} else if (input.linkedActionId) {
 				linkedActionId = requireChain(db, input.linkedActionId).actionId;
@@ -826,6 +847,43 @@ export async function executeDeploy(
 				)
 			)
 				throw new Error("Deploy chain is terminal and cannot execute");
+			if (
+				current.reason === "rollback" &&
+				incidentHasEscalation(db, current.actionId)
+			)
+				throw new Error(
+					"Rollback incident is escalated (needs-human); execution refused",
+				);
+			// Target reservation: at most one active executing (unconfirmed, non-escalated) chain per (env, targetStore).
+			const competing = db
+				.query<{ actionId: string }, [string, string, string]>(
+					`SELECT c.action_id AS actionId
+           FROM deploy_chains c
+           WHERE c.environment = ? AND c.target_store = ? AND c.action_id != ?
+             AND (
+               EXISTS (
+                 SELECT 1 FROM deploy_gate_events e
+                 WHERE e.chain_action_id = c.action_id AND e.gate = 'execute'
+               )
+               OR EXISTS (
+                 SELECT 1 FROM outbox o
+                 WHERE o.run_id = c.run_id
+                   AND o.kind = 'fixture:deploy.step'
+                   AND o.target LIKE 'fixture:deploy:' || c.environment || ':' || c.action_id || ':%'
+               )
+             )
+             AND NOT EXISTS (
+               SELECT 1 FROM deploy_gate_events e
+               WHERE e.chain_action_id = c.action_id
+                 AND e.gate IN ('confirm', 'escalated')
+             )
+           LIMIT 1`,
+				)
+				.get(current.environment, current.targetStore, current.actionId);
+			if (competing)
+				throw new Error(
+					"Target store is reserved by another active deploy chain",
+				);
 			const authGate = current.gates.find(
 				(g) => g.gate === "authorize" && g.outcome === "passed",
 			);
@@ -899,6 +957,13 @@ export async function executeDeploy(
 			continue;
 		}
 		assertNotKilled(db, chain.runId);
+		if (
+			chain.reason === "rollback" &&
+			incidentHasEscalation(db, chain.actionId)
+		)
+			throw new Error(
+				"Rollback incident is escalated (needs-human); execution refused",
+			);
 		assertEnvGrant(db, chain, ctx.nowMs ?? Date.now());
 		const batch = await relayBatch(
 			db,
@@ -1015,11 +1080,17 @@ export async function confirmDeploy(
 ): Promise<DeployConfirmResult> {
 	const actor = checkNonEmpty(input.actor, "confirm actor", 128);
 	const evidenceRef = checkEvidence(input.evidenceRef, "confirm evidence");
+	const isStepSettled = (out: OutboxRecord | null): boolean =>
+		out !== null &&
+		(["applied", "cancelled"].includes(out.state) ||
+			(out.attempts.length > 0 &&
+				out.attempts.every((a) => a.state === "not-applied")));
+
 	const chain = db
 		.transaction(() => {
-			writeGate(db, ctx);
 			const current = requireChain(db, input.actionId);
 			assertChainContext(current, ctx);
+			if (!getKillStatus(db, current.runId).blocked) writeGate(db, ctx);
 			if (
 				!current.gates.some(
 					(g) => g.gate === "authorize" && g.outcome === "passed",
@@ -1029,7 +1100,7 @@ export async function confirmDeploy(
 			const steps = deployStepsFor(current);
 			for (const step of steps) {
 				const out = getOutbox(db, intentIdFor(current.actionId, step.stepId));
-				if (!out || !["applied", "cancelled"].includes(out.state))
+				if (!isStepSettled(out))
 					throw new Error(
 						"Deploy execution has not settled; finish or reconcile execute before confirm",
 					);
@@ -1045,14 +1116,17 @@ export async function confirmDeploy(
 
 	return db
 		.transaction(() => {
-			writeGate(db, ctx);
 			const latest = requireChain(db, chain.actionId);
-			const allApplied = deployStepsFor(latest).every(
+			const killed = getKillStatus(db, latest.runId).blocked;
+			if (!killed) writeGate(db, ctx);
+			const steps = deployStepsFor(latest);
+			const allApplied = steps.every(
 				(step) =>
 					getOutbox(db, intentIdFor(latest.actionId, step.stepId))?.state ===
 					"applied",
 			);
 			const ok =
+				!killed &&
 				observed.healthy === true &&
 				allApplied &&
 				observedHash === latest.manifestSha256;
@@ -1082,6 +1156,28 @@ export async function confirmDeploy(
 					observedManifestSha256: observedHash,
 					chain: requireChain(db, latest.actionId),
 				};
+			}
+			// Settle any pending child step actions that were reconciled not-applied / cancelled.
+			for (const step of steps) {
+				const out = getOutbox(db, intentIdFor(latest.actionId, step.stepId));
+				if (!out || out.state === "applied") continue;
+				const stepActionId = stepActionIdFor(latest.actionId, step.stepId);
+				if (
+					getAction(db, {
+						runId: latest.runId,
+						threadId: latest.threadId,
+						actionId: stepActionId,
+					})?.outcome === "pending"
+				) {
+					recordFinish(db, {
+						runId: latest.runId,
+						threadId: latest.threadId,
+						actionId: stepActionId,
+						actor,
+						outcome: "interrupted",
+						evidenceRef,
+					});
+				}
 			}
 			insertGateEvent(db, {
 				chainActionId: latest.actionId,

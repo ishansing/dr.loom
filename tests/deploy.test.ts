@@ -518,7 +518,7 @@ test("migrations, timeout reconciliation, rollback bundle+schema restore, and do
 		expect(failConf.escalated).toBe(false);
 		expect(failConf.defaultRollbackTarget).toBe(m1.manifestSha256);
 
-		// First rollback runs down-steps in reverse order THEN restores bundle.
+		// First rollback restores confirmed m1 bundle (v2 had no migrations).
 		target.applied.length = 0;
 		proposeDeploy(f.db, f.stagingCtx, {
 			actionId: ID.rb1,
@@ -529,12 +529,6 @@ test("migrations, timeout reconciliation, rollback bundle+schema restore, and do
 			linkedActionId: ID.v2,
 			why: "restore confirmed v1",
 			actor: "human:ops",
-			migration: {
-				steps: [
-					{ stepId: "up-1", downStepId: "down-1" },
-					{ stepId: "up-2", downStepId: "down-2" },
-				],
-			},
 		});
 		verifyDeploy(f.db, f.stagingCtx, {
 			actionId: ID.rb1,
@@ -558,15 +552,10 @@ test("migrations, timeout reconciliation, rollback bundle+schema restore, and do
 				)
 			).ok,
 		).toBe(true);
-		expect(target.applied).toEqual([
-			"store:staging:staging:down:down-2",
-			"store:staging:staging:down:down-1",
-			"store:staging:staging:up:bundle",
-		]);
+		expect(target.applied).toEqual(["store:staging:staging:up:bundle"]);
 		expect(target.state("store:staging").manifestSha256).toBe(
 			m1.manifestSha256,
 		);
-		expect(target.state("store:staging").schemaSteps).toEqual([]);
 
 		// Target still unhealthy -> double-failed rollback escalates and fences original ID.v2 too!
 		const rbFail = await confirmDeploy(
@@ -809,15 +798,15 @@ test("review blockers: cross-intent isolation, grant thread & dispatch recheck, 
 			f2.grantEnv(f2.stagingCtx, "staging");
 			const aOld = "00000000-0000-4000-8000-000000000503";
 			const aNew = "00000000-0000-4000-8000-000000000504";
-			for (const [id, m, dir] of [
-				[aOld, m1, v1.dir],
-				[aNew, m2, v2.dir],
+			for (const [id, m, dir, store] of [
+				[aOld, m1, v1.dir, "store:staging-old"],
+				[aNew, m2, v2.dir, "store:staging-new"],
 			] as const) {
 				proposeDeploy(f2.db, f2.stagingCtx, {
 					actionId: id,
 					environment: "staging",
 					manifest: m,
-					targetStore: "store:staging",
+					targetStore: store,
 					reason: "deploy",
 					why: `chain ${id}`,
 					actor: "agent:builder",
@@ -858,7 +847,7 @@ test("review blockers: cross-intent isolation, grant thread & dispatch recheck, 
 				f2.relayPolicy,
 			);
 			expect(execNew.ok).toBe(true);
-			expect(seen).toEqual([`${aNew}:${m2.manifestSha256}:store:staging`]);
+			expect(seen).toEqual([`${aNew}:${m2.manifestSha256}:store:staging-new`]);
 			await confirmDeploy(
 				f2.db,
 				f2.stagingCtx,
@@ -1405,6 +1394,87 @@ test("round-2 blockers: reserved bundle step, confirm-order hash, not-applied se
 					migration: { steps: [{ stepId: "up-x", downStepId: "down-x" }] },
 				}),
 			).toThrow(/rollback.*migration|applied/i);
+
+			// Applied migration on failed chain is auto-derived for rollback (down-steps + bundle).
+			const baseMig = "00000000-0000-4000-8000-000000000612";
+			const rbAuto = "00000000-0000-4000-8000-000000000613";
+			target6.setHealthy("store:bind-mig", true);
+			proposeDeploy(f6.db, f6.stagingCtx, {
+				actionId: baseMig,
+				environment: "staging",
+				manifest: m2,
+				targetStore: "store:bind-mig",
+				reason: "deploy",
+				why: "mig fail",
+				actor: "agent:builder",
+				migration: { steps: [{ stepId: "up-m1", downStepId: "down-m1" }] },
+			});
+			verifyDeploy(f6.db, f6.stagingCtx, {
+				actionId: baseMig,
+				actor: "system:verifier",
+				artifactDir: v2.dir,
+				evidenceRef: "trace:verify:baseMig",
+			});
+			authorizeDeploy(f6.db, f6.stagingCtx, {
+				actionId: baseMig,
+				actor: "human:ops",
+				evidenceRef: "approval:baseMig",
+			});
+			await executeDeploy(
+				f6.db,
+				f6.stagingCtx,
+				{ actionId: baseMig },
+				target6,
+				f6.relayPolicy,
+			);
+			target6.setHealthy("store:bind-mig", false);
+			await confirmDeploy(
+				f6.db,
+				f6.stagingCtx,
+				{
+					actionId: baseMig,
+					actor: "system:health",
+					evidenceRef: "trace:health:baseMig-fail",
+				},
+				target6,
+			);
+			target6.applied.length = 0;
+			proposeDeploy(f6.db, f6.stagingCtx, {
+				actionId: rbAuto,
+				environment: "staging",
+				manifest: m1,
+				targetStore: "store:bind-mig",
+				reason: "rollback",
+				linkedActionId: baseMig,
+				why: "auto-derived rollback",
+				actor: "human:ops",
+			});
+			verifyDeploy(f6.db, f6.stagingCtx, {
+				actionId: rbAuto,
+				actor: "system:verifier",
+				artifactDir: v1.dir,
+				evidenceRef: "trace:verify:rbAuto",
+			});
+			authorizeDeploy(f6.db, f6.stagingCtx, {
+				actionId: rbAuto,
+				actor: "human:ops",
+				evidenceRef: "approval:rbAuto",
+			});
+			await executeDeploy(
+				f6.db,
+				f6.stagingCtx,
+				{ actionId: rbAuto },
+				target6,
+				f6.relayPolicy,
+			);
+			expect(target6.applied).toEqual([
+				"store:bind-mig:staging:down:down-m1",
+				"store:bind-mig:staging:up:bundle",
+			]);
+			expect(target6.state("store:bind-mig").schemaSteps).toEqual([]);
+			expect(target6.state("store:bind-mig").manifestSha256).toBe(
+				m1.manifestSha256,
+			);
 		} finally {
 			f6.db.close();
 		}

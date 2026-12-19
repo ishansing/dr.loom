@@ -3153,6 +3153,7 @@ function hasEffectAdmission(
     WHERE o.run_id = ? AND o.action_id = ?
     UNION ALL SELECT 1 FROM domains WHERE run_id=? AND domain_id=?
     UNION ALL SELECT 1 FROM deploy_gate_events WHERE chain_action_id = ? AND gate = 'execute'
+    -- shortcut: target-string coupling to src/deploy.ts stepTargetFor; add parent_action_id if other child actions share this pattern.
     UNION ALL SELECT 1 FROM outbox o
       JOIN deploy_chains c ON c.run_id = o.run_id
       JOIN outbox_events e ON e.intent_id = o.intent_id

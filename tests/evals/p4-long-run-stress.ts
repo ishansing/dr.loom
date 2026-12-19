@@ -1,5 +1,12 @@
 import { createHash, randomUUID } from "node:crypto";
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import {
+	existsSync,
+	mkdirSync,
+	mkdtempSync,
+	readdirSync,
+	readFileSync,
+	writeFileSync,
+} from "node:fs";
 import { userInfo } from "node:os";
 import { join } from "node:path";
 import * as s from "../../src/index.ts";
@@ -101,7 +108,8 @@ if (JSON.parse(frame).type !== "start") process.exit(64);
 `;
 
 const DEADLINE_WORKER = `${PREAMBLE}
-setInterval(() => appendFileSync("heartbeat.log", "x"), 100);
+let steps = 0;
+setInterval(() => appendFileSync("heartbeat.log", String(++steps) + NL), 100);
 `;
 
 const MEMORY_WORKER = `${PREAMBLE}
@@ -109,7 +117,7 @@ const held = [];
 setInterval(() => {
   const buf = Buffer.alloc(256 * 1024 * 1024, 0x61);
   held.push(buf);
-  appendFileSync("heartbeat.log", String(held.length));
+  appendFileSync("heartbeat.log", String(held.length) + NL);
 }, 200);
 `;
 
@@ -140,7 +148,28 @@ type Cell = {
 	failure: string | null;
 	stopped: boolean;
 	durationMs: number;
+	heartbeatSteps: number;
 };
+
+function heartbeatSteps(workspaceRoot: string): number {
+	const path = join(workspaceRoot, "heartbeat.log");
+	if (!existsSync(path)) return 0;
+	const steps = readFileSync(path, "utf8")
+		.split("\n")
+		.map((line) => Number(line.trim()))
+		.filter((n) => Number.isSafeInteger(n) && n > 0);
+	return steps.length ? Math.max(...steps) : 0;
+}
+
+function leftoverScopeCount(): number | null {
+	try {
+		return readdirSync(cgroupParent).filter((name) =>
+			name.startsWith("loom-direct-"),
+		).length;
+	} catch {
+		return null;
+	}
+}
 
 async function runCell(
 	mode: Cell["mode"],
@@ -192,6 +221,7 @@ async function runCell(
 	);
 	s.setBudgetLimit(db, { runId, kind: "tool-calls", limit: 10 });
 	const started = Date.now();
+	const workspaceRoot = makeWorkspace();
 	try {
 		const result = await runDirectDomain(
 			db,
@@ -201,7 +231,7 @@ async function runCell(
 				endpoint: `crun://${join(cellDir, "endpoint")}`,
 				config: {
 					inputRoot,
-					workspaceRoot: makeWorkspace(),
+					workspaceRoot,
 					workerSha256: createHash("sha256").update(worker).digest("hex"),
 				},
 				deadlineMs: started + deadlineMs,
@@ -244,6 +274,7 @@ async function runCell(
 			failure: result.failure,
 			stopped: result.stopped,
 			durationMs: Date.now() - started,
+			heartbeatSteps: heartbeatSteps(workspaceRoot),
 		};
 	} finally {
 		db.close();
@@ -287,14 +318,27 @@ const memBefore = guardHostMemory("start");
 const deadlineCell = await runCell("deadline", DEADLINE_WORKER, DEADLINE_MS);
 const deadlineOk = deadlineCell.failure === "deadline" && deadlineCell.stopped;
 const afterDeadline = successor();
+const leftoverAfterDeadline = leftoverScopeCount();
 
 guardHostMemory("memory cell");
 const memoryCell = await runCell("memory", MEMORY_WORKER, 600000);
-const memoryOk = memoryCell.failure !== null && memoryCell.stopped;
+// Require allocation-step heartbeats: an immediate startup failure must
+// not satisfy the memory cell without proving allocation pressure.
+const memoryOk =
+	memoryCell.failure !== null &&
+	memoryCell.stopped &&
+	memoryCell.heartbeatSteps >= 2;
 const afterMemory = successor();
+const leftoverAfterMemory = leftoverScopeCount();
 
 const memAfter = memAvailableMiB();
-const ok = deadlineOk && memoryOk && afterDeadline.ok && afterMemory.ok;
+const ok =
+	deadlineOk &&
+	memoryOk &&
+	afterDeadline.ok &&
+	afterMemory.ok &&
+	leftoverAfterDeadline === 0 &&
+	leftoverAfterMemory === 0;
 console.log(
 	JSON.stringify({
 		ok,
@@ -302,6 +346,10 @@ console.log(
 		memAvailableMiB: { before: memBefore, after: memAfter },
 		cells: [deadlineCell, memoryCell],
 		successors: { afterDeadline, afterMemory },
+		leftoverScopes: {
+			afterDeadline: leftoverAfterDeadline,
+			afterMemory: leftoverAfterMemory,
+		},
 	}),
 );
 if (!ok) process.exitCode = 1;

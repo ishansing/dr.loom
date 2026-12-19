@@ -275,6 +275,107 @@ high-risk taxonomy and audit retention (`research/phase-1/06-r11-audit-vocabular
 
 ## Active phase specification
 
+### P4 controlled delivery activation — T-18 / R-19 (active, Slice 1 test-target first)
+
+1. **Objective and scope.** Implement [R-19's five deployment gates](research/phase-2/13-r19-deploy.md)
+   (`propose` → `verify` → `authorize` → `execute` → `confirm`) and
+   [ROADMAP.md P4 ordered work items 1–6](ROADMAP.md#p4--controlled-staging-production-authorization-and-restore)
+   as a narrow, host-side, supervisor-owned library module for **T-18**.
+   - **Slice 1 (this branch):** immutable content-addressed artifact manifests,
+     separated `staging` / `prod` scopes, leases, and artifact stores, five-gate
+     state machine over existing ledger/outbox/audit primitives, target-state
+     reconciliation, paired migration down-step checks, and rollback with
+     double-failed-restore escalation — exercised against a **local synthetic
+     test target** only.
+   - **Owner decisions approved 2026-12-19 (`C / A / A / A`):** (1) real
+     staging target deferred to Slice 2 after Slice 1 merges; (2) Gate 3
+     (`authorize`) is **human-only** for both `staging` and `prod` in Slice 1
+     (`actor.startsWith("human:")`, distinct from proposer on `prod`); (3)
+     library-only in Slice 1 (`src/deploy.ts` + `src/index.ts`, no `src/cli.ts`
+     changes); (4) branched cleanly from `master` after PR #53 (`81f9eb3`).
+   - **Out of scope:** real staging/prod host deploys, cloud/SSH/registry
+     providers, deployment credentials, automated prod promotion, destructive
+     down-migrations, and Pi adoption (Packet 64 remains deferred).
+2. **Environment and upstream.** Baseline `master` at `81f9eb3` (PR #53);
+   SQLite schema **v13** (`domain_reconciliations`); Bun/TypeScript/Biome pins
+   in `package.json`. Coverage baseline: `319 pass / 0 fail / 3628 expect()`,
+   **96.61% funcs / 93.12% lines**. No new dependencies in Slice 1. Ongoing
+   maintenance (non-blocking for offline Slice 1): Trivy DB `f229158e…`
+   rollover `2026-12-19T19:11:35Z` and allowance expiry `2026-12-31`.
+   Secret-scanner status: `gitleaks` is currently absent from `PATH` and
+   `/tmp/opencode` (record honestly if still unavailable at PR close).
+3. **Architecture and file manifest.** Reuse existing `src/store.ts` primitives
+   (`openAction`, `recordVerdict`, `recordFinish`, `createGrant`, `authorize`,
+   `acquireWorkspaceLease`, `writeGate`, `getKillStatus`, `drawRetry`,
+   `enqueueOutbox`, `relayBatch`, `reconcileOutbox`, `cancelOutbox`).
+   Add minimal additive schema **v14** (`deploy_artifacts`, `deploy_chains`,
+   `deploy_gate_events`, all append-only with no-update/no-delete triggers; no
+   mutable "current hash" column — derived from latest `completed` + confirmed
+   chain).
+   - `src/store.ts` — schema v14 DDL/migration + `deploy_*` helpers.
+   - `src/deploy.ts` *(new)* — canonical manifest builder/verifier (rejects
+     tags, symlinks, traversal, empty/oversize manifests), `DeployTargetAdapter`
+     interface, and R-19 gates (`proposeDeploy`, `verifyDeploy`,
+     `authorizeDeploy`, `executeDeploy`, `reconcileDeploy`, `confirmDeploy`,
+     `openRollbackDeploy`, `deriveCurrentDeployHash`).
+   - `src/index.ts` — export `src/deploy.ts` public API and v14 types.
+   - `tests/deploy.test.ts` *(new)* and `tests/evals/p4-deploy-golden.ts` *(new)*.
+   - Existing `user_version === 13` test assertions updated to `14`.
+4. **Test matrix.** Manifest integrity (canonical SHA-256, tag/symlink/traversal/
+   tamper rejection); gate ordering and hash freshness; human-only Gate 3 and
+   no self-authorization on `prod` (staging approval cannot authorize `prod`);
+   separate `staging`/`prod` leases, stores, and scopes; migration step without
+   paired down-step rejected at Gate 1 and irreversible migrations refused;
+   stepwise `enqueueOutbox`/`relayBatch` with `replay: "reconcile"`, timeout
+   leaving `unknown`/`dispatched`, no blind duplicate, `reconcileDeploy`
+   resolution; Gate 5 `confirm` failure closing `failed` and opening rollback;
+   rollback traversing gates 1–5 with `reason=rollback` + `link:<actionId>` and
+   defaulting to last `completed+confirmed` hash; double-failed restore
+   escalating to `needs-human` without a third auto-retry; active kill blocking
+   propose/authorize/execute/promote; v13→v14 migration preservation, fault
+   rollback, and append-only triggers; `tests/evals/p4-deploy-golden.ts` E2E.
+5. **Security and observability.** Deploy credentials and `DeployTargetAdapter`
+   live host-side only; never in worker domains or SQLite rows. `evidence_ref`
+   stores hashes/action IDs/receipt digests only; errors scrubbed. Current
+   confirmed hash is always derived from append-only events. Safety checks never
+   depend on telemetry, dashboards, or models. Concurrency serializes on the
+   environment's workspace lease inside immediate SQLite transactions.
+6. **Blast radius and rollback.** Additive schema v14 + new `src/deploy.ts` +
+   local synthetic test adapter only; zero changes to `runner-direct.ts`,
+   `gateway.ts`, v2–v13 tables, or external hosts. Rollback disables exports
+   and preserves append-only v14 rows (no destructive schema downgrade).
+7. **Definition of done.** On `feat/p4-deploy-gates` (at least 5 atomic
+   Conventional Commits): `bun run fmt && bun run lint`, `bun run check`,
+   `bun test --coverage` (>= `96.61%` funcs / `93.12%` lines), `bun run drill`,
+   `bun tests/evals/p4-deploy-golden.ts`, `bun audit`, `git diff --check`, and
+   `gitleaks` (`dir` and `git`) if available (else record blocker honestly).
+   Owner review/sign-off required before merge or Slice 2 real staging.
+
+**Slice 1 implementation record (2026-12-19, `feat/p4-deploy-gates`):**
+implemented schema **v14** (`deploy_artifacts`, `deploy_chains`,
+`deploy_gate_events`, append-only with update/delete/no-replace triggers),
+`src/deploy.ts` (immutable SHA-256 manifest builder/verifier, R-19 gates
+`proposeDeploy` → `verifyDeploy` → `authorizeDeploy` → `executeDeploy` →
+`confirmDeploy`, `reconcileDeploy`, `deriveCurrentDeployHash`), exports in
+`src/index.ts`, `tests/deploy.test.ts`, and `tests/evals/p4-deploy-golden.ts`.
+Verification results:
+- `bun run fmt && bun run lint` — exit 0 (72 files, Biome).
+- `bun run check` — exit 0 (`tsc --noEmit`).
+- `bun test --coverage` — exit 0, **324 pass / 0 fail / 3680 expect()** across
+  22 files (**96.69% funcs / 93.22% lines** vs `96.61% / 93.12%` baseline;
+  `src/deploy.ts` `97.78% / 94.46%`, `src/store.ts` `100.00% / 98.52%`,
+  `src/index.ts` `100.00% / 100.00%`).
+- `bun run drill` — exit 0 (17 offline evals).
+- `bun tests/evals/p4-deploy-golden.ts` — exit 0
+  (`{"outcome":"p4-deploy-verified","stagingHash":"acba60e89e70","prodHash":"acba60e89e70","escalated":true}`).
+- `bun audit` — exit 0 (0 vulnerabilities across 14 packages).
+- `git diff --check` — exit 0.
+- Secret scan (`gitleaks`): **blocked / unavailable** (`gitleaks` is absent
+  from `PATH` and `/tmp/opencode` on this host); restore a checksum-verified
+  `gitleaks` binary before closing the Slice 1 PR.
+Remaining before merge: restore/run `gitleaks`, `ishan-reviewer` fixed-artifact
+report, and owner sign-off. Slice 2 real staging target remains deferred.
+
 ### P3 / G3 preparation — draft, awaiting activation
 
 1. **Objective and scope.** PR #8 merged at

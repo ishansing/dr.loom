@@ -3587,7 +3587,15 @@ completion set ran on Nemotron with the owner-supplied backup key
 only): 24/24 first-attempt, 5,056 tokens. GLM free slugs remained
 upstream-429 on both keys; GLM repeat set still deferred.
 **Update 2026-12-18:** owner removed the GLM repeat set — no longer
-needed; Nemotron evidence stands. Credentials are supplied only
+needed; Nemotron evidence stands.
+**Update 2026-12-19 (P4 entry-gate closeout):** owner confirmed (1)
+Packet 64 (Pi output-path redactor/exception paths) remains deferred
+until a Pi integration consumer exists and is out-of-scope for the
+non-Pi P4 path; (2) Packet 65's DoD is amended from both hosts to
+staging VM-only, accepting the passing 12/12 pilot and full
+production-profile stress runs (PR #48 / #52) and deferring host1
+pilot parity. Ongoing maintenance remains Trivy DB rollover
+(`2026-12-19T19:11:35Z`) and allowance expiry (`2026-12-31`). Credentials are supplied only
 supervisor-side:
 `OPENROUTER_API_KEY` environment variable, or the mode-600 env file
 `~/.config/loom/openrouter.env` outside the repo (fixture script resolves
@@ -3766,5 +3774,5 @@ proof-gated `commitDomainReconciliation` (`src/store.ts`), `reconcileDirectDomai
 `feat/p4-lab-restore` with portable gates green (319/319 tests, 96.61% funcs /
 93.12% lines), checksum-verified `gitleaks 8.30.1` clean (git and dir modes),
 and staging VM rehearsals passing (`--restore` and `--restore-fence` under
-recorded systemd/crun/rootfs/seccomp pins). Qualified human review and owner
-sign-off remain required before merge; no deployment or kill reset is authorized.
+recorded systemd/crun/rootfs/seccomp pins). Merged in PR #44 (`427c572`);
+no deployment or kill reset is authorized.

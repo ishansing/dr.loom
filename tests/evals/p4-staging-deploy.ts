@@ -36,8 +36,9 @@ async function main() {
 	const serviceName = process.env.LOOM_LAB_STAGING_SERVICE!;
 	const healthUrl = process.env.LOOM_LAB_STAGING_HEALTH_URL!;
 	const port = new URL(healthUrl).port || "18080";
-	const v1Dir = mkdtempSync(join(tmpdir(), "loom-stage-v1-"));
-	const v2Dir = mkdtempSync(join(tmpdir(), "loom-stage-v2-"));
+	const artifactRoot = mkdtempSync(join(tmpdir(), "loom-stage-artifacts-"));
+	const v1Dir = join(artifactRoot, "v1");
+	const v2Dir = join(artifactRoot, "v2");
 	mkdirSync(join(v1Dir, "app"), { recursive: true });
 	mkdirSync(join(v2Dir, "app"), { recursive: true });
 	writeFileSync(
@@ -62,6 +63,7 @@ async function main() {
 		const adapter = s.createSystemdDeployAdapter({
 			targetStore: "store:vm-staging",
 			targetDir,
+			artifactRoot,
 			serviceName,
 			healthUrl,
 			resolveArtifactDir: (hash) => {
@@ -208,8 +210,7 @@ async function main() {
 		);
 	} finally {
 		db.close();
-		rmSync(v1Dir, { recursive: true, force: true });
-		rmSync(v2Dir, { recursive: true, force: true });
+		rmSync(artifactRoot, { recursive: true, force: true });
 	}
 }
 

@@ -605,10 +605,11 @@ test("systemd adapter enforces release containment, artifactRoot, probe requirem
 				intentId: "00000000-0000-4000-8000-000000001002",
 				attemptId: "00000000-0000-4000-8000-000000001003",
 			}),
-		).rejects.toThrow(/artifactRoot|contain|outside/i);
+		).rejects.toThrow(/escapes allowed root/i);
 
 		// Symlinked releases/ directory rejected on applyStep and fails closed on inspect.
 		const releasesLink = join(f.targetDir, "releases");
+		rmSync(releasesLink, { recursive: true, force: true });
 		symlinkSync(outsideTarget, releasesLink);
 		let probeCalls = 0;
 		const dirs = new Map([

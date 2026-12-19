@@ -1,9 +1,12 @@
 import { randomUUID } from "node:crypto";
+import * as nodeFs from "node:fs";
 import {
+	closeSync,
 	cpSync,
-	existsSync,
 	lstatSync,
 	mkdirSync,
+	openSync,
+	readdirSync,
 	readlinkSync,
 	realpathSync,
 	renameSync,
@@ -22,6 +25,7 @@ import {
 export interface SystemdDeployAdapterOptions {
 	targetStore: string;
 	targetDir: string;
+	artifactRoot: string;
 	serviceName: string;
 	healthUrl?: string;
 	resolveArtifactDir: (manifestSha256: string) => string;
@@ -33,6 +37,10 @@ export interface SystemdDeployAdapterOptions {
 const SERVICE_RE = /^[a-z0-9][a-z0-9._-]{0,63}\.service$/;
 const LOOPBACK_HOSTS = new Set(["127.0.0.1", "[::1]", "::1"]);
 
+function isEnoent(err: unknown): boolean {
+	return (err as NodeJS.ErrnoException | null)?.code === "ENOENT";
+}
+
 function assertRealDir(dir: string, label: string): string {
 	if (typeof dir !== "string" || !isAbsolute(dir))
 		throw new Error(`${label} must be an absolute path`);
@@ -43,6 +51,37 @@ function assertRealDir(dir: string, label: string): string {
 	if (real !== resolve(dir))
 		throw new Error(`${label} path contains a symlink component`);
 	return real;
+}
+
+function assertContainedRealDir(
+	baseDir: string,
+	dir: string,
+	label: string,
+): string {
+	const real = assertRealDir(dir, label);
+	if (real !== baseDir && !real.startsWith(`${baseDir}/`))
+		throw new Error(`${label} escapes allowed root`);
+	return real;
+}
+
+function syncPath(path: string): void {
+	const fd = openSync(path, "r");
+	try {
+		nodeFs.fsyncSync(fd);
+	} finally {
+		closeSync(fd);
+	}
+}
+
+function syncTree(dir: string): void {
+	for (const entry of readdirSync(dir, { withFileTypes: true })) {
+		const full = join(dir, entry.name);
+		if (entry.isSymbolicLink())
+			throw new Error("Symlinks are not permitted inside staged release");
+		if (entry.isDirectory()) syncTree(full);
+		else if (entry.isFile()) syncPath(full);
+	}
+	syncPath(dir);
 }
 
 function validateHealthUrl(url: string): string {
@@ -96,6 +135,9 @@ export function createSystemdDeployAdapter(
 	)
 		throw new Error("Invalid systemd service name");
 	const targetDir = assertRealDir(options.targetDir, "targetDir");
+	const artifactRoot = assertRealDir(options.artifactRoot, "artifactRoot");
+	if (!options.healthUrl && !options.probe)
+		throw new Error("healthUrl or probe is required");
 	const healthUrl = options.healthUrl
 		? validateHealthUrl(options.healthUrl)
 		: null;
@@ -111,23 +153,46 @@ export function createSystemdDeployAdapter(
 			throw new Error("Target store does not match systemd adapter binding");
 	};
 
+	const ensureReleasesDir = (): string => {
+		try {
+			lstatSync(releasesDir);
+		} catch (err) {
+			if (!isEnoent(err)) throw err;
+			mkdirSync(releasesDir, { mode: 0o750 });
+			syncPath(targetDir);
+		}
+		return assertContainedRealDir(targetDir, releasesDir, "releasesDir");
+	};
+
 	const stageRelease = (manifestSha256: string): string => {
-		mkdirSync(releasesDir, { recursive: true, mode: 0o750 });
-		const releaseDir = join(releasesDir, manifestSha256);
-		if (existsSync(releaseDir)) {
+		const realReleasesDir = ensureReleasesDir();
+		const releaseDir = join(realReleasesDir, manifestSha256);
+		let exists = false;
+		try {
+			lstatSync(releaseDir);
+			exists = true;
+		} catch (err) {
+			if (!isEnoent(err)) throw err;
+		}
+		if (exists) {
+			assertContainedRealDir(realReleasesDir, releaseDir, "releaseDir");
 			const existing = buildDeployManifest(releaseDir);
 			if (existing.manifestSha256 !== manifestSha256)
 				throw new Error("Existing release directory hash conflict");
 			return releaseDir;
 		}
-		const sourceDir = assertRealDir(
+		const sourceDir = assertContainedRealDir(
+			artifactRoot,
 			options.resolveArtifactDir(manifestSha256),
 			"artifactDir",
 		);
 		const srcManifest = buildDeployManifest(sourceDir);
 		if (srcManifest.manifestSha256 !== manifestSha256)
 			throw new Error("Source artifact digest mismatch");
-		const tmpDir = join(releasesDir, `.tmp-${manifestSha256}-${randomUUID()}`);
+		const tmpDir = join(
+			realReleasesDir,
+			`.tmp-${manifestSha256}-${randomUUID()}`,
+		);
 		try {
 			cpSync(sourceDir, tmpDir, {
 				recursive: true,
@@ -137,7 +202,9 @@ export function createSystemdDeployAdapter(
 			const staged = buildDeployManifest(tmpDir);
 			if (staged.manifestSha256 !== manifestSha256)
 				throw new Error("Staged release digest mismatch");
+			syncTree(tmpDir);
 			renameSync(tmpDir, releaseDir);
+			syncPath(realReleasesDir);
 		} catch (err) {
 			rmSync(tmpDir, { recursive: true, force: true });
 			throw err;
@@ -146,10 +213,17 @@ export function createSystemdDeployAdapter(
 	};
 
 	const atomicSwapCurrent = (releaseDir: string): void => {
+		const realReleasesDir = assertContainedRealDir(
+			targetDir,
+			releasesDir,
+			"releasesDir",
+		);
+		assertContainedRealDir(realReleasesDir, releaseDir, "releaseDir");
 		const tmpLink = join(targetDir, `.current-${randomUUID()}`);
 		try {
 			symlinkSync(releaseDir, tmpLink);
 			renameSync(tmpLink, currentLink);
+			syncPath(targetDir);
 		} catch (err) {
 			rmSync(tmpLink, { force: true });
 			throw err;
@@ -183,20 +257,40 @@ export function createSystemdDeployAdapter(
 		},
 		inspect: async (targetStore: string): Promise<DeployTargetInspection> => {
 			assertStore(targetStore);
-			if (!existsSync(currentLink))
-				return { healthy: false, manifestSha256: null };
-			const st = lstatSync(currentLink);
+			let st: ReturnType<typeof lstatSync>;
+			try {
+				st = lstatSync(currentLink);
+			} catch (err) {
+				if (isEnoent(err)) return { healthy: false, manifestSha256: null };
+				throw err;
+			}
 			if (!st.isSymbolicLink()) return { healthy: false, manifestSha256: null };
+			let realReleasesDir: string;
+			try {
+				realReleasesDir = assertContainedRealDir(
+					targetDir,
+					releasesDir,
+					"releasesDir",
+				);
+			} catch {
+				return { healthy: false, manifestSha256: null };
+			}
 			const linkTarget = resolve(targetDir, readlinkSync(currentLink));
-			const releasesPrefix = `${releasesDir}/`;
+			const releasesPrefix = `${realReleasesDir}/`;
 			if (!linkTarget.startsWith(releasesPrefix))
 				return { healthy: false, manifestSha256: null };
 			const leaf = linkTarget.slice(releasesPrefix.length);
 			if (!/^[a-f0-9]{64}$/.test(leaf))
 				return { healthy: false, manifestSha256: null };
+			try {
+				assertContainedRealDir(realReleasesDir, linkTarget, "releaseDir");
+			} catch {
+				return { healthy: false, manifestSha256: null };
+			}
 			const live = buildDeployManifest(linkTarget);
-			if (live.manifestSha256 !== leaf)
-				throw new Error("Live release directory failed hash verification");
+			if (live.manifestSha256 !== leaf) {
+				return { healthy: false, manifestSha256: live.manifestSha256 };
+			}
 			const active =
 				runCommand([
 					"systemctl",
@@ -205,7 +299,7 @@ export function createSystemdDeployAdapter(
 					"--quiet",
 					options.serviceName,
 				]) === 0;
-			const probed = healthUrl ? await probe(healthUrl) : true;
+			const probed = await probe(healthUrl ?? "");
 			return {
 				healthy: active && probed,
 				manifestSha256: live.manifestSha256,

@@ -535,6 +535,35 @@ Verified on `bf0e524`:
     findings** (`CRITICAL 1, HIGH 9, MEDIUM 110, LOW 97, UNKNOWN 10`),
     **0 fixable**; scan JSON SHA-256 `28d2af6b…` (preserved in
     `/mnt/loom-data/loom-lab/wp1scan4`). Decision 1 bar holds unchanged.
+- **PR #55 review round 1 fixes (`800ff7f`, `441b266`, red-before-green):**
+  1. **Release containment:** `ensureReleasesDir` checks `lstatSync` before
+     `mkdirSync` and enforces `assertContainedRealDir` on `releasesDir` and
+     `releases/<sha>` in both `applyStep`/`atomicSwapCurrent` and `inspect`
+     (returning `{ healthy: false, manifestSha256: null }` on missing/symlinked/
+     escaped paths in `inspect`).
+  2. **Crash durability:** added `syncTree` and `syncPath` (`fsyncSync`) for
+     staged files/dirs before `renameSync`, plus `releasesDir` and `targetDir`
+     directory fsyncs before returning `applied` (verified via `fsyncSync` spy).
+  3. **Drift recovery:** `inspect` returns `{ healthy: false, manifestSha256:
+     live.manifestSha256 }` on readable digest drift instead of throwing, so
+     `confirmDeploy` records `confirm: failed` with the measured digest and
+     opens rollback (verified end to end through the five-gate workflow).
+  4. **`artifactRoot` containment:** required `artifactRoot` option validated
+     as a real directory and enforced via `assertContainedRealDir` on
+     `resolveArtifactDir` results (updated `tests/deploy-systemd.test.ts` and
+     `tests/evals/p4-staging-deploy.ts`).
+  5. **Application probe requirement:** constructor rejects omitting both
+     `healthUrl` and `probe`; `inspect` always invokes `probe` (never
+     defaulting to `true`).
+  Verified on `441b266`: `bun run fmt && bun run lint` exit 0 (75 files),
+  `bun run check` exit 0, `bun test --coverage` (unsandboxed) exit 0 (**330
+  pass / 0 fail / 3769 expect()**, **96.55% funcs / 93.48% lines**;
+  `src/deploy-systemd.ts` `94.12% / 96.09%`), `bun run drill` exit 0,
+  `p4-deploy-golden.ts` exit 0, ungated `p4-staging-deploy.ts` exit 0
+  (`skipped: true`), `bun audit` exit 0 (0 vulnerabilities across 14 packages),
+  `git diff --check` exit 0. Post-hardening live VM re-run timed out on SSH
+  (`2026-12-19T16:05Z`; earlier live rehearsal ran on `bf0e524`) and remains
+  pending VM reachability.
 
 ### P3 / G3 preparation — draft, awaiting activation
 

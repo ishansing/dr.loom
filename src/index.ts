@@ -1,3 +1,33 @@
+export type {
+	DeployChainRecord,
+	DeployConfirmResult,
+	DeployEnvironment,
+	DeployExecuteResult,
+	DeployGate,
+	DeployGateEvent,
+	DeployGateOutcome,
+	DeployManifest,
+	DeployMigrationSpec,
+	DeployMigrationStep,
+	DeployReason,
+	DeployTargetAdapter,
+	DeployTargetStep,
+} from "./deploy.ts";
+export {
+	assertPinnedArtifactHash,
+	authorizeDeploy,
+	buildDeployManifest,
+	confirmDeploy,
+	DEPLOY_MANIFEST_MAX_BYTES,
+	DEPLOY_MANIFEST_MAX_FILES,
+	DEPLOY_OUTBOX_KIND,
+	deriveCurrentDeployHash,
+	executeDeploy,
+	getDeployChain,
+	proposeDeploy,
+	reconcileDeploy,
+	verifyDeploy,
+} from "./deploy.ts";
 export type { FrameworkInstallation, FrameworkRevision } from "./framework.ts";
 export {
 	checkFramework,

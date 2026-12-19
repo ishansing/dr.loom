@@ -5890,6 +5890,9 @@ separate. Design only; pilot execution is a future lab-gated slice
    greenfield-pass; `MemAvailable` 7431→7380 MiB; zero leftover
    `loom-direct-*` scopes. Execution unstaged by owner instruction
    2026-12-18 ("VM available now proceed with the staged work").
+   **Hardening re-verify (2026-12-19):** newline-delimited heartbeat
+   counters + per-cell leftover-scope checks; scaled smoke re-run
+   passed (deadline 139 steps, memory 15 steps, leftovers 0/0).
 
 #### Real-cost completion run (backup key) — 2026-12-16
 

@@ -405,6 +405,29 @@ Verification results:
   `p4-deploy-golden.ts` exit 0, `bun audit` exit 0 (0 vulnerabilities across
   14 packages), `gitleaks 8.30.1` clean (`dir` `7.47 MB`, `git` `358 commits`
   on `ab53d7b`), `git diff --check` exit 0.
+**PR #54 round-2 review follow-up (2026-12-19, `dd028de`..`3751a47`):**
+- `dd028de` (red-before-green): failing regressions for reserved `"bundle"`
+  migration step ID, confirm-order hash derivation, target reservation,
+  `not-applied` settlement under kill, dispatch-time escalation, and bound
+  rollback migration plan.
+- `3751a47` (`src/deploy.ts`, `src/store.ts`, `tests/deploy.test.ts`):
+  reserved `"bundle"` in `validateMigration`; `deriveCurrentDeployHash` now
+  orders by confirm event (`ORDER BY e.id DESC`); `executeDeploy` enforces
+  single active executing chain per `(environment, targetStore)` and rechecks
+  `incidentHasEscalation` at admission and per step; `proposeDeploy` binds
+  rollback migration steps strictly to the failed chain's `applied` forward
+  steps (auto-deriving them when omitted); `confirmDeploy` settles
+  `not-applied`/cancelled steps (`outcome: "interrupted"`) and runs under an
+  engaged kill (never closing `"completed"` while killed) so `prepareKillReset`
+  unblocks; added `shortcut:` comment on `hasEffectAdmission`'s target-string
+  coupling.
+- Re-verified on `3751a47`: `bun run fmt && bun run lint` exit 0 (72 files),
+  `bun run check` exit 0, `bun test --coverage` **325 pass / 0 fail / 3710
+  expect()** (**96.72% funcs / 93.29% lines**; `src/deploy.ts` `98.18% / 95.52%`,
+  `src/store.ts` `100.00% / 98.50%`), `bun run drill` exit 0,
+  `p4-deploy-golden.ts` exit 0, `bun audit` exit 0 (0 vulnerabilities across
+  14 packages), `gitleaks 8.30.1` clean (`dir` `7.49 MB`, `git` `361 commits`
+  on `3751a47`), `git diff --check` exit 0.
 Remaining before merge: `ishan-reviewer` re-review / owner sign-off.
 Slice 2 real staging target remains deferred.
 

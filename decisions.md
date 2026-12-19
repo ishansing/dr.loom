@@ -3006,6 +3006,13 @@ unfixed HIGH named exception joins the manifest `9f233466…` list:
 `CVE-2026-91094` (dpkg). Mechanical extension under unchanged
 Decision 1 policy. Review date 2027-01-11 unchanged.
 
+**Scan refresh 2026-12-19 (later):** DB `caf653d5…` (`UpdatedAt
+2026-12-19T13:11:26Z`, `NextUpdate 2026-12-20T13:11:26Z`), 227 findings
+against manifest `0cdf75fb…` (CRITICAL 1, HIGH 9, MEDIUM 110, LOW 97,
+UNKNOWN 10), 0 fixable — Decision 1 bar still passes under unchanged policy;
+reliance extends to this DB (supersedes `f229158e…`). Review date 2027-01-11
+unchanged.
+
 **Scan refresh 2026-12-19:** DB `f229158e…` (NextUpdate
 2026-12-19T19:11:35Z), 227 findings against manifest `0cdf75fb…`
 (CRITICAL 1, HIGH 9, MEDIUM 110, LOW 97, UNKNOWN 10), 0 fixable —
@@ -3779,10 +3786,8 @@ no deployment or kill reset is authorized.
 
 ## [ADR-035] - 2026-12-19 (P4 controlled delivery Slice 1 — T-18 / R-19)
 
-**Status:** Slice 1 implemented and PR #54 review rounds 1–2 addressed
-(`0f8a9d4`..`3751a47`, local synthetic test target only); checksum-verified
-`gitleaks 8.30.1` clean on `3751a47` (`dir` and `git`); re-review and owner
-sign-off pending before merge.
+**Status:** Slice 1 merged in PR #54 (`42a838d`); Slice 2 systemd
+user-service staging adapter selected (2026-12-19, no CLI subcommands yet).
 
 **Context & Problem Statement:** With P4 entry-gate items closed/dispositioned
 (PR #53, `81f9eb3`), T-18 requires R-19's five deployment gates, immutable

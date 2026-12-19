@@ -428,8 +428,158 @@ Verification results:
   `p4-deploy-golden.ts` exit 0, `bun audit` exit 0 (0 vulnerabilities across
   14 packages), `gitleaks 8.30.1` clean (`dir` `7.49 MB`, `git` `361 commits`
   on `3751a47`), `git diff --check` exit 0.
-Remaining before merge: `ishan-reviewer` re-review / owner sign-off.
-Slice 2 real staging target remains deferred.
+Merged in PR #54 (`42a838d`).
+
+### P4 controlled delivery Slice 2 — systemd user-service staging adapter (active)
+
+1. **Objective and scope.** Implement the owner-selected (2026-12-19) first
+   real staging target: a narrow host-side `DeployTargetAdapter` using a
+   **systemd user service + atomic directory/symlink swap** on the Proxmox
+   Ubuntu VM, with **no CLI subcommands** (`loom deploy ...` remains deferred).
+   Reuses PR #54's `src/deploy.ts` R-19 five-gate state machine and schema v14
+   unchanged — no `src/store.ts` or schema migration changes.
+2. **Environment and upstream.** Baseline `master` at `42a838d` (PR #54);
+   coverage baseline **325 pass / 0 fail / 3710 expect()** (**96.72% funcs /
+   93.29% lines**). No new dependencies (Node/Bun stdlib only). Target host:
+   Proxmox Ubuntu VM (`systemd --user`, `XDG_RUNTIME_DIR=/run/user/<uid>`).
+   **Blocker observed 2026-12-19T15:25Z:** staging VM SSH timed out (likely
+   powered off); Trivy DB `f229158e…` refresh (`NextUpdate 2026-12-19T19:11:35Z`)
+   and live VM staging rehearsal remain pending VM availability.
+3. **Architecture and file manifest.**
+   - `src/deploy-systemd.ts` *(new)* — `createSystemdDeployAdapter(options)`:
+     validates canonical absolute `targetDir` (must already exist as a real
+     directory, no symlink), `artifactRoot` (must exist as a real directory),
+     `serviceName` (`^[a-z0-9][a-z0-9._-]{0,63}\.service$`), and optional
+     `healthUrl` (loopback `http://127.0.0.1` / `http://[::1]` only; required
+     for the default probe — when omitted with an injected `probe`, `probe` is
+     invoked with `""`).
+     - `applyStep(step)`: for `stepId === "bundle"`, verifies the staged
+       source bundle matches `step.manifestSha256` via `buildDeployManifest`,
+       copies atomically into `<targetDir>/releases/<manifestSha256>` (staging
+       temp dir → fsync/verify → `renameSync`, rejecting any conflicting
+       existing release directory whose re-hash mismatches), atomically flips
+       `<targetDir>/current` via temp symlink + `renameSync` (never `rm`
+       before swap), and restarts `serviceName` via `systemctl --user restart`
+       (injected `runCommand` seam for portable tests). Rejects unknown
+       non-`bundle` migration steps explicitly (Slice 2 handles bundle swaps;
+       arbitrary SQL migrations require their own adapter).
+     - `inspect(targetStore)`: checks `targetStore === options.targetStore`,
+       reads `<targetDir>/current` symlink target strictly inside
+       `<targetDir>/releases/<64-hex>`, re-hashes the live directory on disk
+       via `buildDeployManifest`, checks `systemctl --user is-active` AND
+       `healthUrl` / `probe`, and returns `{ healthy, manifestSha256 }`. Never
+       echoes the proposed hash.
+   - `src/index.ts` — export `createSystemdDeployAdapter` and its option types.
+   - `tests/deploy-systemd.test.ts` *(new)* — portable unit/integration suite
+     with injected `runCommand` / `probe` covering staging, symlink swap,
+     tamper rejection, restart failure (`outcome: "unknown"`), live `inspect`
+     re-hash mismatch, rollback to prior release, and cross-store refusal.
+   - `tests/evals/p4-staging-deploy.ts` *(new)* — lab-gated E2E harness
+     (skips cleanly without `LOOM_LAB_STAGING_DIR` + `LOOM_LAB_STAGING=1`).
+4. **Test matrix.** Valid `v1` deploy + atomic symlink swap + healthy `inspect`;
+   `v2` failing health probe → `confirmDeploy` opens rollback → rollback swaps
+   `<targetDir>/current` back to `v1` with healthy `inspect`; tampered source
+   dir rejected before swap; existing release dir with mismatched bytes rejected;
+   non-loopback `healthUrl` rejected; invalid `serviceName` rejected; wrong
+   `targetStore` rejected; `systemctl restart` error returns `outcome: "unknown"`
+   (never falsely reports `applied`); `inspect` returns `healthy: false` if
+   service inactive or probe fails, and returns actual live re-hashed digest (or
+   `null` if symlink absent/escaped).
+5. **Security and observability.** No shell interpolation (`argv` array to
+   `Bun.spawnSync`); no credentials in bundles, env, logs, or receipts; receipt
+   refs follow `validateEvidenceRef` (`trace:systemd:<service>:<sha12>`) and
+   contain no raw host paths/usernames/command output; loopback-only default
+   health URL prevents SSRF; symlinks inside bundles rejected by
+   `buildDeployManifest`; release dir escapes rejected.
+6. **Blast radius and rollback.** Additive `src/deploy-systemd.ts` module +
+   lab-gated eval only; zero changes to `src/store.ts`, `src/deploy.ts`,
+   `src/cli.ts`, or existing hosts. Rollback removes exports and discards
+   disposable VM staging directory; prior release directories remain immutable.
+7. **Definition of done.** Spec-first commit, red-before-green tests,
+   `bun run fmt && bun run lint`, `bun run check`, `bun test --coverage`
+   (>= `96.72%` funcs / `93.29%` lines), `bun run drill`,
+   `bun tests/evals/p4-deploy-golden.ts`, `bun tests/evals/p4-staging-deploy.ts`
+   (skip check locally; live run once VM is online), `bun audit`, `gitleaks`
+   (`dir` and `git`), `git diff --check`, >=5 atomic commits. Live VM run +
+   Trivy DB refresh remain required before claiming real staging qualification.
+
+**Slice 2 implementation record (2026-12-19, `feat/p4-staging-systemd`,
+`23fdb93`..`bf0e524`):** implemented in spec-first + red-before-green order:
+`createSystemdDeployAdapter` (`src/deploy-systemd.ts`, exported from
+`src/index.ts`), `tests/deploy-systemd.test.ts`, and lab-gated
+`tests/evals/p4-staging-deploy.ts`.
+Verified on `bf0e524`:
+- `bun run fmt && bun run lint` — exit 0 (75 files, Biome).
+- `bun run check` — exit 0 (`tsc --noEmit`).
+- `bun test --coverage` (unsandboxed) — exit 0, **329 pass / 0 fail / 3749
+  expect()** across 23 files (**96.38% funcs / 93.40% lines** vs `96.72% /
+  93.29%` baseline; `src/deploy-systemd.ts` `91.67% / 94.94%`, 1 uncovered
+  `catch`/default branch note; `src/deploy.ts` `98.18% / 95.52%`).
+- `bun run drill` and `bun tests/evals/p4-deploy-golden.ts` — exit 0.
+- `bun tests/evals/p4-staging-deploy.ts` (ungated) — exit 0 (skipped cleanly).
+- `bun audit` — exit 0 (0 vulnerabilities across 14 packages).
+- `gitleaks` `8.30.1` (`dir` `7.53 MB`, `git` `367 commits` on `bf0e524`) —
+  exit 0, no leaks found.
+- `git diff --check` — exit 0.
+- **Live staging VM verification (2026-12-19, post-power-on):**
+  - `tests/evals/p4-staging-deploy.ts` against a temporary user systemd unit
+    (`loom-stage-s2.service`, `Linger=yes`, real data-disk target dir, loopback
+    health endpoint, pinned Bun `1.4.4`) — exit 0:
+    `{"outcome":"p4-staging-systemd-verified","v1Sha":"0c46286da8f0","v2Sha":"e4a8a376c42a","restored":true}`.
+    Post-rehearsal inspection confirmed unit `active`, `current` symlink
+    pointing to `releases/0c46286da8f0…` (v1 restored after unhealthy v2 HTTP
+    500 opened rollback), and loopback health returning `v1-ok` (HTTP 200).
+    Temporary unit and staging directories were stopped/removed afterwards.
+  - Trivy `0.77.0` DB refresh and rootfs rescan (superseding `f229158e…`):
+    new DB `caf653d5…` (`UpdatedAt 2026-12-19T13:11:26Z`, `NextUpdate
+    2026-12-20T13:11:26Z`) rescanned pinned rootfs `0cdf75fb…` — **227
+    findings** (`CRITICAL 1, HIGH 9, MEDIUM 110, LOW 97, UNKNOWN 10`),
+    **0 fixable**; scan JSON SHA-256 `28d2af6b…` (preserved in
+    `/mnt/loom-data/loom-lab/wp1scan4`). Decision 1 bar holds unchanged.
+- **PR #55 review round 1 fixes (`800ff7f`, `441b266`, red-before-green):**
+  1. **Release containment:** `ensureReleasesDir` checks `lstatSync` before
+     `mkdirSync` and enforces `assertContainedRealDir` on `releasesDir` and
+     `releases/<sha>` in both `applyStep`/`atomicSwapCurrent` and `inspect`
+     (returning `{ healthy: false, manifestSha256: null }` on missing/symlinked/
+     escaped paths in `inspect`).
+  2. **Crash durability:** added `syncTree` and `syncPath` (`fsyncSync`) for
+     staged files/dirs before `renameSync`, plus `releasesDir` and `targetDir`
+     directory fsyncs before returning `applied` (verified via `fsyncSync` spy).
+  3. **Drift recovery:** `inspect` returns `{ healthy: false, manifestSha256:
+     live.manifestSha256 }` on readable digest drift instead of throwing, so
+     `confirmDeploy` records `confirm: failed` with the measured digest and
+     opens rollback (verified end to end through the five-gate workflow).
+  4. **`artifactRoot` containment:** required `artifactRoot` option validated
+     as a real directory and enforced via `assertContainedRealDir` on
+     `resolveArtifactDir` results (updated `tests/deploy-systemd.test.ts` and
+     `tests/evals/p4-staging-deploy.ts`).
+  5. **Application probe requirement:** constructor rejects omitting both
+     `healthUrl` and `probe`; `inspect` always invokes `probe` (never
+     defaulting to `true`).
+  Verified on `441b266`: `bun run fmt && bun run lint` exit 0 (75 files),
+  `bun run check` exit 0, `bun test --coverage` (unsandboxed) exit 0 (**330
+  pass / 0 fail / 3769 expect()**, **96.55% funcs / 93.48% lines**;
+  `src/deploy-systemd.ts` `94.12% / 96.09%`), `bun run drill` exit 0,
+  `p4-deploy-golden.ts` exit 0, ungated `p4-staging-deploy.ts` exit 0
+  (`skipped: true`), `bun audit` exit 0 (0 vulnerabilities across 14 packages),
+  `git diff --check` exit 0. Post-hardening live VM rehearsal (`441b266`
+  source, pinned Bun `1.4.4`, temporary user unit `loom-stage-s2.service`,
+  real data-disk target dir, loopback health URL) — exit 0:
+  `{"outcome":"p4-staging-systemd-verified","v1Sha":"0c46286da8f0","v2Sha":"e4a8a376c42a","restored":true}`;
+  post-rehearsal state confirmed `active`, `current` symlink pointing to
+  `releases/0c46286da8f0…`, and loopback health returning `v1-ok` (HTTP 200);
+  unit and temporary directories cleaned up afterwards via `trap EXIT`.
+- **PR #55 review round 2 fixes (coverage floor + contract drift):**
+  tightened `validateHealthUrl` to `http://` loopback only (rejects
+  `https://127.0.0.1`), clarified in §3 above that custom-probe-only mode calls
+  `probe("")`, and added tests for `https://` rejection, `defaultProbe` abort
+  timeout, and `fsyncSync` failure cleanup in `stageRelease` and
+  `atomicSwapCurrent`. Re-verified: `bun run fmt && bun run lint` exit 0 (75
+  files), `bun run check` exit 0, `bun test --coverage` (unsandboxed) exit 0
+  (**330 pass / 0 fail / 3775 expect()**, **`96.94%` funcs / `93.65%` lines**
+  — above `96.72% / 93.29%` baseline; `src/deploy-systemd.ts` **`100.00% /
+  98.68%`**), `bun run drill`, `p4-deploy-golden.ts`, ungated
+  `p4-staging-deploy.ts` (`skipped: true`), and `git diff --check` exit 0.
 
 ### P3 / G3 preparation — draft, awaiting activation
 
@@ -6209,7 +6359,12 @@ on the VM):** fresh Trivy DB `f229158e…` (NextUpdate
 227 findings (CRITICAL 1, HIGH 9, MEDIUM 110, LOW 97, UNKNOWN 10),
 **0 fixable** — Decision 1 bar still passes with the same named
 exceptions. Scan JSON SHA-256 `e564aaaf…`. Next refresh due at the
-new DB NextUpdate. VM hardening follow-up
+new DB NextUpdate. **Scan refresh (2026-12-19 later, on the VM):** fresh
+Trivy DB `caf653d5…` (`UpdatedAt 2026-12-19T13:11:26Z`, `NextUpdate
+2026-12-20T13:11:26Z`) rescanned pinned rootfs `0cdf75fb…`: 227 findings
+(CRITICAL 1, HIGH 9, MEDIUM 110, LOW 97, UNKNOWN 10), **0 fixable** — Decision
+1 bar still passes with the same named exceptions. Scan JSON SHA-256
+`28d2af6b…`. Next refresh due at the new DB NextUpdate. VM hardening follow-up
 (2026-12-16): sudo posture needed no tightening — no NOPASSWD grant
 exists on the VM (owner-provisioned user, password-required sudo
 verified). The system-wide `apparmor_restrict_unprivileged_userns=0`

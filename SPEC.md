@@ -5883,9 +5883,12 @@ separate. Design only; pilot execution is a future lab-gated slice
    (`LOOM_LAB_STRESS_DEADLINE_MS=15000`): deadline cell
    `failure="deadline"`, stopped, 15,074 ms; memory cell
    `failure="worker"` (OOM-killed at cap), stopped; both successors
-   greenfield-pass; `MemAvailable` 7450→7393 MiB. Full profile run
-   (1,200,000 ms deadline cell) launched on the VM 2026-12-19; result
-   appended on completion. Execution unstaged by owner instruction
+   greenfield-pass; `MemAvailable` 7450→7393 MiB. **Full profile run
+   (2026-12-19): passed** — deadline cell `failure="deadline"`,
+   stopped, 1,200,074 ms at the configured 1,200,000 ms; memory cell
+   `failure="worker"`, stopped, 4,825 ms; both successors
+   greenfield-pass; `MemAvailable` 7431→7380 MiB; zero leftover
+   `loom-direct-*` scopes. Execution unstaged by owner instruction
    2026-12-18 ("VM available now proceed with the staged work").
 
 #### Real-cost completion run (backup key) — 2026-12-16

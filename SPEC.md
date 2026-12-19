@@ -520,9 +520,21 @@ Verified on `bf0e524`:
 - `gitleaks` `8.30.1` (`dir` `7.53 MB`, `git` `367 commits` on `bf0e524`) —
   exit 0, no leaks found.
 - `git diff --check` — exit 0.
-- **Blocked on staging VM availability:** SSH timed out at `2026-12-19T15:25Z`;
-  Trivy DB `f229158e…` refresh (`NextUpdate 2026-12-19T19:11:35Z`) and the live
-  `tests/evals/p4-staging-deploy.ts` rehearsal remain pending VM power-on.
+- **Live staging VM verification (2026-12-19, post-power-on):**
+  - `tests/evals/p4-staging-deploy.ts` against a temporary user systemd unit
+    (`loom-stage-s2.service`, `Linger=yes`, real data-disk target dir, loopback
+    health endpoint, pinned Bun `1.4.4`) — exit 0:
+    `{"outcome":"p4-staging-systemd-verified","v1Sha":"0c46286da8f0","v2Sha":"e4a8a376c42a","restored":true}`.
+    Post-rehearsal inspection confirmed unit `active`, `current` symlink
+    pointing to `releases/0c46286da8f0…` (v1 restored after unhealthy v2 HTTP
+    500 opened rollback), and loopback health returning `v1-ok` (HTTP 200).
+    Temporary unit and staging directories were stopped/removed afterwards.
+  - Trivy `0.77.0` DB refresh and rootfs rescan (superseding `f229158e…`):
+    new DB `caf653d5…` (`UpdatedAt 2026-12-19T13:11:26Z`, `NextUpdate
+    2026-12-20T13:11:26Z`) rescanned pinned rootfs `0cdf75fb…` — **227
+    findings** (`CRITICAL 1, HIGH 9, MEDIUM 110, LOW 97, UNKNOWN 10`),
+    **0 fixable**; scan JSON SHA-256 `28d2af6b…` (preserved in
+    `/mnt/loom-data/loom-lab/wp1scan4`). Decision 1 bar holds unchanged.
 
 ### P3 / G3 preparation — draft, awaiting activation
 
@@ -6302,7 +6314,12 @@ on the VM):** fresh Trivy DB `f229158e…` (NextUpdate
 227 findings (CRITICAL 1, HIGH 9, MEDIUM 110, LOW 97, UNKNOWN 10),
 **0 fixable** — Decision 1 bar still passes with the same named
 exceptions. Scan JSON SHA-256 `e564aaaf…`. Next refresh due at the
-new DB NextUpdate. VM hardening follow-up
+new DB NextUpdate. **Scan refresh (2026-12-19 later, on the VM):** fresh
+Trivy DB `caf653d5…` (`UpdatedAt 2026-12-19T13:11:26Z`, `NextUpdate
+2026-12-20T13:11:26Z`) rescanned pinned rootfs `0cdf75fb…`: 227 findings
+(CRITICAL 1, HIGH 9, MEDIUM 110, LOW 97, UNKNOWN 10), **0 fixable** — Decision
+1 bar still passes with the same named exceptions. Scan JSON SHA-256
+`28d2af6b…`. Next refresh due at the new DB NextUpdate. VM hardening follow-up
 (2026-12-16): sudo posture needed no tightening — no NOPASSWD grant
 exists on the VM (owner-provisioned user, password-required sudo
 verified). The system-wide `apparmor_restrict_unprivileged_userns=0`

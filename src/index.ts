@@ -11,6 +11,7 @@ export type {
 	DeployMigrationStep,
 	DeployReason,
 	DeployTargetAdapter,
+	DeployTargetInspection,
 	DeployTargetStep,
 } from "./deploy.ts";
 export {

@@ -4,6 +4,7 @@ import { lstatSync, readdirSync, readFileSync } from "node:fs";
 import { join, posix, resolve } from "node:path";
 import { matchPattern } from "./policy.ts";
 import {
+	checkNoSecretText,
 	enqueueOutbox,
 	getAction,
 	getKillStatus,
@@ -15,6 +16,7 @@ import {
 	recordFinish,
 	recordVerdict,
 	relayBatch,
+	validateEvidenceRef,
 	type WriteContext,
 	writeGate,
 } from "./store.ts";
@@ -90,15 +92,23 @@ export interface DeployTargetStep {
 	direction: "up" | "down";
 	stepId: string;
 	manifestSha256: string;
+	targetStore: string;
 	actionId: string;
 	intentId: string;
 	attemptId: string;
+}
+
+export interface DeployTargetInspection {
+	healthy: boolean;
+	manifestSha256: string | null;
+	schemaSteps?: string[];
 }
 
 export interface DeployTargetAdapter {
 	applyStep: (
 		step: DeployTargetStep,
 	) => Promise<{ outcome: "applied" | "unknown"; receiptRef: string }>;
+	inspect: (targetStore: string) => Promise<DeployTargetInspection>;
 }
 
 export interface DeployExecuteResult {
@@ -112,11 +122,12 @@ export interface DeployConfirmResult {
 	rollbackOpened: boolean;
 	escalated: boolean;
 	defaultRollbackTarget: string | null;
+	observedManifestSha256: string | null;
 	chain: DeployChainRecord;
 }
 
 const HASH_RE = /^[a-f0-9]{64}$/;
-const ID_RE = /^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$/;
+const ID_RE = /^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,63}$/;
 
 function checkNonEmpty(value: string, label: string, max = 512): string {
 	if (
@@ -126,7 +137,14 @@ function checkNonEmpty(value: string, label: string, max = 512): string {
 		/[\0\r\n]/.test(value)
 	)
 		throw new Error(`Invalid ${label}`);
+	checkNoSecretText(value, label);
 	return value;
+}
+
+function checkEvidence(value: string, label: string): string {
+	const ref = validateEvidenceRef(value);
+	checkNoSecretText(ref, label);
+	return ref;
 }
 
 function checkId(value: string, label: string): string {
@@ -318,6 +336,15 @@ function requireChain(db: Database, actionId: string): DeployChainRecord {
 	return chain;
 }
 
+function assertChainContext(chain: DeployChainRecord, ctx: WriteContext): void {
+	if (
+		chain.runId !== ctx.runId ||
+		chain.threadId !== ctx.threadId ||
+		chain.leaseWorkspace !== ctx.workspace
+	)
+		throw new Error("Deploy chain scope mismatch");
+}
+
 function assertNotKilled(db: Database, runId: string): void {
 	if (getKillStatus(db, runId).blocked)
 		throw new Error("Deploy blocked: kill switch is engaged");
@@ -325,24 +352,63 @@ function assertNotKilled(db: Database, runId: string): void {
 
 function assertEnvGrant(
 	db: Database,
-	ctx: WriteContext,
-	environment: DeployEnvironment,
-	manifestSha256: string,
+	chain: DeployChainRecord,
 	nowMs: number,
 ): void {
-	const tool = `deploy:${environment}`;
+	const tool = `deploy:${chain.environment}`;
 	const rows = db
 		.query<{ pattern: string; expiresAt: number }, [string, string, string]>(
 			"SELECT pattern, expires_at AS expiresAt FROM grants WHERE run_id = ? AND thread_id = ? AND tool = ?",
 		)
-		.all(ctx.runId, ctx.threadId, tool);
+		.all(chain.runId, chain.threadId, tool);
 	const ok = rows.some(
-		(row) => row.expiresAt > nowMs && matchPattern(row.pattern, manifestSha256),
+		(row) =>
+			row.expiresAt > nowMs && matchPattern(row.pattern, chain.manifestSha256),
 	);
 	if (!ok)
 		throw new Error(
 			`Deploy authorization denied: missing unexpired ${tool} grant`,
 		);
+}
+
+function incidentHasEscalation(db: Database, startActionId: string): boolean {
+	// Walk rollback links backward to the incident root, then BFS all rollback descendants.
+	let root = startActionId;
+	const seenBack = new Set<string>([root]);
+	for (;;) {
+		const row = db
+			.query<{ reason: DeployReason; linkedActionId: string | null }, [string]>(
+				"SELECT reason, linked_action_id AS linkedActionId FROM deploy_chains WHERE action_id = ?",
+			)
+			.get(root);
+		if (!row || row.reason !== "rollback" || !row.linkedActionId) break;
+		if (seenBack.has(row.linkedActionId)) break;
+		seenBack.add(row.linkedActionId);
+		root = row.linkedActionId;
+	}
+	const visited = new Set<string>([root]);
+	const queue = [root];
+	while (queue.length > 0) {
+		const current = queue.shift()!;
+		const escalated = db
+			.query<{ one: number }, [string]>(
+				"SELECT 1 AS one FROM deploy_gate_events WHERE chain_action_id = ? AND gate = 'escalated' LIMIT 1",
+			)
+			.get(current);
+		if (escalated) return true;
+		const children = db
+			.query<{ actionId: string }, [string]>(
+				"SELECT action_id AS actionId FROM deploy_chains WHERE linked_action_id = ? AND reason = 'rollback'",
+			)
+			.all(current);
+		for (const child of children) {
+			if (!visited.has(child.actionId)) {
+				visited.add(child.actionId);
+				queue.push(child.actionId);
+			}
+		}
+	}
+	return false;
 }
 
 function insertGateEvent(
@@ -376,9 +442,13 @@ function deployStepsFor(chain: DeployChainRecord): Array<{
 	if (!chain.migration?.steps.length)
 		return [{ stepId: "bundle", direction: "up" }];
 	if (chain.reason === "rollback") {
-		return [...chain.migration.steps]
-			.reverse()
-			.map((step) => ({ stepId: step.downStepId, direction: "down" as const }));
+		return [
+			...[...chain.migration.steps].reverse().map((step) => ({
+				stepId: step.downStepId,
+				direction: "down" as const,
+			})),
+			{ stepId: "bundle", direction: "up" as const },
+		];
 	}
 	return [
 		...chain.migration.steps.map((step) => ({
@@ -401,6 +471,69 @@ function intentIdFor(actionId: string, stepId: string): string {
 
 function stepActionIdFor(actionId: string, stepId: string): string {
 	return intentIdFor(actionId, `${stepId}:action`);
+}
+
+function stepTargetFor(chain: DeployChainRecord, stepId: string): string {
+	return `fixture:deploy:${chain.environment}:${chain.actionId}:${stepId}`;
+}
+
+function finishStepIfPending(
+	db: Database,
+	chain: DeployChainRecord,
+	stepId: string,
+	actor: string,
+	evidenceRef: string,
+): void {
+	const stepActionId = stepActionIdFor(chain.actionId, stepId);
+	if (
+		getAction(db, {
+			runId: chain.runId,
+			threadId: chain.threadId,
+			actionId: stepActionId,
+		})?.outcome === "pending"
+	) {
+		recordFinish(db, {
+			runId: chain.runId,
+			threadId: chain.threadId,
+			actionId: stepActionId,
+			actor,
+			outcome: "completed",
+			evidenceRef,
+		});
+	}
+}
+
+interface DeployStepPayload {
+	actionId: string;
+	environment: DeployEnvironment;
+	manifestSha256: string;
+	targetStore: string;
+	stepId: string;
+	direction: "up" | "down";
+}
+
+function parseStepPayload(
+	intent: OutboxRecord,
+	expectedIntentId: string,
+	expectedActionId: string,
+): DeployStepPayload {
+	if (
+		intent.intentId !== expectedIntentId ||
+		intent.actionId !== expectedActionId
+	)
+		throw new Error("Dispatched outbox intent mismatch");
+	const parsed = JSON.parse(intent.payload) as DeployStepPayload;
+	if (
+		!parsed ||
+		(parsed.environment !== "staging" && parsed.environment !== "prod") ||
+		(parsed.direction !== "up" && parsed.direction !== "down") ||
+		!HASH_RE.test(parsed.manifestSha256) ||
+		!parsed.targetStore ||
+		!parsed.stepId ||
+		!parsed.actionId
+	)
+		throw new Error("Invalid dispatched deploy step payload");
+	return parsed;
 }
 
 export function getDeployChain(
@@ -493,9 +626,9 @@ export function proposeDeploy(
 				const prior = requireChain(db, input.linkedActionId);
 				if (prior.environment !== input.environment)
 					throw new Error("Rollback must target the same environment");
-				if (prior.gates.some((g) => g.gate === "escalated"))
+				if (incidentHasEscalation(db, prior.actionId))
 					throw new Error(
-						"Rollback chain is escalated (needs-human); automatic retry refused",
+						"Rollback incident is escalated (needs-human); automatic retry refused",
 					);
 				if (
 					!prior.gates.some(
@@ -576,31 +709,42 @@ export function verifyDeploy(
 	input: {
 		actionId: string;
 		actor: string;
-		verifiedManifestSha256: string;
+		artifactDir: string;
 		evidenceRef: string;
 	},
 ): DeployChainRecord {
 	const actor = checkNonEmpty(input.actor, "verifier actor", 128);
-	const evidenceRef = checkNonEmpty(input.evidenceRef, "verify evidence", 512);
-	const hash = assertPinnedArtifactHash(input.verifiedManifestSha256);
+	const evidenceRef = checkEvidence(input.evidenceRef, "verify evidence");
+	const recomputed = buildDeployManifest(input.artifactDir);
+	const verified = verifyManifest(recomputed);
 	return db
 		.transaction(() => {
 			writeGate(db, ctx);
 			assertNotKilled(db, ctx.runId);
 			const chain = requireChain(db, input.actionId);
-			if (chain.leaseWorkspace !== ctx.workspace)
-				throw new Error("Deploy workspace mismatch");
+			assertChainContext(chain, ctx);
 			if (!chain.gates.some((g) => g.gate === "propose"))
 				throw new Error("Gate 1 (propose) required before verify");
-			if (chain.manifestSha256 !== hash)
+			if (chain.manifestSha256 !== verified.manifestSha256)
 				throw new Error("Stale or mismatched manifest hash at verify gate");
+			const stored = db
+				.query<{ filesJson: string; totalBytes: number }, [string]>(
+					"SELECT files_json AS filesJson, total_bytes AS totalBytes FROM deploy_artifacts WHERE manifest_sha256 = ?",
+				)
+				.get(chain.manifestSha256);
+			if (
+				!stored ||
+				stored.filesJson !== verified.filesJson ||
+				stored.totalBytes !== verified.totalBytes
+			)
+				throw new Error("Artifact bytes do not match stored manifest");
 			insertGateEvent(db, {
 				chainActionId: chain.actionId,
 				gate: "verify",
 				outcome: "passed",
 				actor,
 				evidenceRef,
-				manifestSha256: hash,
+				manifestSha256: verified.manifestSha256,
 			});
 			return requireChain(db, chain.actionId);
 		})
@@ -617,11 +761,7 @@ export function authorizeDeploy(
 	},
 ): DeployChainRecord {
 	const actor = checkNonEmpty(input.actor, "authorizer actor", 128);
-	const evidenceRef = checkNonEmpty(
-		input.evidenceRef,
-		"approval evidence",
-		512,
-	);
+	const evidenceRef = checkEvidence(input.evidenceRef, "approval evidence");
 	if (!actor.startsWith("human:") || actor.trim().length <= 6)
 		throw new Error("Deploy authorization requires a human actor");
 	return db
@@ -629,21 +769,14 @@ export function authorizeDeploy(
 			writeGate(db, ctx);
 			assertNotKilled(db, ctx.runId);
 			const chain = requireChain(db, input.actionId);
-			if (chain.leaseWorkspace !== ctx.workspace)
-				throw new Error("Deploy workspace mismatch");
+			assertChainContext(chain, ctx);
 			if (
 				!chain.gates.some((g) => g.gate === "verify" && g.outcome === "passed")
 			)
 				throw new Error("Gate 2 (verify) required before authorize");
 			if (chain.environment === "prod" && actor === chain.proposer)
 				throw new Error("Production self-authorization is forbidden");
-			assertEnvGrant(
-				db,
-				ctx,
-				chain.environment,
-				chain.manifestSha256,
-				ctx.nowMs ?? Date.now(),
-			);
+			assertEnvGrant(db, chain, ctx.nowMs ?? Date.now());
 			recordVerdict(db, {
 				runId: chain.runId,
 				threadId: chain.threadId,
@@ -677,16 +810,28 @@ export async function executeDeploy(
 			writeGate(db, ctx);
 			assertNotKilled(db, ctx.runId);
 			const current = requireChain(db, input.actionId);
-			if (
-				current.leaseWorkspace !== ctx.workspace ||
-				current.leaseEpoch !== ctx.epoch
-			)
+			assertChainContext(current, ctx);
+			if (current.leaseEpoch !== ctx.epoch)
 				throw new Error("Deploy lease does not match chain binding");
+			const parentAction = getAction(db, {
+				runId: current.runId,
+				threadId: current.threadId,
+				actionId: current.actionId,
+			});
+			if (
+				!parentAction ||
+				parentAction.outcome !== "pending" ||
+				current.gates.some(
+					(g) => g.gate === "confirm" || g.gate === "escalated",
+				)
+			)
+				throw new Error("Deploy chain is terminal and cannot execute");
 			const authGate = current.gates.find(
 				(g) => g.gate === "authorize" && g.outcome === "passed",
 			);
 			if (!authGate)
 				throw new Error("Gate 3 (authorize) required before execute");
+			assertEnvGrant(db, current, ctx.nowMs ?? Date.now());
 			for (const step of deployStepsFor(current)) {
 				const intentId = intentIdFor(current.actionId, step.stepId);
 				const stepActionId = stepActionIdFor(current.actionId, step.stepId);
@@ -719,14 +864,15 @@ export async function executeDeploy(
 						intentId,
 						actionId: stepActionId,
 						kind: DEPLOY_OUTBOX_KIND,
-						target: `fixture:deploy:${current.environment}:${step.stepId}`,
+						target: stepTargetFor(current, step.stepId),
 						payload: JSON.stringify({
 							actionId: current.actionId,
 							environment: current.environment,
 							manifestSha256: current.manifestSha256,
+							targetStore: current.targetStore,
 							stepId: step.stepId,
 							direction: step.direction,
-						}),
+						} satisfies DeployStepPayload),
 						replay: "reconcile",
 					});
 				}
@@ -738,12 +884,22 @@ export async function executeDeploy(
 	const outbox: OutboxRecord[] = [];
 	for (const step of deployStepsFor(chain)) {
 		const intentId = intentIdFor(chain.actionId, step.stepId);
-		const target = `fixture:deploy:${chain.environment}:${step.stepId}`;
+		const stepActionId = stepActionIdFor(chain.actionId, step.stepId);
+		const target = stepTargetFor(chain, step.stepId);
 		const pre = getOutbox(db, intentId);
 		if (pre?.state === "applied") {
+			finishStepIfPending(
+				db,
+				chain,
+				step.stepId,
+				`agent:${ctx.owner}`,
+				pre.attempts.at(-1)?.evidenceRef ?? `trace:intent:${intentId}`,
+			);
 			outbox.push(pre);
 			continue;
 		}
+		assertNotKilled(db, chain.runId);
+		assertEnvGrant(db, chain, ctx.nowMs ?? Date.now());
 		const batch = await relayBatch(
 			db,
 			ctx,
@@ -754,16 +910,19 @@ export async function executeDeploy(
 				target,
 				replay: "reconcile",
 				execute: async (intent, attemptId) => {
+					const payload = parseStepPayload(intent, intentId, stepActionId);
 					const res = await adapter.applyStep({
-						environment: chain.environment,
-						direction: step.direction,
-						stepId: step.stepId,
-						manifestSha256: chain.manifestSha256,
-						actionId: chain.actionId,
+						environment: payload.environment,
+						direction: payload.direction,
+						stepId: payload.stepId,
+						manifestSha256: payload.manifestSha256,
+						targetStore: payload.targetStore,
+						actionId: payload.actionId,
 						intentId: intent.intentId,
 						attemptId,
 					});
-					return { outcome: res.outcome, evidenceRef: res.receiptRef };
+					const receiptRef = checkEvidence(res.receiptRef, "target receipt");
+					return { outcome: res.outcome, evidenceRef: receiptRef };
 				},
 			},
 			1,
@@ -781,24 +940,13 @@ export async function executeDeploy(
 			});
 			return { ok: false, state: "unknown", outbox };
 		}
-		const stepActionId = stepActionIdFor(chain.actionId, step.stepId);
-		if (
-			getAction(db, {
-				runId: chain.runId,
-				threadId: chain.threadId,
-				actionId: stepActionId,
-			})?.outcome === "pending"
-		) {
-			recordFinish(db, {
-				runId: chain.runId,
-				threadId: chain.threadId,
-				actionId: stepActionId,
-				actor: `agent:${ctx.owner}`,
-				outcome: "completed",
-				evidenceRef:
-					updated.attempts.at(-1)?.evidenceRef ?? `trace:intent:${intentId}`,
-			});
-		}
+		finishStepIfPending(
+			db,
+			chain,
+			step.stepId,
+			`agent:${ctx.owner}`,
+			updated.attempts.at(-1)?.evidenceRef ?? `trace:intent:${intentId}`,
+		);
 	}
 	insertGateEvent(db, {
 		chainActionId: chain.actionId,
@@ -813,7 +961,7 @@ export async function executeDeploy(
 
 export function reconcileDeploy(
 	db: Database,
-	_ctx: WriteContext,
+	ctx: WriteContext,
 	input: {
 		actionId: string;
 		intentId: string;
@@ -823,7 +971,9 @@ export function reconcileDeploy(
 		evidenceRef: string;
 	},
 ): OutboxRecord {
+	const evidenceRef = checkEvidence(input.evidenceRef, "reconcile evidence");
 	const chain = requireChain(db, input.actionId);
+	assertChainContext(chain, ctx);
 	const matchedStep = deployStepsFor(chain).find(
 		(step) => intentIdFor(chain.actionId, step.stepId) === input.intentId,
 	);
@@ -839,78 +989,87 @@ export function reconcileDeploy(
 		attemptId: input.attemptId,
 		outcome: input.outcome,
 		actor: input.actor,
-		evidenceRef: input.evidenceRef,
+		evidenceRef,
 	});
 	if (reconciled.state === "applied") {
-		const stepActionId = stepActionIdFor(chain.actionId, matchedStep.stepId);
-		if (
-			getAction(db, {
-				runId: chain.runId,
-				threadId: chain.threadId,
-				actionId: stepActionId,
-			})?.outcome === "pending"
-		) {
-			recordFinish(db, {
-				runId: chain.runId,
-				threadId: chain.threadId,
-				actionId: stepActionId,
-				actor: input.actor,
-				outcome: "completed",
-				evidenceRef: input.evidenceRef,
-			});
-		}
+		finishStepIfPending(
+			db,
+			chain,
+			matchedStep.stepId,
+			input.actor,
+			evidenceRef,
+		);
 	}
 	return reconciled;
 }
 
-export function confirmDeploy(
+export async function confirmDeploy(
 	db: Database,
 	ctx: WriteContext,
 	input: {
 		actionId: string;
 		actor: string;
-		healthy: boolean;
-		observedManifestSha256: string;
 		evidenceRef: string;
 	},
-): DeployConfirmResult {
+	adapter: Pick<DeployTargetAdapter, "inspect">,
+): Promise<DeployConfirmResult> {
 	const actor = checkNonEmpty(input.actor, "confirm actor", 128);
-	const evidenceRef = checkNonEmpty(input.evidenceRef, "confirm evidence", 512);
-	const observed = assertPinnedArtifactHash(input.observedManifestSha256);
-	return db
+	const evidenceRef = checkEvidence(input.evidenceRef, "confirm evidence");
+	const chain = db
 		.transaction(() => {
 			writeGate(db, ctx);
-			const chain = requireChain(db, input.actionId);
-			if (chain.leaseWorkspace !== ctx.workspace)
-				throw new Error("Deploy workspace mismatch");
+			const current = requireChain(db, input.actionId);
+			assertChainContext(current, ctx);
 			if (
-				!chain.gates.some(
+				!current.gates.some(
 					(g) => g.gate === "authorize" && g.outcome === "passed",
 				)
 			)
 				throw new Error("Gate 3 (authorize) required before confirm");
-			const allApplied = deployStepsFor(chain).every(
+			const steps = deployStepsFor(current);
+			for (const step of steps) {
+				const out = getOutbox(db, intentIdFor(current.actionId, step.stepId));
+				if (!out || !["applied", "cancelled"].includes(out.state))
+					throw new Error(
+						"Deploy execution has not settled; finish or reconcile execute before confirm",
+					);
+			}
+			return current;
+		})
+		.immediate();
+
+	const observed = await adapter.inspect(chain.targetStore);
+	const observedHash = observed.manifestSha256
+		? assertPinnedArtifactHash(observed.manifestSha256)
+		: null;
+
+	return db
+		.transaction(() => {
+			writeGate(db, ctx);
+			const latest = requireChain(db, chain.actionId);
+			const allApplied = deployStepsFor(latest).every(
 				(step) =>
-					getOutbox(db, intentIdFor(chain.actionId, step.stepId))?.state ===
+					getOutbox(db, intentIdFor(latest.actionId, step.stepId))?.state ===
 					"applied",
 			);
 			const ok =
-				input.healthy === true &&
+				observed.healthy === true &&
 				allApplied &&
-				observed === chain.manifestSha256;
+				observedHash === latest.manifestSha256;
+			const recordedHash = observedHash ?? latest.manifestSha256;
 			if (ok) {
 				insertGateEvent(db, {
-					chainActionId: chain.actionId,
+					chainActionId: latest.actionId,
 					gate: "confirm",
 					outcome: "passed",
 					actor,
 					evidenceRef,
-					manifestSha256: observed,
+					manifestSha256: observedHash,
 				});
 				recordFinish(db, {
-					runId: chain.runId,
-					threadId: chain.threadId,
-					actionId: chain.actionId,
+					runId: latest.runId,
+					threadId: latest.threadId,
+					actionId: latest.actionId,
 					actor,
 					outcome: "completed",
 					evidenceRef,
@@ -920,56 +1079,59 @@ export function confirmDeploy(
 					rollbackOpened: false,
 					escalated: false,
 					defaultRollbackTarget: null,
-					chain: requireChain(db, chain.actionId),
+					observedManifestSha256: observedHash,
+					chain: requireChain(db, latest.actionId),
 				};
 			}
 			insertGateEvent(db, {
-				chainActionId: chain.actionId,
+				chainActionId: latest.actionId,
 				gate: "confirm",
 				outcome: "failed",
 				actor,
 				evidenceRef,
-				manifestSha256: observed,
+				manifestSha256: recordedHash,
 			});
 			recordFinish(db, {
-				runId: chain.runId,
-				threadId: chain.threadId,
-				actionId: chain.actionId,
+				runId: latest.runId,
+				threadId: latest.threadId,
+				actionId: latest.actionId,
 				actor,
 				outcome: "failed",
 				evidenceRef,
 			});
-			if (chain.reason === "rollback") {
+			if (latest.reason === "rollback") {
 				insertGateEvent(db, {
-					chainActionId: chain.actionId,
+					chainActionId: latest.actionId,
 					gate: "escalated",
 					outcome: "needs-human",
 					actor,
-					evidenceRef: `trace:link:${chain.actionId}`,
-					manifestSha256: chain.manifestSha256,
+					evidenceRef: `trace:link:${latest.actionId}`,
+					manifestSha256: latest.manifestSha256,
 				});
 				return {
 					confirmed: false,
 					rollbackOpened: false,
 					escalated: true,
 					defaultRollbackTarget: null,
-					chain: requireChain(db, chain.actionId),
+					observedManifestSha256: observedHash,
+					chain: requireChain(db, latest.actionId),
 				};
 			}
 			insertGateEvent(db, {
-				chainActionId: chain.actionId,
+				chainActionId: latest.actionId,
 				gate: "rollback-opened",
 				outcome: "recorded",
 				actor,
-				evidenceRef: `trace:link:${chain.actionId}`,
-				manifestSha256: chain.manifestSha256,
+				evidenceRef: `trace:link:${latest.actionId}`,
+				manifestSha256: latest.manifestSha256,
 			});
 			return {
 				confirmed: false,
 				rollbackOpened: true,
 				escalated: false,
-				defaultRollbackTarget: deriveCurrentDeployHash(db, chain.environment),
-				chain: requireChain(db, chain.actionId),
+				defaultRollbackTarget: deriveCurrentDeployHash(db, latest.environment),
+				observedManifestSha256: observedHash,
+				chain: requireChain(db, latest.actionId),
 			};
 		})
 		.immediate();

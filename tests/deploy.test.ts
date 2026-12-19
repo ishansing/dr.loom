@@ -55,20 +55,15 @@ function setup() {
 		epoch: 1,
 		nowMs: now,
 	};
-	s.acquireWorkspaceLease(db, {
-		runId: stagingCtx.runId,
-		workspace: stagingCtx.workspace,
-		owner: stagingCtx.owner,
-		ttlMs: 120_000,
-		nowMs: now,
-	});
-	s.acquireWorkspaceLease(db, {
-		runId: prodCtx.runId,
-		workspace: prodCtx.workspace,
-		owner: prodCtx.owner,
-		ttlMs: 120_000,
-		nowMs: now,
-	});
+	for (const ctx of [stagingCtx, prodCtx]) {
+		s.acquireWorkspaceLease(db, {
+			runId: ctx.runId,
+			workspace: ctx.workspace,
+			owner: ctx.owner,
+			ttlMs: 120_000,
+			nowMs: now,
+		});
+	}
 	s.initRun(
 		db,
 		{
@@ -109,6 +104,7 @@ function setup() {
 		ctx: s.WriteContext,
 		env: "staging" | "prod",
 		pattern = "*",
+		expiresAt = now + 120_000,
 	) =>
 		s.createGrant(db, {
 			grantId: `grant-${env}-${Math.random().toString(36).slice(2, 10)}`,
@@ -116,22 +112,59 @@ function setup() {
 			threadId: ctx.threadId,
 			tool: `deploy:${env}`,
 			pattern,
-			expiresAt: now + 120_000,
+			expiresAt,
 			actor: "human:admin",
 			evidenceRef: `approval:grant:${env}`,
 		});
 	return { db, stagingCtx, prodCtx, relayPolicy, now, grantEnv };
 }
 
-function fakeTarget(): DeployTargetAdapter & { applied: string[] } {
+interface StoreState {
+	manifestSha256: string | null;
+	healthy: boolean;
+	schemaSteps: string[];
+}
+
+function fakeTarget(): DeployTargetAdapter & {
+	applied: string[];
+	setHealthy: (store: string, healthy: boolean) => void;
+	state: (store: string) => StoreState;
+} {
 	const applied: string[] = [];
+	const stores = new Map<string, StoreState>();
+	const get = (store: string): StoreState => {
+		let state = stores.get(store);
+		if (!state) {
+			state = { manifestSha256: null, healthy: true, schemaSteps: [] };
+			stores.set(store, state);
+		}
+		return state;
+	};
 	return {
 		applied,
+		state: get,
+		setHealthy: (store, healthy) => {
+			get(store).healthy = healthy;
+		},
 		applyStep: async (step) => {
-			applied.push(`${step.environment}:${step.direction}:${step.stepId}`);
+			applied.push(
+				`${step.targetStore}:${step.environment}:${step.direction}:${step.stepId}`,
+			);
+			const st = get(step.targetStore);
+			if (step.stepId === "bundle") st.manifestSha256 = step.manifestSha256;
+			else if (step.direction === "up") st.schemaSteps.push(step.stepId);
+			else st.schemaSteps.pop();
 			return {
 				outcome: "applied",
 				receiptRef: `trace:receipt:${step.stepId}:ok`,
+			};
+		},
+		inspect: async (targetStore) => {
+			const st = get(targetStore);
+			return {
+				healthy: st.healthy,
+				manifestSha256: st.manifestSha256,
+				schemaSteps: [...st.schemaSteps],
 			};
 		},
 	};
@@ -177,14 +210,14 @@ test("manifest builder hashes sorted files deterministically and rejects tags/sy
 	}
 });
 
-test("five-gate staging deploy -> promote prod enforces separation and human-only auth", async () => {
+test("five-gate staging deploy -> promote prod enforces separation, byte re-verify, and human-only auth", async () => {
 	const art = makeArtifact({ "app/server.js": "console.log('v1');" });
+	const other = makeArtifact({ "app/server.js": "console.log('tampered');" });
 	const f = setup();
 	const target = fakeTarget();
 	try {
 		const manifest = buildDeployManifest(art.dir);
 		f.grantEnv(f.stagingCtx, "staging", manifest.manifestSha256);
-		// Gate 1: propose staging
 		const stg = proposeDeploy(f.db, f.stagingCtx, {
 			actionId: ID.stg1,
 			environment: "staging",
@@ -195,7 +228,6 @@ test("five-gate staging deploy -> promote prod enforces separation and human-onl
 			actor: "agent:builder",
 		});
 		expect(stg.gates.map((g) => g.gate)).toEqual(["propose"]);
-		// Skipping Gate 2 fails closed.
 		expect(() =>
 			authorizeDeploy(f.db, f.stagingCtx, {
 				actionId: ID.stg1,
@@ -203,22 +235,21 @@ test("five-gate staging deploy -> promote prod enforces separation and human-onl
 				evidenceRef: "approval:stg-1",
 			}),
 		).toThrow(/verify/);
-		// Gate 2: mismatched hash fails closed.
+		// Tampered artifact dir fails verify re-hash.
 		expect(() =>
 			verifyDeploy(f.db, f.stagingCtx, {
 				actionId: ID.stg1,
 				actor: "system:verifier",
-				verifiedManifestSha256: "f".repeat(64),
+				artifactDir: other.dir,
 				evidenceRef: "trace:verify:bad",
 			}),
 		).toThrow(/hash/);
 		verifyDeploy(f.db, f.stagingCtx, {
 			actionId: ID.stg1,
 			actor: "system:verifier",
-			verifiedManifestSha256: manifest.manifestSha256,
+			artifactDir: art.dir,
 			evidenceRef: `trace:verify:${manifest.manifestSha256}`,
 		});
-		// Gate 3: non-human denied on staging too (Option 2A).
 		expect(() =>
 			authorizeDeploy(f.db, f.stagingCtx, {
 				actionId: ID.stg1,
@@ -231,7 +262,6 @@ test("five-gate staging deploy -> promote prod enforces separation and human-onl
 			actor: "human:ops",
 			evidenceRef: "approval:stg-1",
 		});
-		// Gate 4: execute
 		const execRes = await executeDeploy(
 			f.db,
 			f.stagingCtx,
@@ -241,21 +271,23 @@ test("five-gate staging deploy -> promote prod enforces separation and human-onl
 		);
 		expect(execRes.ok).toBe(true);
 		expect(execRes.state).toBe("applied");
-		// Gate 5: confirm
-		const conf = confirmDeploy(f.db, f.stagingCtx, {
-			actionId: ID.stg1,
-			actor: "system:health",
-			healthy: true,
-			observedManifestSha256: manifest.manifestSha256,
-			evidenceRef: "trace:health:stg-ok",
-		});
+		const conf = await confirmDeploy(
+			f.db,
+			f.stagingCtx,
+			{
+				actionId: ID.stg1,
+				actor: "system:health",
+				evidenceRef: "trace:health:stg-ok",
+			},
+			target,
+		);
 		expect(conf.confirmed).toBe(true);
+		expect(conf.observedManifestSha256).toBe(manifest.manifestSha256);
 		expect(deriveCurrentDeployHash(f.db, "staging")).toBe(
 			manifest.manifestSha256,
 		);
 		expect(deriveCurrentDeployHash(f.db, "prod")).toBeNull();
 
-		// Prod reusing staging target_store or lease workspace rejected.
 		expect(() =>
 			proposeDeploy(f.db, f.prodCtx, {
 				actionId: ID.prodBad,
@@ -269,7 +301,6 @@ test("five-gate staging deploy -> promote prod enforces separation and human-onl
 			}),
 		).toThrow(/separation/);
 
-		// Promote staging -> prod with separate store/lease/grant.
 		f.grantEnv(f.prodCtx, "prod", manifest.manifestSha256);
 		proposeDeploy(f.db, f.prodCtx, {
 			actionId: ID.prod1,
@@ -284,10 +315,9 @@ test("five-gate staging deploy -> promote prod enforces separation and human-onl
 		verifyDeploy(f.db, f.prodCtx, {
 			actionId: ID.prod1,
 			actor: "system:verifier",
-			verifiedManifestSha256: manifest.manifestSha256,
+			artifactDir: art.dir,
 			evidenceRef: "trace:verify:prod-v1",
 		});
-		// Self-authorization at prod denied.
 		expect(() =>
 			authorizeDeploy(f.db, f.prodCtx, {
 				actionId: ID.prod1,
@@ -308,23 +338,27 @@ test("five-gate staging deploy -> promote prod enforces separation and human-onl
 			f.relayPolicy,
 		);
 		expect(prodExec.ok).toBe(true);
-		const prodConf = confirmDeploy(f.db, f.prodCtx, {
-			actionId: ID.prod1,
-			actor: "system:health",
-			healthy: true,
-			observedManifestSha256: manifest.manifestSha256,
-			evidenceRef: "trace:health:prod-ok",
-		});
+		const prodConf = await confirmDeploy(
+			f.db,
+			f.prodCtx,
+			{
+				actionId: ID.prod1,
+				actor: "system:health",
+				evidenceRef: "trace:health:prod-ok",
+			},
+			target,
+		);
 		expect(prodConf.confirmed).toBe(true);
 		expect(deriveCurrentDeployHash(f.db, "prod")).toBe(manifest.manifestSha256);
 		expect(s.listOpenActions(f.db, { runId: f.stagingCtx.runId })).toEqual([]);
 	} finally {
 		f.db.close();
 		art.cleanup();
+		other.cleanup();
 	}
 });
 
-test("migrations reject missing down-step and irreversible; timeout reconciles without blind dup; double-failed rollback escalates", async () => {
+test("migrations, timeout reconciliation, rollback bundle+schema restore, and double-failed escalation", async () => {
 	const v1 = makeArtifact({ "app.js": "v1" });
 	const v2 = makeArtifact({ "app.js": "v2" });
 	const f = setup();
@@ -334,7 +368,6 @@ test("migrations reject missing down-step and irreversible; timeout reconciles w
 		const m2 = buildDeployManifest(v2.dir);
 		f.grantEnv(f.stagingCtx, "staging");
 
-		// Missing down-step rejected at Gate 1.
 		expect(() =>
 			proposeDeploy(f.db, f.stagingCtx, {
 				actionId: ID.migBad,
@@ -348,7 +381,6 @@ test("migrations reject missing down-step and irreversible; timeout reconciles w
 			}),
 		).toThrow(/down-step/);
 
-		// Irreversible migration refused by default.
 		expect(() =>
 			proposeDeploy(f.db, f.stagingCtx, {
 				actionId: ID.migIrrev,
@@ -362,7 +394,6 @@ test("migrations reject missing down-step and irreversible; timeout reconciles w
 			}),
 		).toThrow(/irreversible/i);
 
-		// Baseline v1 completed + confirmed.
 		proposeDeploy(f.db, f.stagingCtx, {
 			actionId: ID.v1,
 			environment: "staging",
@@ -381,7 +412,7 @@ test("migrations reject missing down-step and irreversible; timeout reconciles w
 		verifyDeploy(f.db, f.stagingCtx, {
 			actionId: ID.v1,
 			actor: "system:verifier",
-			verifiedManifestSha256: m1.manifestSha256,
+			artifactDir: v1.dir,
 			evidenceRef: "trace:verify:v1",
 		});
 		authorizeDeploy(f.db, f.stagingCtx, {
@@ -400,15 +431,19 @@ test("migrations reject missing down-step and irreversible; timeout reconciles w
 				)
 			).ok,
 		).toBe(true);
-		confirmDeploy(f.db, f.stagingCtx, {
-			actionId: ID.v1,
-			actor: "system:health",
-			healthy: true,
-			observedManifestSha256: m1.manifestSha256,
-			evidenceRef: "trace:health:v1",
-		});
+		await confirmDeploy(
+			f.db,
+			f.stagingCtx,
+			{
+				actionId: ID.v1,
+				actor: "system:health",
+				evidenceRef: "trace:health:v1",
+			},
+			target,
+		);
+		expect(target.state("store:staging").schemaSteps).toEqual(["up-1", "up-2"]);
 
-		// v2 times out on transport -> unknown, no blind duplicate, reconcile resolves.
+		// v2 times out on transport -> unknown, no blind dup, reconcile resolves, live inspect fails.
 		proposeDeploy(f.db, f.stagingCtx, {
 			actionId: ID.v2,
 			environment: "staging",
@@ -421,7 +456,7 @@ test("migrations reject missing down-step and irreversible; timeout reconciles w
 		verifyDeploy(f.db, f.stagingCtx, {
 			actionId: ID.v2,
 			actor: "system:verifier",
-			verifiedManifestSha256: m2.manifestSha256,
+			artifactDir: v2.dir,
 			evidenceRef: "trace:verify:v2",
 		});
 		authorizeDeploy(f.db, f.stagingCtx, {
@@ -435,6 +470,7 @@ test("migrations reject missing down-step and irreversible; timeout reconciles w
 				calls++;
 				throw new Error("transport timeout");
 			},
+			inspect: target.inspect,
 		};
 		const firstTry = await executeDeploy(
 			f.db,
@@ -446,7 +482,6 @@ test("migrations reject missing down-step and irreversible; timeout reconciles w
 		expect(firstTry.ok).toBe(false);
 		expect(firstTry.state).toBe("unknown");
 		expect(calls).toBe(1);
-		// Retry without reconciliation blocked (no blind duplicate!).
 		await expect(
 			executeDeploy(
 				f.db,
@@ -467,20 +502,23 @@ test("migrations reject missing down-step and irreversible; timeout reconciles w
 		});
 		expect(rec.state).toBe("applied");
 
-		// v2 confirm fails -> rollback-opened automatically, default target is m1.
-		const failConf = confirmDeploy(f.db, f.stagingCtx, {
-			actionId: ID.v2,
-			actor: "system:health",
-			healthy: false,
-			observedManifestSha256: m2.manifestSha256,
-			evidenceRef: "trace:health:v2-fail",
-		});
+		target.setHealthy("store:staging", false);
+		const failConf = await confirmDeploy(
+			f.db,
+			f.stagingCtx,
+			{
+				actionId: ID.v2,
+				actor: "system:health",
+				evidenceRef: "trace:health:v2-fail",
+			},
+			target,
+		);
 		expect(failConf.confirmed).toBe(false);
 		expect(failConf.rollbackOpened).toBe(true);
 		expect(failConf.escalated).toBe(false);
 		expect(failConf.defaultRollbackTarget).toBe(m1.manifestSha256);
 
-		// First rollback traverses gates 1-5 and runs paired down-steps in reverse order.
+		// First rollback runs down-steps in reverse order THEN restores bundle.
 		target.applied.length = 0;
 		proposeDeploy(f.db, f.stagingCtx, {
 			actionId: ID.rb1,
@@ -501,7 +539,7 @@ test("migrations reject missing down-step and irreversible; timeout reconciles w
 		verifyDeploy(f.db, f.stagingCtx, {
 			actionId: ID.rb1,
 			actor: "system:verifier",
-			verifiedManifestSha256: m1.manifestSha256,
+			artifactDir: v1.dir,
 			evidenceRef: "trace:verify:rb-1",
 		});
 		authorizeDeploy(f.db, f.stagingCtx, {
@@ -521,22 +559,29 @@ test("migrations reject missing down-step and irreversible; timeout reconciles w
 			).ok,
 		).toBe(true);
 		expect(target.applied).toEqual([
-			"staging:down:down-2",
-			"staging:down:down-1",
+			"store:staging:staging:down:down-2",
+			"store:staging:staging:down:down-1",
+			"store:staging:staging:up:bundle",
 		]);
-		// Rollback confirm ALSO fails -> double-failed restore escalates to needs-human!
-		const rbFail = confirmDeploy(f.db, f.stagingCtx, {
-			actionId: ID.rb1,
-			actor: "system:health",
-			healthy: false,
-			observedManifestSha256: m1.manifestSha256,
-			evidenceRef: "trace:health:rb-1-fail",
-		});
+		expect(target.state("store:staging").manifestSha256).toBe(
+			m1.manifestSha256,
+		);
+		expect(target.state("store:staging").schemaSteps).toEqual([]);
+
+		// Target still unhealthy -> double-failed rollback escalates and fences original ID.v2 too!
+		const rbFail = await confirmDeploy(
+			f.db,
+			f.stagingCtx,
+			{
+				actionId: ID.rb1,
+				actor: "system:health",
+				evidenceRef: "trace:health:rb-1-fail",
+			},
+			target,
+		);
 		expect(rbFail.confirmed).toBe(false);
 		expect(rbFail.escalated).toBe(true);
 		expect(rbFail.rollbackOpened).toBe(false);
-
-		// Automatic third attempt chained onto the escalated rollback is refused.
 		expect(() =>
 			proposeDeploy(f.db, f.stagingCtx, {
 				actionId: ID.rb2,
@@ -549,6 +594,18 @@ test("migrations reject missing down-step and irreversible; timeout reconciles w
 				actor: "agent:builder",
 			}),
 		).toThrow(/escalated/i);
+		expect(() =>
+			proposeDeploy(f.db, f.stagingCtx, {
+				actionId: "00000000-0000-4000-8000-000000000207",
+				environment: "staging",
+				manifest: m1,
+				targetStore: "store:staging",
+				reason: "rollback",
+				linkedActionId: ID.v2,
+				why: "bypass escalation via original failure",
+				actor: "human:ops",
+			}),
+		).toThrow(/escalated/i);
 	} finally {
 		f.db.close();
 		v1.cleanup();
@@ -556,7 +613,7 @@ test("migrations reject missing down-step and irreversible; timeout reconciles w
 	}
 });
 
-test("schema v14 is append-only, preserves v13 data on migration, and active kill blocks deploy", () => {
+test("schema v14 is append-only, preserves v13 data, rolls back migration fault, and active kill blocks deploy", () => {
 	const art = makeArtifact({ "a.txt": "ok" });
 	const f = setup();
 	try {
@@ -605,7 +662,6 @@ test("schema v14 is append-only, preserves v13 data on migration, and active kil
 				evidenceRef: "trace:bad-intent",
 			}),
 		).toThrow(/does not belong/);
-		// Engage kill -> blocks verify/authorize/propose.
 		s.engageKill(f.db, {
 			scope: `run:${f.stagingCtx.runId}`,
 			actor: "human:ops",
@@ -617,181 +673,145 @@ test("schema v14 is append-only, preserves v13 data on migration, and active kil
 			verifyDeploy(f.db, f.stagingCtx, {
 				actionId: ID.lock,
 				actor: "system:verifier",
-				verifiedManifestSha256: manifest.manifestSha256,
+				artifactDir: art.dir,
 				evidenceRef: "trace:verify:blocked",
 			}),
 		).toThrow(/kill/i);
+
+		// Genuine v14 migration fault rollback + clean retry.
+		const mdb = s.openDb();
+		try {
+			s.initSchema(mdb);
+			mdb.exec("DROP TABLE deploy_gate_events");
+			mdb.exec("DROP TABLE deploy_chains");
+			mdb.exec("DROP TABLE deploy_artifacts");
+			mdb.exec("DELETE FROM schema_migrations WHERE version = 14");
+			mdb.exec("PRAGMA user_version = 13");
+			mdb.exec("VACUUM");
+			const before = mdb
+				.query("SELECT * FROM sqlite_schema ORDER BY name")
+				.all();
+			const pages = mdb
+				.query<{ page_count: number }, []>("PRAGMA page_count")
+				.get()!.page_count;
+			mdb.exec(`PRAGMA max_page_count=${pages}`);
+			expect(() => s.initSchema(mdb)).toThrow();
+			expect(mdb.query("PRAGMA user_version").get()).toEqual({
+				user_version: 13,
+			});
+			expect(
+				mdb.query("SELECT * FROM sqlite_schema ORDER BY name").all(),
+			).toEqual(before);
+			mdb.exec("PRAGMA max_page_count=10000");
+			s.initSchema(mdb);
+			expect(mdb.query("PRAGMA user_version").get()).toEqual({
+				user_version: 14,
+			});
+		} finally {
+			mdb.close();
+		}
 	} finally {
 		f.db.close();
 		art.cleanup();
 	}
 });
 
-test("v13 database migrates cleanly to v14 preserving existing runs and prod rejects staging grant", () => {
-	const art = makeArtifact({ "index.js": "export const ok = true;" });
-	const f = setup();
-	try {
-		f.db.exec("DROP TABLE deploy_gate_events");
-		f.db.exec("DROP TABLE deploy_chains");
-		f.db.exec("DROP TABLE deploy_artifacts");
-		f.db.exec("DELETE FROM schema_migrations WHERE version = 14");
-		f.db.exec("PRAGMA user_version = 13");
-		s.initSchema(f.db);
-		expect(f.db.query("PRAGMA user_version").get()).toEqual({
-			user_version: 14,
-		});
-		expect(s.getRun(f.db, f.stagingCtx.runId)?.runId).toBe(f.stagingCtx.runId);
-
-		// Staging grant must never satisfy prod Gate 3 authorization.
-		const manifest = buildDeployManifest(art.dir);
-		f.grantEnv(f.stagingCtx, "staging", manifest.manifestSha256);
-		proposeDeploy(f.db, f.prodCtx, {
-			actionId: "00000000-0000-4000-8000-000000000401",
-			environment: "prod",
-			manifest,
-			targetStore: "store:prod",
-			reason: "deploy",
-			why: "direct prod without prod grant",
-			actor: "human:alice",
-		});
-		verifyDeploy(f.db, f.prodCtx, {
-			actionId: "00000000-0000-4000-8000-000000000401",
-			actor: "system:verifier",
-			verifiedManifestSha256: manifest.manifestSha256,
-			evidenceRef: "trace:verify:prod-nogrant",
-		});
-		expect(() =>
-			authorizeDeploy(f.db, f.prodCtx, {
-				actionId: "00000000-0000-4000-8000-000000000401",
-				actor: "human:bob",
-				evidenceRef: "approval:prod-nogrant",
-			}),
-		).toThrow(/deploy:prod/);
-	} finally {
-		f.db.close();
-		art.cleanup();
-	}
-});
-
-test("review regressions: cross-intent dispatch, cross-thread grant, confirm-before-settle, terminal execute, kill classification, pending applied child, incident escalation, bad evidence, and v14 migration fault", async () => {
+test("review blockers: cross-intent isolation, grant thread & dispatch recheck, confirm-before-settle, terminal execute, kill after dispatch, restart pending child, and evidence validation", async () => {
 	const v1 = makeArtifact({ "app.js": "v1" });
 	const v2 = makeArtifact({ "app.js": "v2" });
-	const f = setup();
 	try {
 		const m1 = buildDeployManifest(v1.dir);
 		const m2 = buildDeployManifest(v2.dir);
 
-		// 1. v14 migration fault leaves DB cleanly at v13, then retries cleanly to v14.
-		{
-			const mdb = s.openDb();
-			try {
-				s.initSchema(mdb);
-				mdb.exec("DROP TABLE deploy_gate_events");
-				mdb.exec("DROP TABLE deploy_chains");
-				mdb.exec("DROP TABLE deploy_artifacts");
-				mdb.exec("DELETE FROM schema_migrations WHERE version = 14");
-				mdb.exec("PRAGMA user_version = 13");
-				mdb.exec("VACUUM");
-				const before = mdb
-					.query("SELECT * FROM sqlite_schema ORDER BY name")
-					.all();
-				const pages = mdb
-					.query<{ page_count: number }, []>("PRAGMA page_count")
-					.get()!.page_count;
-				mdb.exec(`PRAGMA max_page_count=${pages}`);
-				expect(() => s.initSchema(mdb)).toThrow();
-				expect(mdb.query("PRAGMA user_version").get()).toEqual({
-					user_version: 13,
-				});
-				expect(
-					mdb.query("SELECT * FROM sqlite_schema ORDER BY name").all(),
-				).toEqual(before);
-				mdb.exec("PRAGMA max_page_count=10000");
-				s.initSchema(mdb);
-				expect(mdb.query("PRAGMA user_version").get()).toEqual({
-					user_version: 14,
-				});
-			} finally {
-				mdb.close();
-			}
+		// Bad evidence ref + cross-thread grant + confirm before settle.
+		const f = setup();
+		const target = fakeTarget();
+		try {
+			const a1 = "00000000-0000-4000-8000-000000000501";
+			const otherThreadCtx: s.WriteContext = {
+				...f.stagingCtx,
+				threadId: "other-thread",
+			};
+			f.grantEnv(otherThreadCtx, "staging", m1.manifestSha256);
+			proposeDeploy(f.db, f.stagingCtx, {
+				actionId: a1,
+				environment: "staging",
+				manifest: m1,
+				targetStore: "store:staging",
+				reason: "deploy",
+				why: "regression checks",
+				actor: "agent:builder",
+			});
+			expect(() =>
+				verifyDeploy(f.db, f.stagingCtx, {
+					actionId: a1,
+					actor: "system:verifier",
+					artifactDir: v1.dir,
+					evidenceRef: "not-a-valid-ref",
+				}),
+			).toThrow(/evidence/i);
+			verifyDeploy(f.db, f.stagingCtx, {
+				actionId: a1,
+				actor: "system:verifier",
+				artifactDir: v1.dir,
+				evidenceRef: "trace:verify:a1",
+			});
+			expect(() =>
+				authorizeDeploy(f.db, otherThreadCtx, {
+					actionId: a1,
+					actor: "human:ops",
+					evidenceRef: "approval:cross",
+				}),
+			).toThrow(/scope mismatch/i);
+			expect(() =>
+				authorizeDeploy(f.db, f.stagingCtx, {
+					actionId: a1,
+					actor: "human:ops",
+					evidenceRef: "approval:no-grant",
+				}),
+			).toThrow(/deploy:staging/);
+			// Expiring grant before executeDeploy must block dispatch.
+			f.grantEnv(f.stagingCtx, "staging", m1.manifestSha256, f.now + 1000);
+			authorizeDeploy(f.db, f.stagingCtx, {
+				actionId: a1,
+				actor: "human:ops",
+				evidenceRef: "approval:a1",
+			});
+			await expect(
+				executeDeploy(
+					f.db,
+					{ ...f.stagingCtx, nowMs: f.now + 5000 },
+					{ actionId: a1 },
+					target,
+					f.relayPolicy,
+				),
+			).rejects.toThrow(/deploy:staging/);
+			await expect(
+				confirmDeploy(
+					f.db,
+					f.stagingCtx,
+					{
+						actionId: a1,
+						actor: "system:health",
+						evidenceRef: "trace:health:early",
+					},
+					target,
+				),
+			).rejects.toThrow(/settled/i);
+		} finally {
+			f.db.close();
 		}
 
-		// 2. Reject invalid evidence_ref format at verify gate.
-		f.grantEnv(f.stagingCtx, "staging");
-		const aBadEv = "00000000-0000-4000-8000-000000000501";
-		proposeDeploy(f.db, f.stagingCtx, {
-			actionId: aBadEv,
-			environment: "staging",
-			manifest: m1,
-			targetStore: "store:staging",
-			reason: "deploy",
-			why: "bad evidence check",
-			actor: "agent:builder",
-		});
-		expect(() =>
-			verifyDeploy(f.db, f.stagingCtx, {
-				actionId: aBadEv,
-				actor: "system:verifier",
-				verifiedManifestSha256: m1.manifestSha256,
-				evidenceRef: "not-a-valid-ref",
-			}),
-		).toThrow(/evidence/i);
-
-		// 3. Cross-thread grant cannot authorize chain from staging-thread.
-		const aCross = "00000000-0000-4000-8000-000000000502";
-		const otherThreadCtx: s.WriteContext = {
-			...f.stagingCtx,
-			threadId: "other-thread",
-		};
-		f.grantEnv(otherThreadCtx, "staging", m1.manifestSha256);
-		proposeDeploy(f.db, f.stagingCtx, {
-			actionId: aCross,
-			environment: "staging",
-			manifest: m1,
-			targetStore: "store:staging",
-			reason: "deploy",
-			why: "cross thread check",
-			actor: "agent:builder",
-		});
-		verifyDeploy(f.db, f.stagingCtx, {
-			actionId: aCross,
-			actor: "system:verifier",
-			verifiedManifestSha256: m1.manifestSha256,
-			evidenceRef: "trace:verify:cross",
-		});
-		expect(() =>
-			authorizeDeploy(f.db, otherThreadCtx, {
-				actionId: aCross,
-				actor: "human:ops",
-				evidenceRef: "approval:cross",
-			}),
-		).toThrow(/thread|mismatch|grant/i);
-
-		// 4. Confirm before execution settles must throw (not close failed & open rollback).
-		authorizeDeploy(f.db, f.stagingCtx, {
-			actionId: aCross,
-			actor: "human:ops",
-			evidenceRef: "approval:aCross",
-		});
-		expect(() =>
-			confirmDeploy(f.db, f.stagingCtx, {
-				actionId: aCross,
-				actor: "system:health",
-				healthy: false,
-				observedManifestSha256: m1.manifestSha256,
-				evidenceRef: "trace:health:early",
-			}),
-		).toThrow(/settled|execute/i);
-
-		// 5. Two chains on staging: unresolved intent on chain A must NOT be dispatched/credited by chain B.
-		const aOld = "00000000-0000-4000-8000-000000000503";
-		const aNew = "00000000-0000-4000-8000-000000000504";
+		// Two chains: pending intent on aOld must NOT be picked up by aNew; execute after terminal fails.
 		const f2 = setup();
+		const target2 = fakeTarget();
 		try {
 			f2.grantEnv(f2.stagingCtx, "staging");
-			for (const [id, m] of [
-				[aOld, m1],
-				[aNew, m2],
+			const aOld = "00000000-0000-4000-8000-000000000503";
+			const aNew = "00000000-0000-4000-8000-000000000504";
+			for (const [id, m, dir] of [
+				[aOld, m1, v1.dir],
+				[aNew, m2, v2.dir],
 			] as const) {
 				proposeDeploy(f2.db, f2.stagingCtx, {
 					actionId: id,
@@ -805,7 +825,7 @@ test("review regressions: cross-intent dispatch, cross-thread grant, confirm-bef
 				verifyDeploy(f2.db, f2.stagingCtx, {
 					actionId: id,
 					actor: "system:verifier",
-					verifiedManifestSha256: m.manifestSha256,
+					artifactDir: dir,
 					evidenceRef: `trace:verify:${id}`,
 				});
 				authorizeDeploy(f2.db, f2.stagingCtx, {
@@ -814,54 +834,55 @@ test("review regressions: cross-intent dispatch, cross-thread grant, confirm-bef
 					evidenceRef: `approval:${id}`,
 				});
 			}
-			// Enqueue aOld's pending intent via a fail-on-second-step or direct pre-enqueue.
 			const seen: string[] = [];
-			const recTarget: DeployTargetAdapter = {
+			const spy: DeployTargetAdapter = {
 				applyStep: async (step) => {
-					seen.push(`${step.actionId}:${step.manifestSha256}`);
-					return { outcome: "applied", receiptRef: `trace:ok:${step.stepId}` };
+					seen.push(
+						`${step.actionId}:${step.manifestSha256}:${step.targetStore}`,
+					);
+					return target2.applyStep(step);
 				},
+				inspect: target2.inspect,
 			};
-			// First leave aOld pending by throwing on authorization/policy? Easier: engage+skip no, just call executeDeploy on aOld with an adapter that throws -> unknown, OR test via policy deny after enqueue.
 			await expect(
-				executeDeploy(f2.db, f2.stagingCtx, { actionId: aOld }, recTarget, {
+				executeDeploy(f2.db, f2.stagingCtx, { actionId: aOld }, spy, {
 					...f2.relayPolicy,
 					rules: [],
 				}),
 			).rejects.toThrow();
-			// Now aOld has a PENDING outbox intent; executing aNew must only apply aNew's hash & actionId!
 			const execNew = await executeDeploy(
 				f2.db,
 				f2.stagingCtx,
 				{ actionId: aNew },
-				recTarget,
+				spy,
 				f2.relayPolicy,
 			);
 			expect(execNew.ok).toBe(true);
-			expect(seen).toEqual([`${aNew}:${m2.manifestSha256}`]);
-
-			// Calling executeDeploy again after confirm closes aNew must throw.
-			confirmDeploy(f2.db, f2.stagingCtx, {
-				actionId: aNew,
-				actor: "system:health",
-				healthy: true,
-				observedManifestSha256: m2.manifestSha256,
-				evidenceRef: "trace:health:aNew",
-			});
+			expect(seen).toEqual([`${aNew}:${m2.manifestSha256}:store:staging`]);
+			await confirmDeploy(
+				f2.db,
+				f2.stagingCtx,
+				{
+					actionId: aNew,
+					actor: "system:health",
+					evidenceRef: "trace:health:aNew",
+				},
+				spy,
+			);
 			await expect(
 				executeDeploy(
 					f2.db,
 					f2.stagingCtx,
 					{ actionId: aNew },
-					recTarget,
+					spy,
 					f2.relayPolicy,
 				),
-			).rejects.toThrow(/terminal|completed|pending/i);
+			).rejects.toThrow(/terminal/i);
 		} finally {
 			f2.db.close();
 		}
 
-		// 6. Kill after child dispatched must NOT classify parent deploy as not-executed.
+		// Kill after child dispatched must NOT mark parent deploy not-executed.
 		const f3 = setup();
 		try {
 			f3.grantEnv(f3.stagingCtx, "staging");
@@ -878,7 +899,7 @@ test("review regressions: cross-intent dispatch, cross-thread grant, confirm-bef
 			verifyDeploy(f3.db, f3.stagingCtx, {
 				actionId: aKill,
 				actor: "system:verifier",
-				verifiedManifestSha256: m1.manifestSha256,
+				artifactDir: v1.dir,
 				evidenceRef: "trace:verify:kill",
 			});
 			authorizeDeploy(f3.db, f3.stagingCtx, {
@@ -894,6 +915,7 @@ test("review regressions: cross-intent dispatch, cross-thread grant, confirm-bef
 					applyStep: async () => {
 						throw new Error("timeout");
 					},
+					inspect: fakeTarget().inspect,
 				},
 				f3.relayPolicy,
 			);
@@ -904,92 +926,104 @@ test("review regressions: cross-intent dispatch, cross-thread grant, confirm-bef
 				evidenceRef: "trace:kill:mid",
 				synthetic: true,
 			});
-			const parentAction = s.getAction(f3.db, {
-				runId: f3.stagingCtx.runId,
-				threadId: f3.stagingCtx.threadId,
-				actionId: aKill,
-			});
-			expect(parentAction?.outcome).not.toBe("not-executed");
+			expect(
+				s.getAction(f3.db, {
+					runId: f3.stagingCtx.runId,
+					threadId: f3.stagingCtx.threadId,
+					actionId: aKill,
+				})?.outcome,
+			).not.toBe("not-executed");
 		} finally {
 			f3.db.close();
 		}
 
-		// 7. Rollback includes bundle restore AND escalation fences the original failed chain too.
+		// Restart with applied child whose audit action is still pending finishes it cleanly.
 		const f4 = setup();
+		const target4 = fakeTarget();
 		try {
 			f4.grantEnv(f4.stagingCtx, "staging");
-			const baseId = "00000000-0000-4000-8000-000000000506";
-			const rbId = "00000000-0000-4000-8000-000000000507";
-			const applied: string[] = [];
-			const rec: DeployTargetAdapter = {
+			const aRestart = "00000000-0000-4000-8000-000000000509";
+			proposeDeploy(f4.db, f4.stagingCtx, {
+				actionId: aRestart,
+				environment: "staging",
+				manifest: m1,
+				targetStore: "store:staging",
+				reason: "deploy",
+				why: "restart finish child",
+				actor: "agent:builder",
+				migration: { steps: [{ stepId: "m-r1", downStepId: "d-r1" }] },
+			});
+			verifyDeploy(f4.db, f4.stagingCtx, {
+				actionId: aRestart,
+				actor: "system:verifier",
+				artifactDir: v1.dir,
+				evidenceRef: "trace:verify:restart",
+			});
+			authorizeDeploy(f4.db, f4.stagingCtx, {
+				actionId: aRestart,
+				actor: "human:ops",
+				evidenceRef: "approval:restart",
+			});
+			let stepCount = 0;
+			const flaky: DeployTargetAdapter = {
 				applyStep: async (step) => {
-					applied.push(`${step.direction}:${step.stepId}`);
-					return { outcome: "applied", receiptRef: `trace:ok:${step.stepId}` };
+					stepCount++;
+					if (stepCount === 2) throw new Error("crash before bundle");
+					return target4.applyStep(step);
 				},
+				inspect: target4.inspect,
 			};
-			for (const [id, reason, linked, healthy] of [
-				[baseId, "deploy", undefined, false],
-				[rbId, "rollback", baseId, false],
-			] as const) {
-				proposeDeploy(f4.db, f4.stagingCtx, {
-					actionId: id,
-					environment: "staging",
-					manifest: m1,
-					targetStore: "store:staging",
-					reason,
-					...(linked ? { linkedActionId: linked } : {}),
-					why: `case ${id}`,
-					actor: "human:ops",
-					migration: { steps: [{ stepId: "up-1", downStepId: "down-1" }] },
-				});
-				verifyDeploy(f4.db, f4.stagingCtx, {
-					actionId: id,
-					actor: "system:verifier",
-					verifiedManifestSha256: m1.manifestSha256,
-					evidenceRef: `trace:verify:${id}`,
-				});
-				authorizeDeploy(f4.db, f4.stagingCtx, {
-					actionId: id,
-					actor: "human:ops",
-					evidenceRef: `approval:${id}`,
-				});
-				applied.length = 0;
-				await executeDeploy(
-					f4.db,
-					f4.stagingCtx,
-					{ actionId: id },
-					rec,
-					f4.relayPolicy,
-				);
-				if (reason === "rollback") {
-					expect(applied).toEqual(["down:down-1", "up:bundle"]);
-				}
-				confirmDeploy(f4.db, f4.stagingCtx, {
-					actionId: id,
-					actor: "system:health",
-					healthy,
-					observedManifestSha256: m1.manifestSha256,
-					evidenceRef: `trace:health:${id}`,
-				});
-			}
-			// Escalation on rbId must ALSO fence a new rollback linked to the ORIGINAL baseId!
-			expect(() =>
-				proposeDeploy(f4.db, f4.stagingCtx, {
-					actionId: "00000000-0000-4000-8000-000000000508",
-					environment: "staging",
-					manifest: m1,
-					targetStore: "store:staging",
-					reason: "rollback",
-					linkedActionId: baseId,
-					why: "bypass escalation via original chain",
-					actor: "human:ops",
-				}),
-			).toThrow(/escalated/i);
+			const partial = await executeDeploy(
+				f4.db,
+				f4.stagingCtx,
+				{ actionId: aRestart },
+				flaky,
+				f4.relayPolicy,
+			);
+			expect(partial.ok).toBe(false);
+			// Simulate crash between outbox applied event and finishStepIfPending on step 1.
+			const step1 = partial.outbox[0]!;
+			f4.db.exec("DROP TRIGGER audit_no_delete");
+			f4.db
+				.query(
+					"DELETE FROM audit WHERE action_id = ? AND outcome = 'completed'",
+				)
+				.run(step1.actionId);
+			expect(
+				s.getAction(f4.db, {
+					runId: f4.stagingCtx.runId,
+					threadId: f4.stagingCtx.threadId,
+					actionId: step1.actionId,
+				})?.outcome,
+			).toBe("pending");
+			const bundleIntent = partial.outbox[1]!;
+			reconcileDeploy(f4.db, f4.stagingCtx, {
+				actionId: aRestart,
+				intentId: bundleIntent.intentId,
+				attemptId: bundleIntent.attempts[0]!.attemptId,
+				outcome: "not-applied",
+				actor: "human:ops",
+				evidenceRef: "trace:receipt:bundle-not-applied",
+			});
+			const resumed = await executeDeploy(
+				f4.db,
+				f4.stagingCtx,
+				{ actionId: aRestart },
+				target4,
+				f4.relayPolicy,
+			);
+			expect(resumed.ok).toBe(true);
+			expect(
+				s.getAction(f4.db, {
+					runId: f4.stagingCtx.runId,
+					threadId: f4.stagingCtx.threadId,
+					actionId: step1.actionId,
+				})?.outcome,
+			).toBe("completed");
 		} finally {
 			f4.db.close();
 		}
 	} finally {
-		f.db.close();
 		v1.cleanup();
 		v2.cleanup();
 	}

@@ -19,12 +19,14 @@ test("intact v2 migrates atomically to current schema without rewriting existing
 		);
 		const before = db.query("SELECT * FROM audit").all();
 		store.initSchema(db);
-		expect(db.query("PRAGMA user_version").get()).toEqual({ user_version: 13 });
+		expect(db.query("PRAGMA user_version").get()).toEqual({ user_version: 14 });
 		expect(db.query("SELECT * FROM audit").all()).toEqual(before);
 		expect(
 			db.query("SELECT version FROM schema_migrations ORDER BY version").all(),
 		).toEqual(
-			[2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13].map((version) => ({ version })),
+			[2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14].map((version) => ({
+				version,
+			})),
 		);
 		store.initSchema(db);
 		expect(() => db.exec("DELETE FROM audit")).toThrow("append-only");
@@ -915,7 +917,7 @@ test("v2 writer contention leaves migration intact and a clean retry reaches cur
 			}).immediate();
 			store.initSchema(contender);
 			expect(contender.query("PRAGMA user_version").get()).toEqual({
-				user_version: 13,
+				user_version: 14,
 			});
 		} finally {
 			contender.close();
@@ -1097,13 +1099,16 @@ test("v11 database migrates to v12 preserving intents and enabling cancellation"
 		db.transaction(() => store.enqueueOutbox(db, ctx, intent)).immediate();
 		// Simulate a genuine v11 store: drop the v12 table, its migration
 		// row, and roll user_version back. Signature then matches v11.
+		db.exec("DROP TABLE deploy_gate_events");
+		db.exec("DROP TABLE deploy_chains");
+		db.exec("DROP TABLE deploy_artifacts");
 		db.exec("DROP TABLE domain_reconciliations");
 		db.exec("DROP TABLE outbox_cancellations");
-		db.exec("DELETE FROM schema_migrations WHERE version IN (12, 13)");
+		db.exec("DELETE FROM schema_migrations WHERE version IN (12, 13, 14)");
 		db.exec("PRAGMA user_version = 11");
 		store.initSchema(db);
 		expect(db.query("PRAGMA user_version").get()).toEqual({
-			user_version: 13,
+			user_version: 14,
 		});
 		expect(store.getOutbox(db, intent.intentId)?.state).toBe("pending");
 		const cancelled = store.cancelOutbox(db, ctx, {

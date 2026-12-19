@@ -3006,6 +3006,12 @@ unfixed HIGH named exception joins the manifest `9f233466…` list:
 `CVE-2026-91094` (dpkg). Mechanical extension under unchanged
 Decision 1 policy. Review date 2027-01-11 unchanged.
 
+**Scan refresh 2026-12-19:** DB `f229158e…` (NextUpdate
+2026-12-19T19:11:35Z), 227 findings against manifest `0cdf75fb…`
+(CRITICAL 1, HIGH 9, MEDIUM 110, LOW 97, UNKNOWN 10), 0 fixable —
+Decision 1 bar still passes under unchanged policy; reliance extends
+to this DB. Review date 2027-01-11 unchanged.
+
 **Rootfs manifest superseded 2026-12-16:** snapshot-pinned rebuild
 produces manifest `0cdf75fb…` (reproducible across hosts; replaces
 `9f233466…` as the Decision 1 exception basis). Rescan under the
@@ -3580,7 +3586,9 @@ completion set ran on Nemotron with the owner-supplied backup key
 (exported as primary for the run; loader fallback is manual-toggle
 only): 24/24 first-attempt, 5,056 tokens. GLM free slugs remained
 upstream-429 on both keys; GLM repeat set still deferred.
-Credentials are supplied only supervisor-side:
+**Update 2026-12-18:** owner removed the GLM repeat set — no longer
+needed; Nemotron evidence stands. Credentials are supplied only
+supervisor-side:
 `OPENROUTER_API_KEY` environment variable, or the mode-600 env file
 `~/.config/loom/openrouter.env` outside the repo (fixture script resolves
 env first) — never in chat, repo, store rows, or domain mounts; the key is

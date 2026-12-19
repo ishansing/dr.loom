@@ -18,7 +18,7 @@ every item is met, and rows 4–5/Pi items below remain open.
 | Full-driver/ext4 repeats beyond raw-adapter lab harnesses | Full driver (`runDirectDomain`/`runSyntheticDomain`): greenfield headless ×3 VM + ×2 host1 (new rootfs), channel smokes both runtimes both hosts, Docker lab suite 19/19 on both hosts, crash/takeover portable lanes. | **Evidenced at lab scale**; production-profile repeats (long-running, many-domain) not attempted |
 | P2 rows 4–5 remainders: final-payload re-proof (direct profile) | Dispositioned 2026-12-13 as launch preflight manifest/config-hash verification (tamper-before-launch tested) + accepted TOCTOU residual inside the trusted supervisor. | **Dispositioned** (accepted residual; no further code in current plan) |
 | P2 rows 4–5 remainders: Pi output-path redactor/exception paths | No Pi code exists in this repo yet (harness is provider-independent; Pi integration is future work). Packet 64 scopes the worker-client + output-handling design. | **Open — scoped in packet 64** |
-| Rootfs/artifact reproducibility (supporting) | Snapshot-pinned builder; manifest `0cdf75fb…` reproduced ×2 host1 + ×1 VM; scan DB `67f73478…` 227 findings **0 fixable**. | **Evidenced** |
+| Rootfs/artifact reproducibility (supporting) | Snapshot-pinned builder; manifest `0cdf75fb…` reproduced ×2 host1 + ×1 VM; scan DB `f229158e…` (2026-12-19 refresh; supersedes `67f73478…`) 227 findings **0 fixable**. | **Evidenced** |
 
 ## Scope notes (honest bounds)
 
@@ -42,11 +42,12 @@ every item is met, and rows 4–5/Pi items below remain open.
 
 1. Rows 4–5 Pi output-path work (packet 64) once a Pi integration
    consumer exists.
-2. A GLM-model real-cost repeat set once the GLM free pool recovers
-   (or paid-GLM amendment) — comparability across model families.
-3. Production-profile long-run repeats (many domains, sustained
+2. Production-profile long-run repeats (many domains, sustained
    load, restore rehearsal per ROADMAP P4 ordered work) — scoped
    in packet 65 (12-domain pilot definition; production-profile
    stress run separate).
-4. Scan refresh cadence (next DB rollover 2026-12-17T01:11:48Z) and
+3. Scan refresh cadence (next DB rollover 2026-12-19T19:11:35Z) and
    allowance expiry 2026-12-31 renewal decision.
+
+(GLM-model repeat set removed by owner decision 2026-12-18 — no
+longer needed; Nemotron evidence stands.)

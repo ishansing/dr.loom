@@ -6023,7 +6023,13 @@ relocations: root disk 6.3G free, data disk 42G free (scan caches
 and Docker data grow here first). Next scan refresh due at the new
 DB NextUpdate (2026-12-17T01:11:48Z); lab artifact paths on this
 host must use real `/mnt/loom-data/...` paths (symlinked
-`~/loom-lab` fails `canonical()` checks). VM hardening follow-up
+`~/loom-lab` fails `canonical()` checks). **Scan refresh (2026-12-19,
+on the VM):** fresh Trivy DB `f229158e…` (NextUpdate
+2026-12-19T19:11:35Z) rescanned the pinned rootfs `0cdf75fb…`:
+227 findings (CRITICAL 1, HIGH 9, MEDIUM 110, LOW 97, UNKNOWN 10),
+**0 fixable** — Decision 1 bar still passes with the same named
+exceptions. Scan JSON SHA-256 `e564aaaf…`. Next refresh due at the
+new DB NextUpdate. VM hardening follow-up
 (2026-12-16): sudo posture needed no tightening — no NOPASSWD grant
 exists on the VM (owner-provisioned user, password-required sudo
 verified). The system-wide `apparmor_restrict_unprivileged_userns=0`

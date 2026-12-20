@@ -662,7 +662,14 @@ Verified on `4dcb77d`:
     `{"outcome":"p4-staging-double-fail-verified","escalated":true,"siblingFenced":true}`
   - `--restart-fail` (`loom-stage-missing-s3.service`) — exit 0:
     `{"outcome":"p4-staging-restart-fail-verified","reconciled":"not-applied","rollbackOpened":true}`
-- Trivy DB `caf653d5…` remains valid until `2026-12-20T13:11:26Z`.
+    (`current` symlink flips before `restart`; `not-applied` reflects the
+    unapplied service effect and opens rollback).
+- Trivy `0.77.0` DB refresh (2026-12-20, superseding `caf653d5…`):
+  new DB `0f2f1ad7…` (`UpdatedAt 2026-12-20T01:19:43Z`, `NextUpdate
+  2026-12-21T01:19:43Z`) rescanned pinned rootfs `0cdf75fb…` — **227
+  findings** (`CRITICAL 1, HIGH 9, MEDIUM 110, LOW 97, UNKNOWN 10`),
+  **0 fixable**; scan JSON SHA-256 `d9e0536c…` (preserved in
+  `/mnt/loom-data/loom-lab/wp1scan5`). Decision 1 bar holds unchanged.
 
 ### P3 / G3 preparation — draft, awaiting activation
 
@@ -6447,7 +6454,13 @@ Trivy DB `caf653d5…` (`UpdatedAt 2026-12-19T13:11:26Z`, `NextUpdate
 2026-12-20T13:11:26Z`) rescanned pinned rootfs `0cdf75fb…`: 227 findings
 (CRITICAL 1, HIGH 9, MEDIUM 110, LOW 97, UNKNOWN 10), **0 fixable** — Decision
 1 bar still passes with the same named exceptions. Scan JSON SHA-256
-`28d2af6b…`. Next refresh due at the new DB NextUpdate. VM hardening follow-up
+`28d2af6b…`. Next refresh due at the new DB NextUpdate. **Scan refresh
+(2026-12-20, on the VM):** fresh Trivy DB `0f2f1ad7…` (`UpdatedAt
+2026-12-20T01:19:43Z`, `NextUpdate 2026-12-21T01:19:43Z`) rescanned pinned
+rootfs `0cdf75fb…`: 227 findings (CRITICAL 1, HIGH 9, MEDIUM 110, LOW 97,
+UNKNOWN 10), **0 fixable** — Decision 1 bar still passes with the same named
+exceptions. Scan JSON SHA-256 `d9e0536c…`. Next refresh due at the new DB
+NextUpdate. VM hardening follow-up
 (2026-12-16): sudo posture needed no tightening — no NOPASSWD grant
 exists on the VM (owner-provisioned user, password-required sudo
 verified). The system-wide `apparmor_restrict_unprivileged_userns=0`

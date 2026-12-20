@@ -188,6 +188,8 @@ async function main() {
 			);
 		};
 		if (mode === "--restart-fail") {
+			// applyStep flips the `current` symlink before `systemctl --user restart`;
+			// `not-applied` records the unapplied service effect so rollback opens.
 			const actionId = "00000000-0000-4000-8000-000000002201";
 			s.proposeDeploy(db, ctx, {
 				actionId,

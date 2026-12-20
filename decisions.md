@@ -3006,6 +3006,13 @@ unfixed HIGH named exception joins the manifest `9f233466…` list:
 `CVE-2026-91094` (dpkg). Mechanical extension under unchanged
 Decision 1 policy. Review date 2027-01-11 unchanged.
 
+**Scan refresh 2026-12-20:** DB `0f2f1ad7…` (`UpdatedAt
+2026-12-20T01:19:43Z`, `NextUpdate 2026-12-21T01:19:43Z`), 227 findings
+against manifest `0cdf75fb…` (CRITICAL 1, HIGH 9, MEDIUM 110, LOW 97,
+UNKNOWN 10), 0 fixable — Decision 1 bar still passes under unchanged policy;
+reliance extends to this DB (supersedes `caf653d5…`). Review date 2027-01-11
+unchanged.
+
 **Scan refresh 2026-12-19 (later):** DB `caf653d5…` (`UpdatedAt
 2026-12-19T13:11:26Z`, `NextUpdate 2026-12-20T13:11:26Z`), 227 findings
 against manifest `0cdf75fb…` (CRITICAL 1, HIGH 9, MEDIUM 110, LOW 97,
@@ -3787,7 +3794,19 @@ no deployment or kill reset is authorized.
 ## [ADR-035] - 2026-12-19 (P4 controlled delivery Slice 1 — T-18 / R-19)
 
 **Status:** Slice 1 merged in PR #54 (`42a838d`); Slice 2 systemd
-user-service staging adapter selected (2026-12-19, no CLI subcommands yet).
+user-service staging adapter merged in PR #55 (`8b020e9`).
+
+**Slice 3 disposition (owner-approved 2026-12-20):** follow recommended order
+**Option B → Option A**, defer **Option C**:
+1. **Option B (active, `feat/p4-g4-drills`):** G4 evidence map
+   (`research/pi/66-p4-g4-evidence-map.md`) plus double-failed rollback
+   escalation and restart-failure reconciliation drills on
+   `createSystemdDeployAdapter`.
+2. **Option A (queued next):** separate PR for the thin `loom deploy ...`
+   operator CLI.
+3. **Option C (deferred):** G4 is scoped to **bundle-only** swaps for the first
+   supported target profile; real app SQLite migration/backup-restore adapters
+   remain deferred until a target profile ships app schema migrations.
 
 **Context & Problem Statement:** With P4 entry-gate items closed/dispositioned
 (PR #53, `81f9eb3`), T-18 requires R-19's five deployment gates, immutable

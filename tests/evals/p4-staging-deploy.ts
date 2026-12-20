@@ -3,9 +3,22 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import * as s from "../../src/index.ts";
 
-// Lab-gated Slice 2 staging E2E rehearsal for createSystemdDeployAdapter.
+// Lab-gated Slice 2/3 staging E2E rehearsal for createSystemdDeployAdapter.
+// Modes: (default) v1 -> unhealthy v2 -> rollback v1; --double-fail (double-failed
+// rollback escalation); --restart-fail (real systemctl restart failure -> reconcile).
 // Skips cleanly without LOOM_LAB_STAGING=1 + LOOM_LAB_STAGING_DIR +
 // LOOM_LAB_STAGING_SERVICE + LOOM_LAB_STAGING_HEALTH_URL.
+
+const args = process.argv.slice(2);
+if (
+	args.length > 1 ||
+	(args.length === 1 &&
+		args[0] !== "--double-fail" &&
+		args[0] !== "--restart-fail")
+) {
+	throw new Error("Usage: p4-staging-deploy.ts [--double-fail|--restart-fail]");
+}
+const mode = args[0] ?? "default";
 
 const required = [
 	"LOOM_LAB_STAGING_DIR",
@@ -36,15 +49,17 @@ async function main() {
 	const serviceName = process.env.LOOM_LAB_STAGING_SERVICE!;
 	const healthUrl = process.env.LOOM_LAB_STAGING_HEALTH_URL!;
 	const port = new URL(healthUrl).port || "18080";
+	const faultMarker = join(targetDir, "force-unhealthy");
 	const artifactRoot = mkdtempSync(join(tmpdir(), "loom-stage-artifacts-"));
 	const v1Dir = join(artifactRoot, "v1");
 	const v2Dir = join(artifactRoot, "v2");
 	mkdirSync(join(v1Dir, "app"), { recursive: true });
 	mkdirSync(join(v2Dir, "app"), { recursive: true });
-	writeFileSync(
-		join(v1Dir, "app", "server.js"),
-		`const server = Bun.serve({ port: ${port}, hostname: "127.0.0.1", fetch: () => new Response("v1-ok") });\nprocess.on("SIGTERM", () => server.stop());\n`,
-	);
+	const v1Body =
+		mode === "--double-fail"
+			? `import { existsSync } from "node:fs";\nconst server = Bun.serve({ port: ${port}, hostname: "127.0.0.1", fetch: () => existsSync(${JSON.stringify(faultMarker)}) ? new Response("rb-fail", { status: 500 }) : new Response("v1-ok") });\nprocess.on("SIGTERM", () => server.stop());\n`
+			: `const server = Bun.serve({ port: ${port}, hostname: "127.0.0.1", fetch: () => new Response("v1-ok") });\nprocess.on("SIGTERM", () => server.stop());\n`;
+	writeFileSync(join(v1Dir, "app", "server.js"), v1Body);
 	writeFileSync(
 		join(v2Dir, "app", "server.js"),
 		`const server = Bun.serve({ port: ${port}, hostname: "127.0.0.1", fetch: () => new Response("v2-fail", { status: 500 }) });\nprocess.on("SIGTERM", () => server.stop());\n`,
@@ -172,6 +187,68 @@ async function main() {
 				adapter,
 			);
 		};
+		if (mode === "--restart-fail") {
+			// applyStep flips the `current` symlink before `systemctl --user restart`;
+			// `not-applied` records the unapplied service effect so rollback opens.
+			const actionId = "00000000-0000-4000-8000-000000002201";
+			s.proposeDeploy(db, ctx, {
+				actionId,
+				environment: "staging",
+				manifest: m1,
+				targetStore: "store:vm-staging",
+				reason: "deploy",
+				why: "vm restart-fail drill",
+				actor: "agent:builder",
+			});
+			s.verifyDeploy(db, ctx, {
+				actionId,
+				actor: "system:verifier",
+				artifactDir: v1Dir,
+				evidenceRef: `trace:verify:${actionId}`,
+			});
+			s.authorizeDeploy(db, ctx, {
+				actionId,
+				actor: "human:ops",
+				evidenceRef: `approval:${actionId}`,
+			});
+			const unk = await s.executeDeploy(db, ctx, { actionId }, adapter, policy);
+			assert(
+				!unk.ok && unk.state === "unknown",
+				"restart fail must be unknown",
+			);
+			const intent = unk.outbox[0]!;
+			const attempt = intent.attempts.at(-1)!;
+			s.reconcileDeploy(db, ctx, {
+				actionId,
+				intentId: intent.intentId,
+				attemptId: attempt.attemptId,
+				outcome: "not-applied",
+				actor: "human:ops",
+				evidenceRef: `trace:reconcile:${actionId}`,
+			});
+			const settled = await s.confirmDeploy(
+				db,
+				ctx,
+				{
+					actionId,
+					actor: "system:health",
+					evidenceRef: `trace:health:${actionId}`,
+				},
+				adapter,
+			);
+			assert(
+				!settled.confirmed && settled.rollbackOpened,
+				"reconciled not-applied must open rollback",
+			);
+			console.log(
+				JSON.stringify({
+					outcome: "p4-staging-restart-fail-verified",
+					reconciled: "not-applied",
+					rollbackOpened: true,
+				}),
+			);
+			return;
+		}
 		const c1 = await step(
 			"00000000-0000-4000-8000-000000002001",
 			m1,
@@ -189,6 +266,58 @@ async function main() {
 			!c2.confirmed && c2.rollbackOpened,
 			"unhealthy v2 must open rollback",
 		);
+		if (mode === "--double-fail") {
+			writeFileSync(faultMarker, "1");
+			const rbId = "00000000-0000-4000-8000-000000002103";
+			const sibId = "00000000-0000-4000-8000-000000002104";
+			s.proposeDeploy(db, ctx, {
+				actionId: sibId,
+				environment: "staging",
+				manifest: m1,
+				targetStore: "store:vm-staging",
+				reason: "rollback",
+				linkedActionId: "00000000-0000-4000-8000-000000002002",
+				why: "vm sibling rollback",
+				actor: "agent:builder",
+			});
+			s.verifyDeploy(db, ctx, {
+				actionId: sibId,
+				actor: "system:verifier",
+				artifactDir: v1Dir,
+				evidenceRef: `trace:verify:${sibId}`,
+			});
+			s.authorizeDeploy(db, ctx, {
+				actionId: sibId,
+				actor: "human:ops",
+				evidenceRef: `approval:${sibId}`,
+			});
+			const rb = await step(
+				rbId,
+				m1,
+				v1Dir,
+				"rollback",
+				"00000000-0000-4000-8000-000000002002",
+			);
+			assert(
+				!rb.confirmed && rb.escalated && !rb.rollbackOpened,
+				"double-failed rollback must escalate",
+			);
+			let fenced = false;
+			try {
+				await s.executeDeploy(db, ctx, { actionId: sibId }, adapter, policy);
+			} catch (err) {
+				fenced = /escalated/i.test(String(err));
+			}
+			assert(fenced, "sibling rollback must be refused after escalation");
+			console.log(
+				JSON.stringify({
+					outcome: "p4-staging-double-fail-verified",
+					escalated: true,
+					siblingFenced: true,
+				}),
+			);
+			return;
+		}
 		const rb = await step(
 			"00000000-0000-4000-8000-000000002003",
 			m1,
@@ -210,6 +339,7 @@ async function main() {
 		);
 	} finally {
 		db.close();
+		rmSync(faultMarker, { force: true });
 		rmSync(artifactRoot, { recursive: true, force: true });
 	}
 }

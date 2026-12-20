@@ -1164,12 +1164,17 @@ async function main(): Promise<void> {
 				const deadlineRaw = values["deadline-ms"];
 				let deadlineMs = Date.now() + 60_000;
 				if (deadlineRaw !== undefined) {
+					const durationMs = Number(deadlineRaw);
 					if (
 						!/^[1-9]\d*$/.test(deadlineRaw) ||
-						!Number.isSafeInteger(Number(deadlineRaw))
+						!Number.isSafeInteger(durationMs)
 					)
-						throw new CliError("--deadline-ms requires a positive integer");
-					deadlineMs = Number(deadlineRaw);
+						throw new CliError(
+							"--deadline-ms requires a positive integer duration in ms",
+						);
+					deadlineMs = Date.now() + durationMs;
+					if (!Number.isSafeInteger(deadlineMs))
+						throw new CliError("--deadline-ms duration overflows safe integer");
 				}
 				const policy: RelayPolicy = {
 					defaultEffect: "deny",

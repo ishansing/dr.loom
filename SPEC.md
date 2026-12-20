@@ -764,6 +764,10 @@ Verified:
 - `bun run drill`, `bun tests/evals/p4-deploy-golden.ts`, ungated
   `bun tests/evals/p4-staging-deploy.ts` (`skipped: true`), `bun audit` (0
   vulnerabilities across 14 packages), and `git diff --check` — all exit 0.
+- **PR #57 review fix:** `--deadline-ms` on `loom deploy execute` now adds the
+  supplied positive duration to `Date.now()` (with safe-integer overflow check)
+  instead of passing the raw value as an absolute epoch timestamp; covered in
+  `tests/deploy-cli.test.ts` with `--deadline-ms 30000`.
 
 ### P3 / G3 preparation — draft, awaiting activation
 

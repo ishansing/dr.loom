@@ -322,7 +322,7 @@ test("loom deploy drives propose -> verify -> authorize -> execute(unknown) -> r
 		]);
 		expect(storeRefused.exitCode).toBe(1);
 
-		// Execute against nonexistent systemd unit -> outcome unknown.
+		// Execute against nonexistent systemd unit with explicit numeric duration -> outcome unknown.
 		const exec = runCli([
 			"deploy",
 			"execute",
@@ -341,6 +341,8 @@ test("loom deploy drives propose -> verify -> authorize -> execute(unknown) -> r
 			"loom-nonexistent-cli-unit.service",
 			"--health-url",
 			url,
+			"--deadline-ms",
+			"30000",
 			"--json",
 		]);
 		expect(exec.exitCode).toBe(0);

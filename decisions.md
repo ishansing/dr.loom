@@ -3798,12 +3798,13 @@ user-service staging adapter merged in PR #55 (`8b020e9`).
 
 **Slice 3 disposition (owner-approved 2026-12-20):** follow recommended order
 **Option B → Option A**, defer **Option C**:
-1. **Option B (active, `feat/p4-g4-drills`):** G4 evidence map
+1. **Option B (merged in PR #56, `286d01c`):** G4 evidence map
    (`research/pi/66-p4-g4-evidence-map.md`) plus double-failed rollback
    escalation and restart-failure reconciliation drills on
-   `createSystemdDeployAdapter`.
-2. **Option A (queued next):** separate PR for the thin `loom deploy ...`
-   operator CLI.
+   `createSystemdDeployAdapter` (live VM verified).
+2. **Option A (active, `feat/p4-deploy-cli`):** separate PR for the thin
+   `loom deploy ...` operator CLI over `src/deploy.ts` and
+   `src/deploy-systemd.ts` (zero schema or adapter behavior changes).
 3. **Option C (deferred):** G4 is scoped to **bundle-only** swaps for the first
    supported target profile; real app SQLite migration/backup-restore adapters
    remain deferred until a target profile ships app schema migrations.

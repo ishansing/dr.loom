@@ -582,7 +582,7 @@ Verified on `bf0e524`:
   `p4-staging-deploy.ts` (`skipped: true`), and `git diff --check` exit 0.
 Merged in PR #55 (`8b020e9`).
 
-### P4 controlled delivery Slice 3 — G4 evidence map and negative drills (active)
+### P4 controlled delivery Slice 3 — G4 evidence map and negative drills (merged)
 
 1. **Objective and scope.** Owner approved (2026-12-20) the recommended G4
    sequence: **Option B now** (this slice: G4 evidence map + negative drills
@@ -670,6 +670,104 @@ Verified on `4dcb77d`:
   findings** (`CRITICAL 1, HIGH 9, MEDIUM 110, LOW 97, UNKNOWN 10`),
   **0 fixable**; scan JSON SHA-256 `d9e0536c…` (preserved in
   `/mnt/loom-data/loom-lab/wp1scan5`). Decision 1 bar holds unchanged.
+Merged in PR #56 (`286d01c`).
+
+### P4 controlled delivery Slice 4 — `loom deploy` operator CLI (active)
+
+1. **Objective and scope.** Implement **Option A** from the owner-approved
+   (2026-12-20) G4 sequence: thin, strict `loom deploy ...` CLI subcommands
+   (`propose`, `verify`, `authorize`, `execute`, `confirm`, `reconcile`,
+   `status`) over the existing `src/deploy.ts` five-gate state machine and
+   `src/deploy-systemd.ts` target adapter. Zero schema, migration, or
+   `src/deploy*.ts` behavior changes; Option C (app SQLite migrations) remains
+   deferred.
+2. **Environment and upstream.** Baseline `master` at `286d01c` (PR #56);
+   coverage baseline **331 pass / 0 fail / 3794 expect()** (**`96.94%` funcs /
+   `93.65%` lines**; `src/deploy-systemd.ts` `100.00% / 98.68%`,
+   `src/deploy.ts` `98.18% / 95.52%`). No new dependencies.
+3. **Architecture and file manifest.**
+   - `src/cli.ts` — add `deploy` command with strict per-subcommand allowed
+     flags (`parseArgs`, `strict: true`, duplicate rejection), safe deploy error
+     prefixes, and help output:
+     - `loom deploy propose`: builds manifest via `buildDeployManifest` and
+       calls `proposeDeploy` (`--env staging|prod`, `--artifact-dir`,
+       `--target-store`, `--reason deploy|rollback`, optional `--linked-action`,
+       `--why`, `--actor`, `--action`).
+     - `loom deploy verify`: calls `verifyDeploy` (`--action`,
+       `--artifact-dir`, `--actor`, `--evidence`).
+     - `loom deploy authorize`: calls `authorizeDeploy` (`--action`, `--actor`,
+       `--evidence`; human-only enforced by `src/deploy.ts`).
+     - `loom deploy execute`: binds `createSystemdDeployAdapter` to the
+       verified chain's `manifestSha256` (`--action`, `--target-store`,
+       `--target-dir`, `--artifact-root`, `--artifact-dir`, `--service`,
+       `--health-url`, optional `--deadline-ms`) and calls `executeDeploy`
+       under a minimal deny-by-default `RelayPolicy` allowing
+       `fixture:deploy.step` only.
+     - `loom deploy confirm`: calls `confirmDeploy` with
+       `createSystemdDeployAdapter` `inspect` (`--action`, `--target-store`,
+       `--target-dir`, `--artifact-root`, `--service`, `--health-url`,
+       `--actor`, `--evidence`).
+     - `loom deploy reconcile`: calls `reconcileDeploy` (`--action`,
+       `--intent`, `--attempt`, `--outcome applied|unknown|not-applied`,
+       `--actor`, `--evidence`).
+     - `loom deploy status`: read-only (`openExistingDb(dbPath, true)`),
+       accepting `--action` (`getDeployChain`) and/or `--env`
+       (`deriveCurrentDeployHash`).
+   - `tests/deploy-cli.test.ts` *(new)* — end-to-end CLI subprocess tests
+     (`bun src/cli.ts deploy ...`) covering help, strict flag rejection,
+     missing DB refusal, read-only `status`, human-only `authorize`, full
+     propose → verify → authorize → execute (nonexistent unit → `unknown`) →
+     reconcile (`not-applied`) → confirm (rollback opened), and systemd
+     adapter config refusals (symlinked `targetDir`, `https://` `healthUrl`,
+     wrong `targetStore`).
+   - `research/pi/66-p4-g4-evidence-map.md`, `SPEC.md`, `decisions.md` —
+     updated to record Slice 4 completion (G4 closure still awaits explicit
+     owner disposition).
+4. **Test matrix.** Unknown subcommand/flags/duplicate flags rejected; missing
+   DB refused without creating it; `status` read-only by `--action` and
+   `--env`; non-human `authorize` refused; `execute` refuses unverified or
+   wrong-store/wrong-digest artifacts; `execute` against nonexistent unit
+   returns `outcome: "unknown"`, `confirm` refuses before reconcile,
+   `reconcile --outcome not-applied` with `human:` actor settles, and `confirm`
+   opens rollback; `https://` `healthUrl` and symlinked `targetDir` refused;
+   no raw host paths or secret values leaked on failure.
+5. **Security and observability.** Strict `parseArgs` allowlists per
+   subcommand; `openExistingDb` prevents accidental DB creation; `deploy
+   status` opens DB read-only; no shell interpolation; no credential flags;
+   `safeErrors`/`deployErrorPrefixes` allow only known non-sensitive messages
+   to surface (unexpected errors fall back to the generic redacted message).
+   `deploy` relies on existing host-prepared lease, `grants`, human Gate 3
+   (`authorizeDeploy`), and `artifactRoot` / `targetDir` containment rather
+   than adding a redundant flag.
+6. **Blast radius and rollback.** Additive `deploy` branch in `src/cli.ts` +
+   new test file + docs; existing CLI commands and `src/deploy*.ts` untouched.
+   Rollback reverts the PR cleanly.
+7. **Definition of done.** Spec-first commit, red-before-green CLI tests,
+   `bun run fmt && bun run lint`, `bun run check`, `bun test --coverage`
+   (>= `96.94%` funcs / `93.65%` lines), `bun run drill`,
+   `bun tests/evals/p4-deploy-golden.ts`, ungated `p4-staging-deploy.ts`,
+   `bun audit`, `gitleaks` (`dir` + `git`), `git diff --check`, >=5 atomic
+   Conventional Commits.
+
+**Slice 4 implementation record (2026-12-20, `feat/p4-deploy-cli`):**
+implemented in spec-first + red-before-green order: `loom deploy
+<propose|verify|authorize|execute|confirm|reconcile|status>` in `src/cli.ts`
+(`edcd1c0`) and end-to-end subprocess tests in `tests/deploy-cli.test.ts`
+(`3a51b6b`, `f3e25d6`).
+Verified:
+- `bun run fmt && bun run lint` — exit 0 (76 files, Biome).
+- `bun run check` — exit 0 (`tsc --noEmit`).
+- `bun test --coverage` (unsandboxed) — exit 0, **334 pass / 0 fail / 3837
+  expect()** across 24 files (**`96.94%` funcs / `93.65%` lines**;
+  `src/deploy-systemd.ts` `100.00% / 98.68%`, `src/deploy.ts` `98.18% /
+  95.52%`).
+- `bun run drill`, `bun tests/evals/p4-deploy-golden.ts`, ungated
+  `bun tests/evals/p4-staging-deploy.ts` (`skipped: true`), `bun audit` (0
+  vulnerabilities across 14 packages), and `git diff --check` — all exit 0.
+- **PR #57 review fix:** `--deadline-ms` on `loom deploy execute` now adds the
+  supplied positive duration to `Date.now()` (with safe-integer overflow check)
+  instead of passing the raw value as an absolute epoch timestamp; covered in
+  `tests/deploy-cli.test.ts` with `--deadline-ms 30000`.
 
 ### P3 / G3 preparation — draft, awaiting activation
 

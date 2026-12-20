@@ -3,6 +3,20 @@ import { createHash, randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
+import {
+	authorizeDeploy,
+	buildDeployManifest,
+	confirmDeploy,
+	type DeployEnvironment,
+	type DeployReason,
+	deriveCurrentDeployHash,
+	executeDeploy,
+	getDeployChain,
+	proposeDeploy,
+	reconcileDeploy,
+	verifyDeploy,
+} from "./deploy.ts";
+import { createSystemdDeployAdapter } from "./deploy-systemd.ts";
 import { checkFrameworkInstallation } from "./framework.ts";
 import {
 	createHttpsGatewayTransport,
@@ -138,6 +152,17 @@ async function main(): Promise<void> {
 				prompt: { type: "string" },
 				intent: { type: "string" },
 				outcome: { type: "string" },
+				action: { type: "string" },
+				env: { type: "string" },
+				"artifact-dir": { type: "string" },
+				"artifact-root": { type: "string" },
+				"target-store": { type: "string" },
+				"target-dir": { type: "string" },
+				service: { type: "string" },
+				"health-url": { type: "string" },
+				"linked-action": { type: "string" },
+				why: { type: "string" },
+				attempt: { type: "string" },
 			},
 		});
 	} catch {
@@ -159,9 +184,14 @@ async function main(): Promise<void> {
 			"memory",
 			"task",
 			"gateway",
+			"deploy",
 		].includes(cmd) ||
 		positionals.length >
-			(cmd === "kill" || cmd === "memory" || cmd === "task" || cmd === "gateway"
+			(cmd === "kill" ||
+			cmd === "memory" ||
+			cmd === "task" ||
+			cmd === "gateway" ||
+			cmd === "deploy"
 				? 2
 				: 1)
 	)
@@ -205,6 +235,22 @@ async function main(): Promise<void> {
 		gatewayOperation !== "cancel"
 	)
 		throw new CliError("gateway requires check, call, reconcile or cancel");
+	const deployOperation = positionals[1];
+	if (
+		cmd === "deploy" &&
+		![
+			"propose",
+			"verify",
+			"authorize",
+			"execute",
+			"confirm",
+			"reconcile",
+			"status",
+		].includes(deployOperation ?? "")
+	)
+		throw new CliError(
+			"deploy requires propose, verify, authorize, execute, confirm, reconcile or status",
+		);
 	const allowed: Record<string, readonly string[]> = {
 		help: ["help", "json"],
 		init: [
@@ -321,6 +367,59 @@ async function main(): Promise<void> {
 								"json",
 							],
 		"check-framework": ["framework-root", "skills-root", "json"],
+		deploy:
+			deployOperation === "status"
+				? ["db", "action", "env", "json"]
+				: [
+						"db",
+						"run",
+						"thread",
+						"workspace",
+						"owner",
+						"epoch",
+						"action",
+						"json",
+						...(deployOperation === "propose"
+							? [
+									"env",
+									"artifact-dir",
+									"target-store",
+									"reason",
+									"linked-action",
+									"why",
+									"actor",
+								]
+							: []),
+						...(deployOperation === "verify"
+							? ["artifact-dir", "actor", "evidence"]
+							: []),
+						...(deployOperation === "authorize" ? ["actor", "evidence"] : []),
+						...(deployOperation === "execute"
+							? [
+									"target-store",
+									"target-dir",
+									"artifact-root",
+									"artifact-dir",
+									"service",
+									"health-url",
+									"deadline-ms",
+								]
+							: []),
+						...(deployOperation === "confirm"
+							? [
+									"target-store",
+									"target-dir",
+									"artifact-root",
+									"service",
+									"health-url",
+									"actor",
+									"evidence",
+								]
+							: []),
+						...(deployOperation === "reconcile"
+							? ["intent", "attempt", "outcome", "actor", "evidence"]
+							: []),
+					],
 		kill: [
 			"db",
 			"scope",
@@ -393,10 +492,11 @@ async function main(): Promise<void> {
 					"memory",
 					"task",
 					"gateway",
+					"deploy",
 				],
 				syntheticOnly: true,
 			},
-			"usage: loom <init|record|status|check-framework|kill|audit|recover|memory|task|gateway> [--json]\ninit/record require --db --run --thread --workspace --owner --epoch and a host-prepared live lease.\ninit: --runbook NAME --goal TEXT --skills-root PATH [--framework-root PATH] [--scale small|standard|greenfield|e2e]\nrecord: --phase NAME --status running|committed|failed|interrupted --resume POINT [--evidence REF ...]\nstatus: --db PATH --run ID (read-only); audit: --db PATH (read-only unresolved-domain audit); check-framework: --skills-root PATH [--framework-root PATH]\nkill <status|plan-reset|engage|reset>: --db PATH --scope global|run:ID\nengage/reset require --synthetic --actor human:ID --reason TEXT --evidence REF; reset also --snapshot HASH --cleanup-evidence REF\nrecover: --db PATH --domain ID --cgroup-parent PATH [--controller-gone] (stop-only direct-domain recovery; supervisor-attested)\ntask <create|claim|complete|list>: --db PATH [--run ID --thread ID --workspace WS --owner OWNER --epoch N] [--task ID --kind KIND --role planner|developer|reviewer|worker --depends-on ID ... | --task ID --max-parallel N [--actor A] | --task ID --evidence REF [--actor A] | (list: --run ID)]\nmemory <write|retrieve|approve|quarantine|de-flag|consolidate|blast-radius|promote>: --db PATH --run ID --thread ID --workspace WS --owner OWNER --epoch N --scope SCOPE [--record ID --classification fact|instruction-bearing --body TEXT --evidence REF | --max-records N --max-bytes N | --record ID --approval-action ID --evidence REF | --record ID --from-record ID --into-record ID --body TEXT --evidence REF]\ngateway check: --db PATH --run ID --thread ID --workspace WS --owner OWNER --epoch N --estimate N [--inflight N] (read-only reserve check)\ngateway call: --db PATH --run ID --thread ID --workspace WS --owner OWNER --epoch N --actor human:ID [--prompt TEXT] (one bounded ADR-033 fixture call; key from supervisor env/env-file, ledger DB created if absent; denied while unresolved gateway intents exist for the run)\ngateway reconcile: --db PATH --intent ID --outcome applied|unknown --actor human:ID --evidence REF (trusted human reconciliation of the latest dispatch attempt; not-applied is host-API only)\ngateway cancel: --db PATH --run ID --thread ID --workspace WS --owner OWNER --epoch N --intent ID --actor human:ID --evidence REF (trusted human abandonment of an unresolved gateway intent without replay)",
+			"usage: loom <init|record|status|check-framework|kill|audit|recover|memory|task|gateway|deploy> [--json]\ninit/record require --db --run --thread --workspace --owner --epoch and a host-prepared live lease.\ninit: --runbook NAME --goal TEXT --skills-root PATH [--framework-root PATH] [--scale small|standard|greenfield|e2e]\nrecord: --phase NAME --status running|committed|failed|interrupted --resume POINT [--evidence REF ...]\nstatus: --db PATH --run ID (read-only); audit: --db PATH (read-only unresolved-domain audit); check-framework: --skills-root PATH [--framework-root PATH]\nkill <status|plan-reset|engage|reset>: --db PATH --scope global|run:ID\nengage/reset require --synthetic --actor human:ID --reason TEXT --evidence REF; reset also --snapshot HASH --cleanup-evidence REF\nrecover: --db PATH --domain ID --cgroup-parent PATH [--controller-gone] (stop-only direct-domain recovery; supervisor-attested)\ntask <create|claim|complete|list>: --db PATH [--run ID --thread ID --workspace WS --owner OWNER --epoch N] [--task ID --kind KIND --role planner|developer|reviewer|worker --depends-on ID ... | --task ID --max-parallel N [--actor A] | --task ID --evidence REF [--actor A] | (list: --run ID)]\nmemory <write|retrieve|approve|quarantine|de-flag|consolidate|blast-radius|promote>: --db PATH --run ID --thread ID --workspace WS --owner OWNER --epoch N --scope SCOPE [--record ID --classification fact|instruction-bearing --body TEXT --evidence REF | --max-records N --max-bytes N | --record ID --approval-action ID --evidence REF | --record ID --from-record ID --into-record ID --body TEXT --evidence REF]\ngateway check: --db PATH --run ID --thread ID --workspace WS --owner OWNER --epoch N --estimate N [--inflight N] (read-only reserve check)\ngateway call: --db PATH --run ID --thread ID --workspace WS --owner OWNER --epoch N --actor human:ID [--prompt TEXT] (one bounded ADR-033 fixture call; key from supervisor env/env-file, ledger DB created if absent; denied while unresolved gateway intents exist for the run)\ngateway reconcile: --db PATH --intent ID --outcome applied|unknown --actor human:ID --evidence REF (trusted human reconciliation of the latest dispatch attempt; not-applied is host-API only)\ngateway cancel: --db PATH --run ID --thread ID --workspace WS --owner OWNER --epoch N --intent ID --actor human:ID --evidence REF (trusted human abandonment of an unresolved gateway intent without replay)\ndeploy <propose|verify|authorize|execute|confirm|reconcile|status>: --db PATH (status is read-only with --action ID and/or --env staging|prod; gates require --run --thread --workspace --owner --epoch --action ID; execute/confirm require --target-store --target-dir --artifact-root --service --health-url)",
 		);
 		return;
 	}
@@ -937,6 +1037,202 @@ async function main(): Promise<void> {
 		}
 		return;
 	}
+	if (cmd === "deploy") {
+		if (deployOperation === "status") {
+			const actionId = values.action;
+			const envRaw = values.env;
+			if (!actionId && !envRaw)
+				throw new CliError("deploy status requires --action and/or --env");
+			if (envRaw && envRaw !== "staging" && envRaw !== "prod")
+				throw new CliError("--env must be staging or prod");
+			const db = openExistingDb(dbPath, true);
+			try {
+				const chain = actionId ? getDeployChain(db, actionId) : null;
+				if (actionId && !chain) throw new CliError("Deploy chain not found");
+				const currentManifestSha256 = envRaw
+					? deriveCurrentDeployHash(db, envRaw as DeployEnvironment)
+					: null;
+				emit(
+					{ chain, currentManifestSha256 },
+					chain
+						? `Deploy ${label(chain.actionId)}: ${chain.environment} ${chain.manifestSha256.slice(0, 12)}`
+						: `Deploy ${envRaw}: current ${currentManifestSha256 ? currentManifestSha256.slice(0, 12) : "none"}`,
+				);
+			} finally {
+				db.close();
+			}
+			return;
+		}
+		const ctx = context();
+		const actionId = required("action");
+		const oneEvidence = (): string => {
+			const refs = values.evidence ?? [];
+			if (refs.length !== 1 || !refs[0])
+				throw new CliError("Provide exactly one --evidence reference");
+			return refs[0];
+		};
+		const db = openExistingDb(dbPath);
+		try {
+			if (deployOperation === "propose") {
+				const envRaw = required("env");
+				if (envRaw !== "staging" && envRaw !== "prod")
+					throw new CliError("--env must be staging or prod");
+				const reasonRaw = required("reason");
+				if (reasonRaw !== "deploy" && reasonRaw !== "rollback")
+					throw new CliError("--reason must be deploy or rollback");
+				const manifest = buildDeployManifest(required("artifact-dir"));
+				const linkedActionId = values["linked-action"];
+				const chain = proposeDeploy(db, ctx, {
+					actionId,
+					environment: envRaw as DeployEnvironment,
+					manifest,
+					targetStore: required("target-store"),
+					reason: reasonRaw as DeployReason,
+					...(linkedActionId ? { linkedActionId } : {}),
+					why: required("why"),
+					actor: required("actor"),
+				});
+				emit(
+					chain,
+					`Deploy proposed ${label(chain.actionId)}: ${chain.environment} ${chain.manifestSha256.slice(0, 12)}`,
+				);
+			} else if (deployOperation === "verify") {
+				const chain = verifyDeploy(db, ctx, {
+					actionId,
+					actor: required("actor"),
+					artifactDir: required("artifact-dir"),
+					evidenceRef: oneEvidence(),
+				});
+				emit(
+					chain,
+					`Deploy verified ${label(chain.actionId)}: ${chain.manifestSha256.slice(0, 12)}`,
+				);
+			} else if (deployOperation === "authorize") {
+				const chain = authorizeDeploy(db, ctx, {
+					actionId,
+					actor: required("actor"),
+					evidenceRef: oneEvidence(),
+				});
+				emit(
+					chain,
+					`Deploy authorized ${label(chain.actionId)}: ${chain.environment}`,
+				);
+			} else if (deployOperation === "reconcile") {
+				const outcome = required("outcome");
+				if (
+					outcome !== "applied" &&
+					outcome !== "unknown" &&
+					outcome !== "not-applied"
+				)
+					throw new CliError(
+						"--outcome must be applied, unknown or not-applied",
+					);
+				const result = reconcileDeploy(db, ctx, {
+					actionId,
+					intentId: required("intent"),
+					attemptId: required("attempt"),
+					outcome,
+					actor: required("actor"),
+					evidenceRef: oneEvidence(),
+				});
+				emit(
+					result,
+					`Deploy reconciled ${label(result.intentId)}: ${result.state}`,
+				);
+			} else if (deployOperation === "execute") {
+				const chain = getDeployChain(db, actionId);
+				if (!chain) throw new CliError("Deploy chain not found");
+				const targetStore = required("target-store");
+				if (targetStore !== chain.targetStore)
+					throw new CliError("Target store does not match deploy chain");
+				const artifactDir = required("artifact-dir");
+				const manifest = buildDeployManifest(artifactDir);
+				if (manifest.manifestSha256 !== chain.manifestSha256)
+					throw new CliError("Artifact digest does not match deploy chain");
+				const adapter = createSystemdDeployAdapter({
+					targetStore,
+					targetDir: required("target-dir"),
+					artifactRoot: required("artifact-root"),
+					serviceName: required("service"),
+					healthUrl: required("health-url"),
+					resolveArtifactDir: (hash) => {
+						if (hash !== chain.manifestSha256)
+							throw new CliError("Artifact digest does not match deploy chain");
+						return artifactDir;
+					},
+				});
+				const deadlineRaw = values["deadline-ms"];
+				let deadlineMs = Date.now() + 60_000;
+				if (deadlineRaw !== undefined) {
+					const durationMs = Number(deadlineRaw);
+					if (
+						!/^[1-9]\d*$/.test(deadlineRaw) ||
+						!Number.isSafeInteger(durationMs)
+					)
+						throw new CliError(
+							"--deadline-ms requires a positive integer duration in ms",
+						);
+					deadlineMs = Date.now() + durationMs;
+					if (!Number.isSafeInteger(deadlineMs))
+						throw new CliError("--deadline-ms duration overflows safe integer");
+				}
+				const policy: RelayPolicy = {
+					defaultEffect: "deny",
+					rules: [
+						{
+							scope: "global",
+							tool: "fixture:deploy.step",
+							pattern: "*",
+							effect: "allow",
+						},
+					],
+					deadlineMs,
+					authority: { kind: "root" },
+				};
+				const result = await executeDeploy(
+					db,
+					ctx,
+					{ actionId },
+					adapter,
+					policy,
+				);
+				emit(result, `Deploy execute ${label(actionId)}: ${result.state}`);
+			} else {
+				const chain = getDeployChain(db, actionId);
+				if (!chain) throw new CliError("Deploy chain not found");
+				const targetStore = required("target-store");
+				if (targetStore !== chain.targetStore)
+					throw new CliError("Target store does not match deploy chain");
+				const adapter = createSystemdDeployAdapter({
+					targetStore,
+					targetDir: required("target-dir"),
+					artifactRoot: required("artifact-root"),
+					serviceName: required("service"),
+					healthUrl: required("health-url"),
+					resolveArtifactDir: () => {
+						throw new Error("Not used during confirm");
+					},
+				});
+				const result = await confirmDeploy(
+					db,
+					ctx,
+					{
+						actionId,
+						actor: required("actor"),
+						evidenceRef: oneEvidence(),
+					},
+					adapter,
+				);
+				emit(
+					result,
+					`Deploy confirm ${label(actionId)}: confirmed=${result.confirmed} rollbackOpened=${result.rollbackOpened} escalated=${result.escalated}`,
+				);
+			}
+		} finally {
+			db.close();
+		}
+		return;
+	}
 	if (cmd === "kill") {
 		const scope = required("scope");
 		if (scope !== "global" && !/^run:\S+$/.test(scope))
@@ -1133,6 +1429,25 @@ const memoryErrorPrefixes = [
 	"Gateway allowance expired",
 	"Gateway lease denied",
 	"Conflicting terminal observation",
+	"Deploy ",
+	"Gate ",
+	"Target ",
+	"Health URL",
+	"Invalid targetStore",
+	"Invalid systemd",
+	"Invalid deploy",
+	"Invalid artifact",
+	"Source artifact",
+	"Existing release",
+	"Rollback ",
+	"Trusted human",
+	"Outbox intent",
+	"targetDir",
+	"artifactRoot",
+	"artifactDir",
+	"releasesDir",
+	"releaseDir",
+	"Systemd adapter",
 ];
 
 try {

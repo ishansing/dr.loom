@@ -3802,9 +3802,12 @@ user-service staging adapter merged in PR #55 (`8b020e9`).
    (`research/pi/66-p4-g4-evidence-map.md`) plus double-failed rollback
    escalation and restart-failure reconciliation drills on
    `createSystemdDeployAdapter` (live VM verified).
-2. **Option A (active, `feat/p4-deploy-cli`):** separate PR for the thin
-   `loom deploy ...` operator CLI over `src/deploy.ts` and
-   `src/deploy-systemd.ts` (zero schema or adapter behavior changes).
+2. **Option A (merged in PR #57, `109ad41`):** thin `loom deploy ...`
+   operator CLI over `src/deploy.ts` and `src/deploy-systemd.ts` (zero schema
+   or adapter behavior changes). Live active-unit staging VM CLI rehearsal
+   (R-002) passed on `109ad41` (`0c37b5372199…`, unit `active`, HTTP 200).
+   G4 closure awaits explicit owner disposition following AI review draft
+   `G4-20261220-01-AI-01` (`research/reviews/2026-12-20-p4-g4-gate-109ad41.md`).
 3. **Option C (deferred):** G4 is scoped to **bundle-only** swaps for the first
    supported target profile; real app SQLite migration/backup-restore adapters
    remain deferred until a target profile ships app schema migrations.

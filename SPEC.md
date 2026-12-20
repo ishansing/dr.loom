@@ -275,7 +275,7 @@ high-risk taxonomy and audit retention (`research/phase-1/06-r11-audit-vocabular
 
 ## Active phase specification
 
-### P4 controlled delivery activation — T-18 / R-19 (active, Slice 1 test-target first)
+### P4 controlled delivery activation — T-18 / R-19 (merged, Slice 1 test-target first)
 
 1. **Objective and scope.** Implement [R-19's five deployment gates](research/phase-2/13-r19-deploy.md)
    (`propose` → `verify` → `authorize` → `execute` → `confirm`) and
@@ -672,7 +672,7 @@ Verified on `4dcb77d`:
   `/mnt/loom-data/loom-lab/wp1scan5`). Decision 1 bar holds unchanged.
 Merged in PR #56 (`286d01c`).
 
-### P4 controlled delivery Slice 4 — `loom deploy` operator CLI (active)
+### P4 controlled delivery Slice 4 — `loom deploy` operator CLI (merged)
 
 1. **Objective and scope.** Implement **Option A** from the owner-approved
    (2026-12-20) G4 sequence: thin, strict `loom deploy ...` CLI subcommands
@@ -768,6 +768,18 @@ Verified:
   supplied positive duration to `Date.now()` (with safe-integer overflow check)
   instead of passing the raw value as an absolute epoch timestamp; covered in
   `tests/deploy-cli.test.ts` with `--deadline-ms 30000`.
+- `gitleaks` `8.30.1` (`dir` `7.60 MB`, `git` `389 commits` on `109ad41`) —
+  exit 0, no leaks found.
+- **R-002 live staging VM CLI rehearsal (2026-12-20, `109ad41` source, pinned
+  Bun `1.4.4`, temporary user unit `loom-stage-r002.service`, `Linger=yes`,
+  real data-disk target dir, loopback `http://` health URL, cleaned up via
+  `trap EXIT`):** `loom deploy propose → verify → authorize → execute
+  (--deadline-ms 30000) → confirm → status --env staging` — all exit 0:
+  `execute` `state: "applied"` (`trace:systemd:loom-stage-r002.service:0c37b5372199`),
+  `confirm` `confirmed: true` (`observedManifestSha256: 0c37b5372199…`, gates
+  1–5 passed), `status` `currentManifestSha256: 0c37b5372199…`, unit `active`,
+  health `cli-v1-ok` (HTTP 200).
+Merged in PR #57 (`109ad41`).
 
 ### P3 / G3 preparation — draft, awaiting activation
 

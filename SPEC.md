@@ -655,10 +655,14 @@ Verified on `4dcb77d`:
   with usage error (exit 1).
 - `bun audit` — exit 0 (0 vulnerabilities across 14 packages).
 - `git diff --check` — exit 0.
-- **Blocked on staging VM availability:** SSH timed out at `2026-12-20T05:08Z`
-  (two attempts); live VM execution of `--double-fail` and `--restart-fail`
-  remains pending VM power-on. Trivy DB `caf653d5…` expires
-  `2026-12-20T13:11:26Z`.
+- **Live staging VM negative drills (2026-12-20, `4dcb77d` source, pinned Bun
+  `1.4.4`, temporary user unit `loom-stage-s3.service`, real data-disk target
+  dir, loopback `http://` health URL, cleaned up via `trap EXIT`):**
+  - `--double-fail` — exit 0:
+    `{"outcome":"p4-staging-double-fail-verified","escalated":true,"siblingFenced":true}`
+  - `--restart-fail` (`loom-stage-missing-s3.service`) — exit 0:
+    `{"outcome":"p4-staging-restart-fail-verified","reconciled":"not-applied","rollbackOpened":true}`
+- Trivy DB `caf653d5…` remains valid until `2026-12-20T13:11:26Z`.
 
 ### P3 / G3 preparation — draft, awaiting activation
 

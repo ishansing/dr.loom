@@ -430,7 +430,7 @@ Verification results:
   on `3751a47`), `git diff --check` exit 0.
 Merged in PR #54 (`42a838d`).
 
-### P4 controlled delivery Slice 2 — systemd user-service staging adapter (active)
+### P4 controlled delivery Slice 2 — systemd user-service staging adapter (merged)
 
 1. **Objective and scope.** Implement the owner-selected (2026-12-19) first
    real staging target: a narrow host-side `DeployTargetAdapter` using a
@@ -580,6 +580,62 @@ Verified on `bf0e524`:
   — above `96.72% / 93.29%` baseline; `src/deploy-systemd.ts` **`100.00% /
   98.68%`**), `bun run drill`, `p4-deploy-golden.ts`, ungated
   `p4-staging-deploy.ts` (`skipped: true`), and `git diff --check` exit 0.
+Merged in PR #55 (`8b020e9`).
+
+### P4 controlled delivery Slice 3 — G4 evidence map and negative drills (active)
+
+1. **Objective and scope.** Owner approved (2026-12-20) the recommended G4
+   sequence: **Option B now** (this slice: G4 evidence map + negative drills
+   on `createSystemdDeployAdapter`), **Option A next** (separate PR for the
+   thin `loom deploy ...` operator CLI), and **Option C deferred** (G4 scoped
+   to bundle-only swaps for the first supported target profile; real app SQLite
+   migrations/backup-restore deferred until a target requires them).
+   Zero `src/` changes in this slice.
+2. **Environment and upstream.** Baseline `master` at `8b020e9` (PR #55);
+   coverage baseline **330 pass / 0 fail / 3775 expect()** (**`96.94%` funcs /
+   `93.65%` lines**; `src/deploy-systemd.ts` `100.00% / 98.68%`). No new
+   dependencies. **Blocker observed 2026-12-20T05:08Z:** staging VM SSH timed
+   out (likely powered off); live VM execution of the new negative drills
+   remains pending VM power-on. Trivy DB `caf653d5…` remains valid until
+   `2026-12-20T13:11:26Z`.
+3. **Architecture and file manifest.**
+   - `tests/deploy-systemd.test.ts` — add portable tests proving the two G4
+     negative drills against the real `createSystemdDeployAdapter`:
+     (a) **double-failed rollback escalation** (`v1` → unhealthy `v2` →
+     unhealthy rollback → `escalated: true`, `needs-human`, sibling rollback
+     retry refused at dispatch), and (b) **restart-failure reconciliation**
+     (`restart` exit 1 → `outcome: "unknown"` → `reconcileDeploy` as
+     `not-applied` / `applied` → clean settlement & recovery to healthy `v1`).
+   - `tests/evals/p4-staging-deploy.ts` — add opt-in `--double-fail` and
+     `--restart-fail` lab-gated drill modes (skips cleanly without
+     `LOOM_LAB_STAGING=1` + `LOOM_LAB_STAGING_{DIR,SERVICE,HEALTH_URL}`).
+   - `research/pi/66-p4-g4-evidence-map.md` *(new)* — maps every G4 exit
+     criterion and P4 ordered-work item to exact commits, tests, live VM
+     evidence, and honest open gaps (no G4 closure claimed before owner
+     disposition and pending live VM negative-drill run).
+   - `SPEC.md`, `decisions.md` — Slice 3 activation, disposition, and
+     verification record.
+4. **Test matrix.** Portable: double-failed rollback escalation + sibling
+   retry refusal on `createSystemdDeployAdapter`; restart failure returning
+   `unknown` → `reconcileDeploy("not-applied")` → `confirmDeploy` failure
+   settlement + clean retry to healthy `v1`; ungated `p4-staging-deploy.ts`
+   default + new modes skip cleanly. Lab-gated VM: run `--double-fail` and
+   `--restart-fail` (with a temporary failing unit override cleaned up via
+   `trap EXIT`) once the staging VM is reachable.
+5. **Security and observability.** No internal IPs, hostnames, usernames,
+   credentials, or secrets in code, docs, or commits; loopback `http://` only;
+   temporary VM units/dirs cleaned up via `trap EXIT`; no weakening of human
+   authorization or escalation fences.
+6. **Blast radius and rollback.** Additive tests, eval flags, and docs only;
+   zero runtime, schema, or CLI changes. Rollback reverts the PR cleanly.
+7. **Definition of done.** Spec-first commit, red-before-green test/eval
+   addition, `bun run fmt && bun run lint`, `bun run check`,
+   `bun test --coverage` (>= `96.94%` funcs / `93.65%` lines), `bun run drill`,
+   `bun tests/evals/p4-deploy-golden.ts`, ungated `p4-staging-deploy.ts`
+   (all modes skip cleanly), `bun audit`, `gitleaks` (`dir` + `git`),
+   `git diff --check`, >=5 atomic Conventional Commits. Live VM execution of
+   `--double-fail` / `--restart-fail` remains required before claiming
+   real-target completion of those two drills for G4 closure.
 
 ### P3 / G3 preparation — draft, awaiting activation
 

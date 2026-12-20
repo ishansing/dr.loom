@@ -3787,7 +3787,19 @@ no deployment or kill reset is authorized.
 ## [ADR-035] - 2026-12-19 (P4 controlled delivery Slice 1 — T-18 / R-19)
 
 **Status:** Slice 1 merged in PR #54 (`42a838d`); Slice 2 systemd
-user-service staging adapter selected (2026-12-19, no CLI subcommands yet).
+user-service staging adapter merged in PR #55 (`8b020e9`).
+
+**Slice 3 disposition (owner-approved 2026-12-20):** follow recommended order
+**Option B → Option A**, defer **Option C**:
+1. **Option B (active, `feat/p4-g4-drills`):** G4 evidence map
+   (`research/pi/66-p4-g4-evidence-map.md`) plus double-failed rollback
+   escalation and restart-failure reconciliation drills on
+   `createSystemdDeployAdapter`.
+2. **Option A (queued next):** separate PR for the thin `loom deploy ...`
+   operator CLI.
+3. **Option C (deferred):** G4 is scoped to **bundle-only** swaps for the first
+   supported target profile; real app SQLite migration/backup-restore adapters
+   remain deferred until a target profile ships app schema migrations.
 
 **Context & Problem Statement:** With P4 entry-gate items closed/dispositioned
 (PR #53, `81f9eb3`), T-18 requires R-19's five deployment gates, immutable

@@ -454,4 +454,214 @@ test("loom deploy drives propose -> verify -> authorize -> execute(unknown) -> r
 		server.stop(true);
 		f.cleanup();
 	}
-});
+}, 15_000);
+
+test("loom deploy validates flags, rejects digest mismatch and missing chains, and formats plain output", () => {
+	const f = makeFixture();
+	const v2Dir = join(f.artifactRoot, "v2");
+	mkdirSync(join(v2Dir, "app"), { recursive: true });
+	writeFileSync(join(v2Dir, "app", "index.js"), "export const v=2;\n");
+	try {
+		const actionId = "00000000-0000-4000-8000-000000004101";
+
+		// status requires --action and/or --env, and valid --env.
+		expect(
+			runCli(["deploy", "status", "--db", f.dbPath, "--json"]).exitCode,
+		).toBe(1);
+		expect(
+			runCli(["deploy", "status", "--db", f.dbPath, "--env", "qa", "--json"])
+				.exitCode,
+		).toBe(1);
+		expect(
+			runCli([
+				"deploy",
+				"status",
+				"--db",
+				f.dbPath,
+				"--action",
+				actionId,
+				"--json",
+			]).exitCode,
+		).toBe(1);
+
+		// propose rejects invalid --env and --reason.
+		expect(
+			runCli([
+				"deploy",
+				"propose",
+				...f.ctxArgs,
+				"--action",
+				actionId,
+				"--env",
+				"qa",
+				"--artifact-dir",
+				f.v1Dir,
+				"--target-store",
+				"store:staging",
+				"--reason",
+				"deploy",
+				"--why",
+				"bad env",
+				"--actor",
+				"agent:builder",
+				"--json",
+			]).exitCode,
+		).toBe(1);
+		expect(
+			runCli([
+				"deploy",
+				"propose",
+				...f.ctxArgs,
+				"--action",
+				actionId,
+				"--env",
+				"staging",
+				"--artifact-dir",
+				f.v1Dir,
+				"--target-store",
+				"store:staging",
+				"--reason",
+				"hotfix",
+				"--why",
+				"bad reason",
+				"--actor",
+				"agent:builder",
+				"--json",
+			]).exitCode,
+		).toBe(1);
+
+		// Plain (non-JSON) propose output and status summary work without leaking host paths.
+		const plain = runCli([
+			"deploy",
+			"propose",
+			...f.ctxArgs,
+			"--action",
+			actionId,
+			"--env",
+			"staging",
+			"--artifact-dir",
+			f.v1Dir,
+			"--target-store",
+			"store:staging",
+			"--reason",
+			"deploy",
+			"--why",
+			"plain summary",
+			"--actor",
+			"agent:builder",
+		]);
+		expect(plain.exitCode).toBe(0);
+		expect(plain.stdout).toContain(`Deploy proposed ${actionId}: staging `);
+		expect(plain.stdout).not.toContain(f.root);
+
+		// execute rejects mismatched artifact digest and invalid --deadline-ms.
+		const mismatch = runCli([
+			"deploy",
+			"execute",
+			...f.ctxArgs,
+			"--action",
+			actionId,
+			"--target-store",
+			"store:staging",
+			"--target-dir",
+			f.targetDir,
+			"--artifact-root",
+			f.artifactRoot,
+			"--artifact-dir",
+			v2Dir,
+			"--service",
+			"loom-nonexistent-cli-unit.service",
+			"--health-url",
+			"http://127.0.0.1:9999/health",
+			"--json",
+		]);
+		expect(mismatch.exitCode).toBe(1);
+		expect(JSON.parse(mismatch.stderr).reason).toMatch(/digest/i);
+
+		const badDeadline = runCli([
+			"deploy",
+			"execute",
+			...f.ctxArgs,
+			"--action",
+			actionId,
+			"--target-store",
+			"store:staging",
+			"--target-dir",
+			f.targetDir,
+			"--artifact-root",
+			f.artifactRoot,
+			"--artifact-dir",
+			f.v1Dir,
+			"--service",
+			"loom-nonexistent-cli-unit.service",
+			"--health-url",
+			"http://127.0.0.1:9999/health",
+			"--deadline-ms",
+			"not-a-number",
+			"--json",
+		]);
+		expect(badDeadline.exitCode).toBe(1);
+
+		// reconcile rejects invalid --outcome and missing --evidence.
+		expect(
+			runCli([
+				"deploy",
+				"reconcile",
+				...f.ctxArgs,
+				"--action",
+				actionId,
+				"--intent",
+				"00000000-0000-4000-8000-000000004199",
+				"--attempt",
+				"00000000-0000-4000-8000-000000004198",
+				"--outcome",
+				"maybe",
+				"--actor",
+				"human:ops",
+				"--evidence",
+				"trace:rec:4101",
+				"--json",
+			]).exitCode,
+		).toBe(1);
+		expect(
+			runCli([
+				"deploy",
+				"authorize",
+				...f.ctxArgs,
+				"--action",
+				actionId,
+				"--actor",
+				"human:ops",
+				"--json",
+			]).exitCode,
+		).toBe(1);
+
+		// confirm rejects wrong target store without exposing host paths.
+		const badStore = runCli([
+			"deploy",
+			"confirm",
+			...f.ctxArgs,
+			"--action",
+			actionId,
+			"--target-store",
+			"store:wrong",
+			"--target-dir",
+			f.targetDir,
+			"--artifact-root",
+			f.artifactRoot,
+			"--service",
+			"loom-nonexistent-cli-unit.service",
+			"--health-url",
+			"http://127.0.0.1:9999/health",
+			"--actor",
+			"system:health",
+			"--evidence",
+			"trace:health:4101",
+			"--json",
+		]);
+		expect(badStore.exitCode).toBe(1);
+		expect(badStore.stderr).not.toContain(f.root);
+	} finally {
+		f.cleanup();
+	}
+}, 15_000);

@@ -749,6 +749,22 @@ Merged in PR #56 (`286d01c`).
    `bun audit`, `gitleaks` (`dir` + `git`), `git diff --check`, >=5 atomic
    Conventional Commits.
 
+**Slice 4 implementation record (2026-12-20, `feat/p4-deploy-cli`):**
+implemented in spec-first + red-before-green order: `loom deploy
+<propose|verify|authorize|execute|confirm|reconcile|status>` in `src/cli.ts`
+(`edcd1c0`) and end-to-end subprocess tests in `tests/deploy-cli.test.ts`
+(`3a51b6b`, `f3e25d6`).
+Verified:
+- `bun run fmt && bun run lint` — exit 0 (76 files, Biome).
+- `bun run check` — exit 0 (`tsc --noEmit`).
+- `bun test --coverage` (unsandboxed) — exit 0, **334 pass / 0 fail / 3837
+  expect()** across 24 files (**`96.94%` funcs / `93.65%` lines**;
+  `src/deploy-systemd.ts` `100.00% / 98.68%`, `src/deploy.ts` `98.18% /
+  95.52%`).
+- `bun run drill`, `bun tests/evals/p4-deploy-golden.ts`, ungated
+  `bun tests/evals/p4-staging-deploy.ts` (`skipped: true`), `bun audit` (0
+  vulnerabilities across 14 packages), and `git diff --check` — all exit 0.
+
 ### P3 / G3 preparation — draft, awaiting activation
 
 1. **Objective and scope.** PR #8 merged at

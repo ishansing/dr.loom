@@ -3,8 +3,8 @@
 Prepared **2026-12-20** on `feat/p4-g4-drills` (based on `master` `8b020e9`
 after PR #55 merged). This map links every G4 exit criterion and P4 ordered-work
 item ([ROADMAP.md](../../ROADMAP.md#L632-L656)) to exact evidence and open
-gaps. It claims **no G4 closure**: G4 exit requires owner disposition and the
-follow-on `loom deploy ...` operator CLI (Option A).
+gaps. It claims **no G4 closure**: G4 exit requires explicit owner disposition
+(and any production-like pilot requires separate owner authorization).
 
 ## Owner scope dispositions (2026-12-20)
 
@@ -37,6 +37,6 @@ follow-on `loom deploy ...` operator CLI (Option A).
 
 ## Open items before G4 closure
 
-1. **Operator CLI (`loom deploy ...`, Option A):** queued as the next slice/PR so operators drive all five gates and reconciliation without test scripts.
+1. **Operator CLI (`loom deploy ...`, Option A):** implemented on `feat/p4-deploy-cli` (`src/cli.ts`, `tests/deploy-cli.test.ts`; pending merge to `master`).
 2. **Trivy DB freshness:** DB `0f2f1ad7…` (`227` findings, `0` fixable against rootfs `0cdf75fb…`, `NextUpdate 2026-12-21T01:19:43Z`; supersedes `caf653d5…`).
-3. **Separate owner decision for production-like pilot / G4 closure:** roadmap approval and staging passes do not authorize production deployment.
+3. **Separate owner decision for production-like pilot / G4 closure:** roadmap approval, CLI merge, and staging passes do not authorize production deployment.

@@ -637,6 +637,29 @@ Merged in PR #55 (`8b020e9`).
    `--double-fail` / `--restart-fail` remains required before claiming
    real-target completion of those two drills for G4 closure.
 
+**Slice 3 implementation record (2026-12-20, `feat/p4-g4-drills`,
+`df1dbb5`..`4dcb77d`):** added portable G4 negative-drill tests in
+`tests/deploy-systemd.test.ts` (`cdd5cdf`), opt-in `--double-fail` and
+`--restart-fail` lab-gated modes in `tests/evals/p4-staging-deploy.ts`
+(`4dcb77d`), and `research/pi/66-p4-g4-evidence-map.md`. Zero `src/` changes.
+Verified on `4dcb77d`:
+- `bun run fmt && bun run lint` — exit 0 (75 files, Biome).
+- `bun run check` — exit 0 (`tsc --noEmit`).
+- `bun test --coverage` (unsandboxed) — exit 0, **331 pass / 0 fail / 3794
+  expect()** across 23 files (**`96.94%` funcs / `93.65%` lines**;
+  `src/deploy-systemd.ts` `100.00% / 98.68%`, `src/deploy.ts` `98.18% /
+  95.52%`).
+- `bun run drill` and `bun tests/evals/p4-deploy-golden.ts` — exit 0.
+- `bun tests/evals/p4-staging-deploy.ts` (default, `--double-fail`,
+  `--restart-fail`, ungated) — exit 0 (all skip cleanly); `--bogus` fails
+  with usage error (exit 1).
+- `bun audit` — exit 0 (0 vulnerabilities across 14 packages).
+- `git diff --check` — exit 0.
+- **Blocked on staging VM availability:** SSH timed out at `2026-12-20T05:08Z`
+  (two attempts); live VM execution of `--double-fail` and `--restart-fail`
+  remains pending VM power-on. Trivy DB `caf653d5…` expires
+  `2026-12-20T13:11:26Z`.
+
 ### P3 / G3 preparation — draft, awaiting activation
 
 1. **Objective and scope.** PR #8 merged at

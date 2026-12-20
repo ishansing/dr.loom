@@ -931,3 +931,330 @@ test("systemd adapter enforces release containment, artifactRoot, probe requirem
 		f.cleanup();
 	}
 });
+
+test("systemd adapter G4 negative drills: double-failed rollback escalation and restart-failure reconciliation", async () => {
+	const f = makeFixture();
+	const db = s.openDb();
+	try {
+		s.initSchema(db);
+		const now = Date.now();
+		const m1 = s.buildDeployManifest(f.v1Dir);
+		const m2 = s.buildDeployManifest(f.v2Dir);
+		const dirs = new Map([
+			[m1.manifestSha256, f.v1Dir],
+			[m2.manifestSha256, f.v2Dir],
+		]);
+		const adapter = createSystemdDeployAdapter({
+			targetStore: "store:staging",
+			targetDir: f.targetDir,
+			artifactRoot: f.artifactRoot,
+			serviceName: "loom-staging.service",
+			healthUrl: "http://127.0.0.1:9999/health",
+			resolveArtifactDir: (hash) => {
+				const dir = dirs.get(hash);
+				if (!dir) throw new Error("Unknown artifact hash");
+				return dir;
+			},
+			runCommand: f.runCommand,
+			probe: f.probe,
+		});
+		const policy: s.RelayPolicy = {
+			defaultEffect: "deny",
+			rules: [
+				{
+					scope: "global",
+					tool: "fixture:deploy.step",
+					pattern: "*",
+					effect: "allow",
+				},
+			],
+			deadlineMs: now + 120_000,
+			authority: { kind: "root" },
+		};
+		const setupRun = (runId: string, grantId: string): s.WriteContext => {
+			const ctx: s.WriteContext = {
+				runId,
+				threadId: "staging",
+				workspace: `/fixture/${runId}`,
+				owner: "supervisor",
+				epoch: 1,
+				nowMs: now,
+			};
+			s.acquireWorkspaceLease(db, {
+				runId: ctx.runId,
+				workspace: ctx.workspace,
+				owner: ctx.owner,
+				ttlMs: 120_000,
+				nowMs: now,
+			});
+			s.initRun(
+				db,
+				{
+					runId: ctx.runId,
+					runbook: "fixture",
+					goal: "Systemd G4 negative drill",
+					scale: "small",
+					frameworkCommit: "a".repeat(40),
+					frameworkVersion: "2.1.0",
+					frameworkLockSha256: "b".repeat(64),
+				},
+				ctx,
+			);
+			s.setBudgetLimit(db, { runId: ctx.runId, kind: "tool-calls", limit: 30 });
+			s.createGrant(db, {
+				grantId,
+				runId: ctx.runId,
+				threadId: ctx.threadId,
+				tool: "deploy:staging",
+				pattern: "*",
+				expiresAt: now + 120_000,
+				actor: "human:admin",
+				evidenceRef: `approval:${grantId}`,
+			});
+			return ctx;
+		};
+		const prepare = (
+			ctx: s.WriteContext,
+			actionId: string,
+			manifest: s.DeployManifest,
+			artifactDir: string,
+			reason: s.DeployReason,
+			linkedActionId?: string,
+		) => {
+			s.proposeDeploy(db, ctx, {
+				actionId,
+				environment: "staging",
+				manifest,
+				targetStore: "store:staging",
+				reason,
+				...(linkedActionId ? { linkedActionId } : {}),
+				why: `g4 ${reason}`,
+				actor: "agent:builder",
+			});
+			s.verifyDeploy(db, ctx, {
+				actionId,
+				actor: "system:verifier",
+				artifactDir,
+				evidenceRef: `trace:verify:${actionId}`,
+			});
+			s.authorizeDeploy(db, ctx, {
+				actionId,
+				actor: "human:ops",
+				evidenceRef: `approval:${actionId}`,
+			});
+		};
+
+		// Drill 1: Double-failed rollback escalates to needs-human and fences sibling retry.
+		const ctx1 = setupRun("sysd-g4-double-fail", "sysd-g4-grant-1");
+		prepare(
+			ctx1,
+			"00000000-0000-4000-8000-000000003001",
+			m1,
+			f.v1Dir,
+			"deploy",
+		);
+		expect(
+			(
+				await s.executeDeploy(
+					db,
+					ctx1,
+					{ actionId: "00000000-0000-4000-8000-000000003001" },
+					adapter,
+					policy,
+				)
+			).ok,
+		).toBe(true);
+		expect(
+			(
+				await s.confirmDeploy(
+					db,
+					ctx1,
+					{
+						actionId: "00000000-0000-4000-8000-000000003001",
+						actor: "system:health",
+						evidenceRef: "trace:health:3001",
+					},
+					adapter,
+				)
+			).confirmed,
+		).toBe(true);
+
+		prepare(
+			ctx1,
+			"00000000-0000-4000-8000-000000003002",
+			m2,
+			f.v2Dir,
+			"deploy",
+		);
+		expect(
+			(
+				await s.executeDeploy(
+					db,
+					ctx1,
+					{ actionId: "00000000-0000-4000-8000-000000003002" },
+					adapter,
+					policy,
+				)
+			).ok,
+		).toBe(true);
+		f.state.healthy = false;
+		const failV2 = await s.confirmDeploy(
+			db,
+			ctx1,
+			{
+				actionId: "00000000-0000-4000-8000-000000003002",
+				actor: "system:health",
+				evidenceRef: "trace:health:3002",
+			},
+			adapter,
+		);
+		expect(failV2.rollbackOpened).toBe(true);
+
+		prepare(
+			ctx1,
+			"00000000-0000-4000-8000-000000003003",
+			m1,
+			f.v1Dir,
+			"rollback",
+			"00000000-0000-4000-8000-000000003002",
+		);
+		prepare(
+			ctx1,
+			"00000000-0000-4000-8000-000000003004",
+			m1,
+			f.v1Dir,
+			"rollback",
+			"00000000-0000-4000-8000-000000003002",
+		);
+		expect(
+			(
+				await s.executeDeploy(
+					db,
+					ctx1,
+					{ actionId: "00000000-0000-4000-8000-000000003003" },
+					adapter,
+					policy,
+				)
+			).ok,
+		).toBe(true);
+		const failRb = await s.confirmDeploy(
+			db,
+			ctx1,
+			{
+				actionId: "00000000-0000-4000-8000-000000003003",
+				actor: "system:health",
+				evidenceRef: "trace:health:3003",
+			},
+			adapter,
+		);
+		expect(failRb.confirmed).toBe(false);
+		expect(failRb.escalated).toBe(true);
+		expect(failRb.rollbackOpened).toBe(false);
+		expect(
+			failRb.chain.gates.some(
+				(g) => g.gate === "escalated" && g.outcome === "needs-human",
+			),
+		).toBe(true);
+		await expect(
+			s.executeDeploy(
+				db,
+				ctx1,
+				{ actionId: "00000000-0000-4000-8000-000000003004" },
+				adapter,
+				policy,
+			),
+		).rejects.toThrow(/escalated/i);
+
+		// Drill 2: Restart failure returns unknown, blocks confirm until reconciled,
+		// then settles cleanly as not-applied and recovers on rollback.
+		const ctx2 = setupRun("sysd-g4-restart-fail", "sysd-g4-grant-2");
+		f.state.healthy = true;
+		f.state.restartExit = 1;
+		prepare(
+			ctx2,
+			"00000000-0000-4000-8000-000000003101",
+			m2,
+			f.v2Dir,
+			"deploy",
+		);
+		const unkExec = await s.executeDeploy(
+			db,
+			ctx2,
+			{ actionId: "00000000-0000-4000-8000-000000003101" },
+			adapter,
+			policy,
+		);
+		expect(unkExec.ok).toBe(false);
+		expect(unkExec.state).toBe("unknown");
+		await expect(
+			s.confirmDeploy(
+				db,
+				ctx2,
+				{
+					actionId: "00000000-0000-4000-8000-000000003101",
+					actor: "system:health",
+					evidenceRef: "trace:health:3101",
+				},
+				adapter,
+			),
+		).rejects.toThrow(/not settled/i);
+		const intent = unkExec.outbox[0]!;
+		const attempt = intent.attempts.at(-1)!;
+		const reconciled = s.reconcileDeploy(db, ctx2, {
+			actionId: "00000000-0000-4000-8000-000000003101",
+			intentId: intent.intentId,
+			attemptId: attempt.attemptId,
+			outcome: "not-applied",
+			actor: "human:ops",
+			evidenceRef: "trace:reconcile:3101",
+		});
+		expect(reconciled.attempts.at(-1)?.state).toBe("not-applied");
+		const settled = await s.confirmDeploy(
+			db,
+			ctx2,
+			{
+				actionId: "00000000-0000-4000-8000-000000003101",
+				actor: "system:health",
+				evidenceRef: "trace:health:3101",
+			},
+			adapter,
+		);
+		expect(settled.confirmed).toBe(false);
+		expect(settled.rollbackOpened).toBe(true);
+		f.state.restartExit = 0;
+		prepare(
+			ctx2,
+			"00000000-0000-4000-8000-000000003102",
+			m1,
+			f.v1Dir,
+			"rollback",
+			"00000000-0000-4000-8000-000000003101",
+		);
+		expect(
+			(
+				await s.executeDeploy(
+					db,
+					ctx2,
+					{ actionId: "00000000-0000-4000-8000-000000003102" },
+					adapter,
+					policy,
+				)
+			).ok,
+		).toBe(true);
+		const recovered = await s.confirmDeploy(
+			db,
+			ctx2,
+			{
+				actionId: "00000000-0000-4000-8000-000000003102",
+				actor: "system:health",
+				evidenceRef: "trace:health:3102",
+			},
+			adapter,
+		);
+		expect(recovered.confirmed).toBe(true);
+		expect(recovered.observedManifestSha256).toBe(m1.manifestSha256);
+	} finally {
+		db.close();
+		f.cleanup();
+	}
+});

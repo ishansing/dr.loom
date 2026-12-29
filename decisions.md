@@ -3923,6 +3923,18 @@ header validation — chaining into cross-origin DNS-rebinding exfiltration.
 R-001, R-002, R-003, R-005, and R-009 without schema migrations or modifying
 `src/store.ts` / `src/runs.ts` contracts.
 
+**Owner P5 / G5 evidence decisions — 2026-12-29 (PR #65):**
+1. **Install/update/uninstall (`1A`):** Git-checkout with
+   `bun install --frozen-lockfile` is the supported private-beta install
+   method; verified end-to-end (`dcbd669` → `63253a8` on Bun `1.5.0`,
+   `LIFECYCLE_OK`). Standalone packaged binary/tarball installer (`1B`) is
+   deferred to pre-GA.
+2. **Orientation walkthrough provenance:** owner relayed that the `2.5 s`
+   scripted CLI walkthrough (`88f035f`) was performed by **Ishan Singh
+   (Principal Developer)** using the supplied step-by-step commands (not an
+   unassisted blind runbook-only test; unassisted operator observation remains
+   part of P6).
+
 **Consequences & Tech Debt:** Breaking change to the TypeScript shape of
 `DashboardSnapshot["selectedRun"]["outbox"]`, `["leases"]`, and `["domains"]`
 (no external callers exist in-repo; exported types updated in `src/index.ts`).

@@ -106,7 +106,7 @@ to the new staged release **before** running `systemctl --user restart <unit>`.
 
 | Item | Cadence / next date | Action |
 | --- | --- | --- |
-| Trivy `0.77.0` DB & rootfs `0cdf75fb…` rescan | Daily / before `NextUpdate` (`2026-12-29T13:15:19Z` for DB `07d60aea…`) | Download DB + rescan into a fresh `/mnt/loom-data/loom-lab/wp1scan<N>` dir under `env -i`; diff severities/fixable count vs prior scan; update `SPEC.md`, `decisions.md`, and `research/pi/67-p5-g5-evidence-map.md`. |
+| Trivy `0.77.0` DB & rootfs `0cdf75fb…` rescan | Daily / before `NextUpdate` (`2026-12-30T07:14:17Z` for DB `bfbb0142…`) | Download DB + rescan into a fresh `/mnt/loom-data/loom-lab/wp1scan<N>` dir under `env -i`; diff severities/fixable count vs prior scan; update `SPEC.md`, `decisions.md`, and `research/pi/67-p5-g5-evidence-map.md`. |
 | Named HIGH CVE exception review | **`2027-01-11`** | Re-evaluate unfixed HIGH exceptions including reclassified `CVE-2026-146838` (`libc-bin`/`libc6` `2.36-9+deb12u15`). |
 | OpenRouter fixture allowance | **`2027-01-08T00:00:00Z`** | Owner decision to extend or retire `GATEWAY_FIXTURE_ALLOWANCE_EXPIRES_AT` (`src/gateway.ts`, `decisions.md`). |
 | Rootfs / Bun alignment | On next rootfs rebuild | Rebuild pinned rootfs `0cdf75fb…` with updated Debian/Bun pins, re-run full lab qualification + Trivy baseline, and only then bump `runner-access-worker.ts` / `runner-domain.ts`. |

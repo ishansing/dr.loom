@@ -1209,7 +1209,24 @@ Merged in PR #64 (`06cf4b3`); issue #63 closed.
   all four binding conditions in `ADR-037` (`decisions.md`): (1) `1A`
   Git-checkout install only with `1B` packaging deferred to pre-GA; (2) Option
   C deferred and P6 pilot separately owner-authorized; (3) unassisted blind
-  runbook-only observation in P6; (4) maintenance dates preserved.
+  runbook-only observation in P6; (4) maintenance dates preserved. Merged in
+  PR #66 (`31ab8b6`).
+
+**Post-G5 maintenance refresh (2026-12-29, `chore/trivy-refresh-2026-12-29`):**
+- **Trivy `0.77.0` `wp1scan8`** on staging VM (`/` `6.3G` free, 42%;
+  `/mnt/loom-data` `33G` free, 30%): DB
+  `bfbb014299f0c037fdfed38ece1fab45c91baa26d11d3bd33e60cfe230a710fc`
+  (`UpdatedAt 2026-12-29T07:14:17Z`, `NextUpdate 2026-12-30T07:14:17Z`);
+  `scan8.json` SHA-256
+  `ecfa0bebc5bc76030cb597fb9ff2191b057369b3d01a0095f15338d56095ccfa`:
+  **231 findings, 0 fixable** (`CRITICAL 1, HIGH 11, MEDIUM 108, LOW 99,
+  UNKNOWN 12`). Diff vs `wp1scan7` (`07d60aea…`): `+2` new unfixed `UNKNOWN`
+  (`CVE-2026-147836`, `CVE-2026-147837` in `perl-base` `5.36.0-7+deb12u4`),
+  `0` removed, `2` reclassified `MEDIUM → LOW` (`CVE-2026-120664` in
+  `libssl3`/`openssl` `3.0.22-1~deb12u2`).
+- **`gitleaks 8.30.1`** (SHA-256 verified): `dir` (`7.80 MB`) and `git`
+  (`451 commits`, `4.48 MB`) — exit 0, 0 leaks.
+- **`bun audit`** (Bun `1.5.0`): exit 0, 0 vulnerabilities (14 packages).
 
 ### P3 / G3 preparation — draft, awaiting activation
 

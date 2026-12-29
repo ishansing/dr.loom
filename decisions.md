@@ -3977,4 +3977,8 @@ signature claimed; distinct from subsequent remediation SHAs `3f0c4ad` and
 `8659960`). PR #65 merged at `3f0c4ad`; follow-up `8659960` brings `1A` and
 walkthrough provenance onto the branch. No measured runtime performance delta
 in this docs-only decision. Owner: project owner / Ishan Singh for merge and
-upcoming maintenance refreshes.
+upcoming maintenance refreshes. **2026-12-29 maintenance (`31ab8b6`):**
+Trivy `0.77.0` DB refreshed to `bfbb0142…` (`wp1scan8`, `NextUpdate
+2026-12-30T07:14:17Z`, `scan8.json` `ecfa0beb…`: 231 findings, 0 fixable;
+`+2` unfixed `UNKNOWN` in `perl-base`, `2` `MEDIUM→LOW` in `libssl3`/`openssl`);
+`gitleaks 8.30.1` (`451 commits`) and `bun audit` (14 packages) clean.

@@ -52,7 +52,7 @@ appended 2026-12-29 owner-relayed disposition is recorded separately.
 
 | Item | Next date / trigger | Action |
 | --- | --- | --- |
-| Trivy `0.77.0` DB `07d60aea…` | **`2026-12-29T13:15:19Z`** | Refresh DB and rescan pinned rootfs `0cdf75fb…` (latest `wp1scan7` `c816de0a…`: 229 findings, 0 fixable, 0 delta vs `wp1scan6`). |
+| Trivy `0.77.0` DB `bfbb0142…` | **`2026-12-30T07:14:17Z`** | Refresh DB and rescan pinned rootfs `0cdf75fb…` (latest `wp1scan8` `ecfa0beb…`: 231 findings, 0 fixable; `+2` unfixed `UNKNOWN` in `perl-base`, `2` `MEDIUM→LOW` in `libssl3`/`openssl` vs `wp1scan7`). |
 | OpenRouter fixture allowance | **`2027-01-08T00:00:00Z`** | Owner decision to extend or retire `GATEWAY_FIXTURE_ALLOWANCE_EXPIRES_AT`. |
 | Named HIGH CVE exception (`CVE-2026-146838`) | **`2027-01-11`** | Re-evaluate unfixed `libc-bin`/`libc6` exceptions. |
 | Rootfs / Bun alignment | Next rootfs rebuild | Rebuild `0cdf75fb…`, re-qualify lab + Trivy baseline, then bump `1.4.4` → `1.5.0` pins. |

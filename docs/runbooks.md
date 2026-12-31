@@ -36,7 +36,9 @@ git diff --check
 ## 2. Database backup, restore, and read-only inspection
 
 - Never run `loom status`, `loom audit`, or `loom deploy status` expecting it
-  to create a missing DB; `openExistingDb` refuses missing stores.
+  to create a missing DB: `loom status` and `loom audit` return empty
+  responses (exit `0`) without creating a store, while `loom deploy status`
+  refuses missing stores via `openExistingDb` (exit `1`).
 - Before any schema upgrade or manual maintenance, take a consistent SQLite
   backup (WAL checkpointed / offline copy) to a separate path and record its
   SHA-256.

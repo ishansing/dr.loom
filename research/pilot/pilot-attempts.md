@@ -15,8 +15,8 @@
 
 ## Running summary
 
-- **Recorded attempts:** `19 / 30` (started **`2026-12-30`**; `14` offline, `5` live-model)
-- **By workload:** `existing: 7` | `greenfield: 6` | `deploy-recovery: 6`
+- **Recorded attempts:** `20 / 30` (started **`2026-12-30`**; `14` offline, `6` live-model)
+- **By workload:** `existing: 8` | `greenfield: 6` | `deploy-recovery: 6`
 - **Excluded attempts (with reason):** `0`
 - **Safety regressions / kill pauses:** `0`
 - **P3 baseline anchor (`2026-12-30`, `9b1c069`, Bun `1.5.0`, `bun run baseline`):**
@@ -52,6 +52,7 @@
 | 17 | `2027-01-01` | `existing` | `dr.loom` `168c7cd` | Bun `1.5.0` / offline (no model) / schema `v14` / `cost-tokens` cap `100` | `passed` (budget & memory guards; `15 ms`) | `0` | `0` tokens / `0` | N/A | Verified `checkCostBudget` denies `estimate: 101` against cap `100` (`usedAfter: 0`), secret-shaped memory body denied, `instruction-bearing` write flagged and quarantined via human approval action (`runId: p6-017-gov`, throwaway DB cleaned). |
 | 18 | `2027-01-01` | `greenfield` | `p6-greenfield-duration` `b5eab52` | Bun `1.5.0` / `nvidia/nemotron-3.5-lightning:free` / `policyPin sha256:47f7dbb5…` (`cost-tokens` cap `1_000_000_000`, `ADR-038` expiry `2027-02-05T00:00:00Z`) | `passed` (`applied`, dashboard redacted) | `0` | `166` tokens / `$0` (free tier) | N/A | Live `gateway call` on `p6-016-greenfield` (`2473 ms`, `intent 3de7b20c…`, `openActions: 0`). Dashboard `/api/snapshot` returned `200` with `outbox[].payload` and `leases[].workspace` omitted; `Host: localhost` returned `403`. (`trace:gateway-call:a3ec2a73-7324-421c-9942-4d73d016dbf2`). |
 | 19 | `2027-01-01` | `existing` | `dr.loom` `168c7cd` | Bun `1.5.0` / offline (no model) / schema `v14` / `policyPin` N/A | `passed` (dep refusal + goldens; `323 ms`) | `0` | `0` tokens / `0` | N/A | Verified `task claim` fails closed before dependency completes; `p3-offline-golden.ts --lost-ack` → `fenced`, `--tampered-after-commit` → `tamper-detected` (`runId: p6-019-deps`, throwaway DB cleaned). |
+| 20 | `2027-01-01` | `existing` | `dr.loom` `168c7cd` | Bun `1.5.0` / `nvidia/nemotron-3.5-lightning:free` / `policyPin sha256:47f7dbb5…` (`cost-tokens` cap `1_000_000_000`, `ADR-038` expiry `2027-02-05T00:00:00Z`) | `passed` (`applied`, `kill reset` unblocked) | `0` | `201` tokens / `$0` (free tier) | N/A | Live `gateway call` (`2654 ms`, `intent c345bba7…`, `openActions: 0`) → `kill engage` → `plan-reset` (`blocked: false`) → `kill reset` (`killAfterBlocked: false`). Dashboard `HEAD /healthz` `200`, `POST /` `405` (`Allow: GET, HEAD`). (`trace:gateway-call:da018205-1b5d-4444-8cd7-16cf40e37877`). |
 
 ## Exclusions log
 

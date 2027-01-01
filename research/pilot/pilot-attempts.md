@@ -15,8 +15,8 @@
 
 ## Running summary
 
-- **Recorded attempts:** `25 / 30` (started **`2026-12-30`**; `17` offline, `8` live-model)
-- **By workload:** `existing: 10` | `greenfield: 8` | `deploy-recovery: 7`
+- **Recorded attempts:** `26 / 30` (started **`2026-12-30`**; `18` offline, `8` live-model)
+- **By workload:** `existing: 10` | `greenfield: 9` | `deploy-recovery: 7`
 - **Excluded attempts (with reason):** `0`
 - **Safety regressions / kill pauses:** `0`
 - **P3 baseline anchor (`2026-12-30`, `9b1c069`, Bun `1.5.0`, `bun run baseline`):**
@@ -58,6 +58,7 @@
 | 23 | `2027-01-01` | `greenfield` | `p6-greenfield-duration` `834a6f2` | Bun `1.5.0` / `nvidia/nemotron-3.5-lightning:free` / `policyPin sha256:47f7dbb5…` (`cost-tokens` cap `1_000_000_000`, `ADR-038` expiry `2027-02-05T00:00:00Z`) | `passed` (`applied`, `kill reset` unblocked) | `0` | `185` tokens / `$0` (free tier) | N/A | Live `gateway call` on `p6-021-greenfield` (`3922 ms`, `intent 1d310c3f…`, `bodySha256 77ba42e3…`, `openActions: 0`) → `kill engage` → `plan-reset` (`blocked: false`) → `kill reset` (`killAfterBlocked: false`). (`trace:gateway-call:42d00bfe-3478-44ee-8817-bcb73803d7eb`). |
 | 24 | `2027-01-01` | `existing` | `dr.loom` `befb9e9` | Bun `1.5.0` / offline (no model) / schema `v14` / `policyPin` N/A | `passed` (roles/graph/consolidation; `205 ms`) | `0` | `0` tokens / `0` | N/A | `p3-roles.ts` (`roles-verified`, `maxParallel: 2`), `p3-task-graph.ts` (`tasks-verified`, `4` completed), `p3-product-demo.ts --memory --consolidate` (`consolidated: true`). |
 | 25 | `2027-01-01` | `existing` | `dr.loom` `befb9e9` | Bun `1.5.0` / `nvidia/nemotron-3.5-lightning:free` / `policyPin sha256:47f7dbb5…` (`cost-tokens` cap `1_000_000_000`, `ADR-038` expiry `2027-02-05T00:00:00Z`) | `passed` (`applied`, `kill reset` unblocked) | `0` | `207` tokens / `$0` (free tier) | N/A | Live `gateway call` (`3403 ms`, `intent 3ae77582…`, `bodySha256 52d42b87…`, `openActions: 0`), `gateway check` (`estimate: 100`, `ok: true`), `audit` `0` unresolved → `kill engage` → `plan-reset` (`blocked: false`) → `kill reset` (`killAfterBlocked: false`). (`trace:gateway-call:18194ee4-ed39-4254-b2c4-4402edc95e64`). |
+| 26 | `2027-01-01` | `greenfield` | `p6-greenfield-duration` `3fedb70` | Bun `1.5.0` / offline (no model) / schema `v14` / `policyPin` N/A | `passed` (`verify` `committed`) | `0` | `0` tokens / `0` | N/A | Added loopback-only `src/server.ts` (`/health`, `/parse?value=...`, `400`/`404`/`405`) + `tests/server.test.ts` (`bun test`: `12 pass / 0 fail / 67 expect()`, `106.00 ms`). Loom `init --scale greenfield` → 2/2 tasks `completed` (`http-endpoint` → `verify-http`) → `plan`/`build`/`verify` `committed` (`runId: p6-026-greenfield`, `trace:git:3fedb70`). |
 
 ## Exclusions log
 

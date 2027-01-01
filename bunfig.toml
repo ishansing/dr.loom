@@ -1,0 +1,3 @@
+[test]
+# Exclude operational build scripts (require unshare/network) so aggregate coverage tracks runtime src/.
+coveragePathIgnorePatterns = ["scripts/**"]

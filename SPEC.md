@@ -1253,13 +1253,15 @@ Full rationale and options live in
    `LOOM_LAB_IMAGE` alignment remains pending before bumping
    `runner-access-worker.ts`/`runner-domain.ts`).
    OpenRouter free-tier fixture allowance extended to **`2027-02-05T00:00:00Z`**
-   (`src/gateway.ts`, hard `cost-tokens` cap). Latest Trivy `wp1scan10` (DB
-   `c75e2e029219c485155279b0aaa13a5056faaafc23a1349d1429d949f1337a22`,
-   `NextUpdate 2026-12-31T07:18:06Z`, `scan10.json`
-   `35f15824458acbf99eabe5e264587ede38fa5309cf294d7a51f489cbfc1cc1de`):
-   239 findings, 0 fixable (`CRITICAL: 1, HIGH: 11, MEDIUM: 108, LOW: 99,
-   UNKNOWN: 20`; `0` diff vs `wp1scan9` in PR #70); `CVE-2026-146838` review
-   **`2027-01-11`**.
+   (`src/gateway.ts`, hard `cost-tokens` cap). Latest Trivy `wp1scan11` (DB
+   `8fc6aee6ac06632189d18e6b1a30ded7aec23b5baca0c7223c8a9976ed11a135`,
+   `UpdatedAt 2026-12-31T07:08:14Z`, `NextUpdate 2027-01-01T07:08:14Z`,
+   `DownloadedAt 2027-01-01T11:09:10Z`, `scan11.json`
+   `ff7696760f26fd1c340eedfb58b12e407fc089466ccdd12003a28e09bace38cb`):
+   239 findings, 0 fixable (`CRITICAL: 1, HIGH: 11, MEDIUM: 116, LOW: 99,
+   UNKNOWN: 12`; `0` added/removed, `8` reclassified `UNKNOWN → MEDIUM` in
+   `libssl3`/`openssl` `3.0.22-1~deb12u2` vs `wp1scan10`); `CVE-2026-146838`
+   review **`2027-01-11`**.
 3. **Architecture and file manifest.**
    - `src/gateway.ts` — extend `GATEWAY_FIXTURE_ALLOWANCE_EXPIRES_AT` to
      `2027-02-05T00:00:00Z`.

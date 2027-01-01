@@ -4074,3 +4074,15 @@ Minimized seccomp `4d3230dc…` re-qualification on `30952d98…` and Docker
 `LOOM_LAB_IMAGE` alignment (currently `1.4.4`, not running on VM during this
 rebuild) remain pending. `CVE-2026-146838` review date `2027-01-11` and
 Decision 1 zero-fixable-CRITICAL/HIGH bar are unchanged.
+
+**Scan refresh 2027-01-01 (`wp1scan11`):** Trivy `0.77.0` DB
+`8fc6aee6ac06632189d18e6b1a30ded7aec23b5baca0c7223c8a9976ed11a135` (`UpdatedAt
+2026-12-31T07:08:14Z`, `NextUpdate 2027-01-01T07:08:14Z`, `DownloadedAt
+2027-01-01T11:09:10Z`), `scan11.json`
+`ff7696760f26fd1c340eedfb58b12e407fc089466ccdd12003a28e09bace38cb`, against
+manifest `30952d98…`: 239 findings (`CRITICAL: 1, HIGH: 11, MEDIUM: 116, LOW:
+99, UNKNOWN: 12`), 0 fixable (`0` added/removed, `8` reclassified
+`UNKNOWN → MEDIUM` in `libssl3`/`openssl` `3.0.22-1~deb12u2`:
+`CVE-2026-72896`, `CVE-2026-107495`, `CVE-2026-133887`, `CVE-2026-136763` vs
+`wp1scan10`). Decision 1 bar still passes; `CVE-2026-146838` review date
+`2027-01-11` unchanged.

@@ -108,7 +108,7 @@ to the new staged release **before** running `systemctl --user restart <unit>`.
 
 | Item | Cadence / next date | Action |
 | --- | --- | --- |
-| Trivy `0.77.0` DB & rootfs `30952d98…` rescan | Daily / before `NextUpdate` (`2026-12-31T07:18:06Z` for DB `c75e2e02…`) | Download DB + rescan into a fresh `/mnt/loom-data/loom-lab/wp1scan<N>` dir under `env -i`; diff severities/fixable count vs prior scan (`wp1scan10` `35f15824…`: 239 findings, 0 fixable); update `SPEC.md`, `decisions.md`, and `research/pilot/p6-g6-evidence-map.md`. |
+| Trivy `0.77.0` DB & rootfs `30952d98…` rescan | Daily / before `NextUpdate` (`2027-01-01T07:08:14Z` for DB `8fc6aee6…`, latest upstream at `2027-01-01T11:09Z`) | Download DB + rescan into a fresh `/mnt/loom-data/loom-lab/wp1scan<N>` dir under `env -i`; diff severities/fixable count vs prior scan (`wp1scan11` `ff769676…`: 239 findings, 0 fixable); update `SPEC.md`, `decisions.md`, and `research/pilot/p6-g6-evidence-map.md`. |
 | Named HIGH CVE exception review | **`2027-01-11`** | Re-evaluate unfixed HIGH exceptions including reclassified `CVE-2026-146838` (`libc-bin`/`libc6` `2.36-9+deb12u15`). |
 | OpenRouter fixture allowance | **`2027-02-05T00:00:00Z`** | Extended for P6 pilot (`ADR-038`, `src/gateway.ts`); owner decision to extend or retire before expiry. |
 | Rootfs / Bun alignment | Direct rebuilt; minimized `4d3230dc…` & Docker pending | Direct rootfs rebuilt at `30952d98…` (`Bun 1.5.0`, `2026-12-30`; `greenfield-driver.ts` passed with adapted seccomp `ecae3b49…` — re-qual with minimized `4d3230dc…` still pending). Rebuild/verify Docker `LOOM_LAB_IMAGE` before bumping `runner-access-worker.ts` / `runner-domain.ts`. |

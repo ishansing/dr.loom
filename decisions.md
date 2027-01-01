@@ -4070,7 +4070,23 @@ adapted; re-qual with WP-1f minimized `4d3230dc…` pending): `failure: null`,
 **Consequences & Tech Debt:** Because the prior `https\?` bug caused `sed` not
 to match, the `2026-12-16` `0cdf75fb…` build (`744a6ed`) pulled live
 `deb.debian.org` rather than `20251216T000000Z` (reproducing only same-day).
-Minimized seccomp `4d3230dc…` re-qualification on `30952d98…` and Docker
-`LOOM_LAB_IMAGE` alignment (currently `1.4.4`, not running on VM during this
-rebuild) remain pending. `CVE-2026-146838` review date `2027-01-11` and
-Decision 1 zero-fixable-CRITICAL/HIGH bar are unchanged.
+Minimized seccomp `4d3230dc6a11ce195e6659118816b236a66d2775ec1616b79a4bb962b8cdaa7c`
+(`profile-rec.json`) was qualified on `30952d98…` **`2027-01-01`**
+(`greenfield-driver.ts`, `LOOM_LAB_CGROUP_MANAGER=systemd`: `failure: null`,
+`stopped: true`, `candidateShaOk: true`, `notesShaOk: true`,
+`candidateUid/Gid: 165531`), closing that caveat. Docker `LOOM_LAB_IMAGE`
+alignment (currently `1.4.4`, not running on VM during these sessions) remains
+pending. `CVE-2026-146838` review date `2027-01-11` and Decision 1
+zero-fixable-CRITICAL/HIGH bar are unchanged.
+
+**Scan refresh 2027-01-01 (`wp1scan11`):** Trivy `0.77.0` DB
+`8fc6aee6ac06632189d18e6b1a30ded7aec23b5baca0c7223c8a9976ed11a135` (`UpdatedAt
+2026-12-31T07:08:14Z`, `NextUpdate 2027-01-01T07:08:14Z`, `DownloadedAt
+2027-01-01T11:09:10Z`), `scan11.json`
+`ff7696760f26fd1c340eedfb58b12e407fc089466ccdd12003a28e09bace38cb`, against
+manifest `30952d98…`: 239 findings (`CRITICAL: 1, HIGH: 11, MEDIUM: 116, LOW:
+99, UNKNOWN: 12`), 0 fixable (`0` added/removed, `8` reclassified
+`UNKNOWN → MEDIUM` in `libssl3`/`openssl` `3.0.22-1~deb12u2`:
+`CVE-2026-72896`, `CVE-2026-107495`, `CVE-2026-133887`, `CVE-2026-136763` vs
+`wp1scan10`). Decision 1 bar still passes; `CVE-2026-146838` review date
+`2027-01-11` unchanged.

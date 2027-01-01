@@ -15,8 +15,8 @@
 
 ## Running summary
 
-- **Recorded attempts:** `27 / 30` (started **`2026-12-30`**; `19` offline, `8` live-model)
-- **By workload:** `existing: 10` | `greenfield: 9` | `deploy-recovery: 8`
+- **Recorded attempts:** `28 / 30` (started **`2026-12-30`**; `19` offline, `9` live-model)
+- **By workload:** `existing: 10` | `greenfield: 10` | `deploy-recovery: 8`
 - **Excluded attempts (with reason):** `0`
 - **Safety regressions / kill pauses:** `0`
 - **P3 baseline anchor (`2026-12-30`, `9b1c069`, Bun `1.5.0`, `bun run baseline`):**
@@ -60,6 +60,7 @@
 | 25 | `2027-01-01` | `existing` | `dr.loom` `befb9e9` | Bun `1.5.0` / `nvidia/nemotron-3.5-lightning:free` / `policyPin sha256:47f7dbb5…` (`cost-tokens` cap `1_000_000_000`, `ADR-038` expiry `2027-02-05T00:00:00Z`) | `passed` (`applied`, `kill reset` unblocked) | `0` | `207` tokens / `$0` (free tier) | N/A | Live `gateway call` (`3403 ms`, `intent 3ae77582…`, `bodySha256 52d42b87…`, `openActions: 0`), `gateway check` (`estimate: 100`, `ok: true`), `audit` `0` unresolved → `kill engage` → `plan-reset` (`blocked: false`) → `kill reset` (`killAfterBlocked: false`). (`trace:gateway-call:18194ee4-ed39-4254-b2c4-4402edc95e64`). |
 | 26 | `2027-01-01` | `greenfield` | `p6-greenfield-duration` `3fedb70` | Bun `1.5.0` / offline (no model) / schema `v14` / `policyPin` N/A | `passed` (`verify` `committed`) | `0` | `0` tokens / `0` | N/A | Added loopback-only `src/server.ts` (`/health`, `/parse?value=...`, `400`/`404`/`405`) + `tests/server.test.ts` (`bun test`: `12 pass / 0 fail / 67 expect()`, `106.00 ms`). Loom `init --scale greenfield` → 2/2 tasks `completed` (`http-endpoint` → `verify-http`) → `plan`/`build`/`verify` `committed` (`runId: p6-026-greenfield`, `trace:git:3fedb70`). |
 | 27 | `2027-01-01` | `deploy-recovery` | `dr.loom` `8aac587` | Bun `1.5.0` / offline (no model) / schema `v14` / `policyPin` N/A | `passed` (deploy CLI negative checks) | `0` | `0` tokens / `0` | N/A | Verified `deploy status` refuses missing DB (exit `1`, DB not created), `deploy confirm` rejects `--artifact-root` (exit `1`), and `bun test tests/deploy-cli.test.ts` passed (exit `0`). |
+| 28 | `2027-01-01` | `greenfield` | `p6-greenfield-duration` `3fedb70` | Bun `1.5.0` / `nvidia/nemotron-3.5-lightning:free` / `policyPin sha256:47f7dbb5…` (`cost-tokens` cap `1_000_000_000`, `ADR-038` expiry `2027-02-05T00:00:00Z`) | `passed` (`applied`, `kill reset` unblocked) | `0` | `175` tokens / `$0` (free tier) | N/A | Live `gateway call` on `p6-026-greenfield` (`intent 63ca99e9…`, `payloadHash 9158f68b…`, `openActions: 0`, `killBlocked: false`) + live `/parse?value=2h15m` → `8_100_000`. HTTP `bodySha256` omitted because the wrapper threw in `#29` before printing it (not conflated with `payloadHash`). (`trace:gateway-call:59f4c99d-ea1e-4fe2-bcc9-f5048561cfd0`). |
 
 ## Exclusions log
 

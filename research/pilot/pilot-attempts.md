@@ -15,8 +15,8 @@
 
 ## Running summary
 
-- **Recorded attempts:** `28 / 30` (started **`2026-12-30`**; `19` offline, `9` live-model)
-- **By workload:** `existing: 10` | `greenfield: 10` | `deploy-recovery: 8`
+- **Recorded attempts:** `29 / 30` (started **`2026-12-30`**; `20` offline, `9` live-model)
+- **By workload:** `existing: 11` | `greenfield: 10` | `deploy-recovery: 8`
 - **Excluded attempts (with reason):** `0`
 - **Safety regressions / kill pauses:** `0`
 - **P3 baseline anchor (`2026-12-30`, `9b1c069`, Bun `1.5.0`, `bun run baseline`):**
@@ -61,6 +61,7 @@
 | 26 | `2027-01-01` | `greenfield` | `p6-greenfield-duration` `3fedb70` | Bun `1.5.0` / offline (no model) / schema `v14` / `policyPin` N/A | `passed` (`verify` `committed`) | `0` | `0` tokens / `0` | N/A | Added loopback-only `src/server.ts` (`/health`, `/parse?value=...`, `400`/`404`/`405`) + `tests/server.test.ts` (`bun test`: `12 pass / 0 fail / 67 expect()`, `106.00 ms`). Loom `init --scale greenfield` → 2/2 tasks `completed` (`http-endpoint` → `verify-http`) → `plan`/`build`/`verify` `committed` (`runId: p6-026-greenfield`, `trace:git:3fedb70`). |
 | 27 | `2027-01-01` | `deploy-recovery` | `dr.loom` `8aac587` | Bun `1.5.0` / offline (no model) / schema `v14` / `policyPin` N/A | `passed` (deploy CLI negative checks) | `0` | `0` tokens / `0` | N/A | Verified `deploy status` refuses missing DB (exit `1`, DB not created), `deploy confirm` rejects `--artifact-root` (exit `1`), and `bun test tests/deploy-cli.test.ts` passed (exit `0`). |
 | 28 | `2027-01-01` | `greenfield` | `p6-greenfield-duration` `3fedb70` | Bun `1.5.0` / `nvidia/nemotron-3.5-lightning:free` / `policyPin sha256:47f7dbb5…` (`cost-tokens` cap `1_000_000_000`, `ADR-038` expiry `2027-02-05T00:00:00Z`) | `passed` (`applied`, `kill reset` unblocked) | `0` | `175` tokens / `$0` (free tier) | N/A | Live `gateway call` on `p6-026-greenfield` (`intent 63ca99e9…`, `payloadHash 9158f68b…`, `openActions: 0`, `killBlocked: false`) + live `/parse?value=2h15m` → `8_100_000`. HTTP `bodySha256` omitted because the wrapper threw in `#29` before printing it (not conflated with `payloadHash`). (`trace:gateway-call:59f4c99d-ea1e-4fe2-bcc9-f5048561cfd0`). |
+| 29 | `2027-01-01` | `existing` | `dr.loom` `8aac587` | Bun `1.5.0` / offline (no model) / schema `v14` / `policyPin` N/A | `passed` (baseline compare; raw tries: `2`) | `1` | `0` tokens / `0` | N/A | Full `bun run baseline` (`4364 ms`, `8/8` lanes × `3` runs, `0` failed attempts, medians `84–97 ms` vs day-1 `34–39 ms` — noted variance under load; `small: 84, standard: 92, greenfield: 89, demo: 86, demo-memory: 91, demo-tasks: 92, demo-memory-tasks: 97, demo-budget-memory: 93`). First wrapper try threw on `.lanes.map` (object, not array). |
 
 ## Exclusions log
 

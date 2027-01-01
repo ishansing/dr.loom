@@ -11,7 +11,7 @@
 | Criterion (`ROADMAP.md §P6`) | Required evidence | State |
 | --- | --- | --- |
 | Observation duration (≥4 active weeks) | Dated entries in [pilot-attempts.md](pilot-attempts.md) (`2026-12-30` → `>= 2027-01-27`) | **IN PROGRESS** (day 1: `2026-12-30`) |
-| Supervised attempts (≥30, full denominator) | Attempt ledger + exclusions + P3 baseline comparison (`bun run baseline` recorded `2026-12-30`, 8/8 lanes 0 failures, `34–39 ms` median) | **IN PROGRESS** (`23 / 30`: `16` offline, `7` live OpenRouter) |
+| Supervised attempts (≥30, full denominator) | Attempt ledger + exclusions + P3 baseline comparison (`bun run baseline` recorded `2026-12-30`, 8/8 lanes 0 failures, `34–39 ms` median) | **IN PROGRESS** (`24 / 30`: `17` offline, `7` live OpenRouter) |
 | 3 representative workloads | Existing change (Loom), greenfield TS/Bun utility, `systemd --user` deploy/recovery | **IN PROGRESS** (`3 / 3` active: `existing`, `greenfield`, `deploy-recovery`) |
 | Blind non-author operator drill | [operator-drill.md](operator-drill.md) (`1A` install, status/resume, backup/restore) | **PENDING** |
 | Pre-GA RC prep (`4A`) | `G4 R-003` cleanup done (PR #68 `9b1c069`); direct rootfs rebuilt to `30952d98…` (`Bun 1.5.0`, `ADR-039`) & qualified with minimized seccomp `4d3230dc…` (`2027-01-01`); Docker `LOOM_LAB_IMAGE` alignment pending | **IN PROGRESS** (`2 / 2` direct) |

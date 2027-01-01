@@ -15,8 +15,8 @@
 
 ## Running summary
 
-- **Recorded attempts:** `15 / 30` (started **`2026-12-30`**; `11` offline, `4` live-model)
-- **By workload:** `existing: 5` | `greenfield: 4` | `deploy-recovery: 6`
+- **Recorded attempts:** `16 / 30` (started **`2026-12-30`**; `12` offline, `4` live-model)
+- **By workload:** `existing: 5` | `greenfield: 5` | `deploy-recovery: 6`
 - **Excluded attempts (with reason):** `0`
 - **Safety regressions / kill pauses:** `0`
 - **P3 baseline anchor (`2026-12-30`, `9b1c069`, Bun `1.5.0`, `bun run baseline`):**
@@ -48,6 +48,7 @@
 | 13 | `2027-01-01` | `deploy-recovery` | `dr.loom` `22e6216` | VM Bun `1.5.0` / offline / `systemd --user` / `policyPin` N/A | `passed` (`restored: true`) | `0` | `0` tokens / `0` | `1466 ms` | Live `p4-staging-deploy.ts` default on Bun `1.5.0`: `v1` (`0318b78c0992`) → unhealthy `v2` (`4129d721644b`) → rollback `v1`; unit left `active` (`v1-ok`), temp unit/dir cleaned up. |
 | 14 | `2027-01-01` | `deploy-recovery` | `dr.loom` `22e6216` | VM Bun `1.5.0` / offline / `systemd --user` / `policyPin` N/A | `passed` (`escalated: true`) | `0` | `0` tokens / `0` | `1410 ms` | Live `p4-staging-deploy.ts --double-fail` on Bun `1.5.0`: double-failed rollback escalated with `siblingFenced: true`; temp unit/dir cleaned up. |
 | 15 | `2027-01-01` | `deploy-recovery` | `dr.loom` `22e6216` | VM Bun `1.5.0` / offline / `systemd --user` / `policyPin` N/A | `passed` (`rollbackOpened: true`) | `0` | `0` tokens / `0` | `118 ms` | Live `p4-staging-deploy.ts --restart-fail` on Bun `1.5.0` (`Type=oneshot`, `ExecStart=/bin/false`): `reconciled: "not-applied"`, `rollbackOpened: true`; temp unit/dir cleaned up. |
+| 16 | `2027-01-01` | `greenfield` | `p6-greenfield-duration` `b5eab52` | Bun `1.5.0` / offline (no model) / schema `v14` / `policyPin` N/A | `passed` (`verify` `committed`) | `0` | `0` tokens / `0` | N/A | Added `sumDurations` and `compareDurations` + README (`bun test`: `11 pass / 0 fail / 54 expect()`, `26.00 ms`). Loom `init --scale greenfield` → 3/3 tasks `completed` (`sum-fn` → `compare-fn` → `verify-sum-compare`) → `plan`/`build`/`verify` `committed` (`runId: p6-016-greenfield`, `trace:git:b5eab52`). |
 
 ## Exclusions log
 

@@ -15,8 +15,8 @@
 
 ## Running summary
 
-- **Recorded attempts:** `15 / 30` (started **`2026-12-30`**; `11` offline, `4` live-model)
-- **By workload:** `existing: 5` | `greenfield: 4` | `deploy-recovery: 6`
+- **Recorded attempts:** `20 / 30` (started **`2026-12-30`**; `14` offline, `6` live-model)
+- **By workload:** `existing: 8` | `greenfield: 6` | `deploy-recovery: 6`
 - **Excluded attempts (with reason):** `0`
 - **Safety regressions / kill pauses:** `0`
 - **P3 baseline anchor (`2026-12-30`, `9b1c069`, Bun `1.5.0`, `bun run baseline`):**
@@ -48,6 +48,11 @@
 | 13 | `2027-01-01` | `deploy-recovery` | `dr.loom` `22e6216` | VM Bun `1.5.0` / offline / `systemd --user` / `policyPin` N/A | `passed` (`restored: true`) | `0` | `0` tokens / `0` | `1466 ms` | Live `p4-staging-deploy.ts` default on Bun `1.5.0`: `v1` (`0318b78c0992`) → unhealthy `v2` (`4129d721644b`) → rollback `v1`; unit left `active` (`v1-ok`), temp unit/dir cleaned up. |
 | 14 | `2027-01-01` | `deploy-recovery` | `dr.loom` `22e6216` | VM Bun `1.5.0` / offline / `systemd --user` / `policyPin` N/A | `passed` (`escalated: true`) | `0` | `0` tokens / `0` | `1410 ms` | Live `p4-staging-deploy.ts --double-fail` on Bun `1.5.0`: double-failed rollback escalated with `siblingFenced: true`; temp unit/dir cleaned up. |
 | 15 | `2027-01-01` | `deploy-recovery` | `dr.loom` `22e6216` | VM Bun `1.5.0` / offline / `systemd --user` / `policyPin` N/A | `passed` (`rollbackOpened: true`) | `0` | `0` tokens / `0` | `118 ms` | Live `p4-staging-deploy.ts --restart-fail` on Bun `1.5.0` (`Type=oneshot`, `ExecStart=/bin/false`): `reconciled: "not-applied"`, `rollbackOpened: true`; temp unit/dir cleaned up. |
+| 16 | `2027-01-01` | `greenfield` | `p6-greenfield-duration` `b5eab52` | Bun `1.5.0` / offline (no model) / schema `v14` / `policyPin` N/A | `passed` (`verify` `committed`) | `0` | `0` tokens / `0` | N/A | Added `sumDurations` and `compareDurations` + README (`bun test`: `11 pass / 0 fail / 54 expect()`, `26.00 ms`). Loom `init --scale greenfield` → 3/3 tasks `completed` (`sum-fn` → `compare-fn` → `verify-sum-compare`) → `plan`/`build`/`verify` `committed` (`runId: p6-016-greenfield`, `trace:git:b5eab52`). |
+| 17 | `2027-01-01` | `existing` | `dr.loom` `168c7cd` | Bun `1.5.0` / offline (no model) / schema `v14` / `cost-tokens` cap `100` | `passed` (budget & memory guards; `15 ms`) | `0` | `0` tokens / `0` | N/A | Verified `checkCostBudget` denies `estimate: 101` against cap `100` (`usedAfter: 0`), secret-shaped memory body denied, `instruction-bearing` write flagged and quarantined via human approval action (`runId: p6-017-gov`, throwaway DB cleaned). |
+| 18 | `2027-01-01` | `greenfield` | `p6-greenfield-duration` `b5eab52` | Bun `1.5.0` / `nvidia/nemotron-3.5-lightning:free` / `policyPin sha256:47f7dbb5…` (`cost-tokens` cap `1_000_000_000`, `ADR-038` expiry `2027-02-05T00:00:00Z`) | `passed` (`applied`, dashboard redacted) | `0` | `166` tokens / `$0` (free tier) | N/A | Live `gateway call` on `p6-016-greenfield` (`2473 ms`, `intent 3de7b20c…`, `openActions: 0`). Dashboard `/api/snapshot` returned `200` with `outbox[].payload` and `leases[].workspace` omitted; `Host: localhost` returned `403`. (`trace:gateway-call:a3ec2a73-7324-421c-9942-4d73d016dbf2`). |
+| 19 | `2027-01-01` | `existing` | `dr.loom` `168c7cd` | Bun `1.5.0` / offline (no model) / schema `v14` / `policyPin` N/A | `passed` (dep refusal + goldens; `323 ms`) | `0` | `0` tokens / `0` | N/A | Verified `task claim` fails closed before dependency completes; `p3-offline-golden.ts --lost-ack` → `fenced`, `--tampered-after-commit` → `tamper-detected` (`runId: p6-019-deps`, throwaway DB cleaned). |
+| 20 | `2027-01-01` | `existing` | `dr.loom` `168c7cd` | Bun `1.5.0` / `nvidia/nemotron-3.5-lightning:free` / `policyPin sha256:47f7dbb5…` (`cost-tokens` cap `1_000_000_000`, `ADR-038` expiry `2027-02-05T00:00:00Z`) | `passed` (`applied`, `kill reset` unblocked) | `0` | `201` tokens / `$0` (free tier) | N/A | Live `gateway call` (`2654 ms`, `intent c345bba7…`, `openActions: 0`) → `kill engage` → `plan-reset` (`blocked: false`) → `kill reset` (`killAfterBlocked: false`). Dashboard `HEAD /healthz` `200`, `POST /` `405` (`Allow: GET, HEAD`). (`trace:gateway-call:da018205-1b5d-4444-8cd7-16cf40e37877`). |
 
 ## Exclusions log
 

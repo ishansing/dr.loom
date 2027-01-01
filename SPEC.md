@@ -1248,8 +1248,10 @@ Full rationale and options live in
    `20261230T000000Z`, `sed -i -E` snapshot-rewrite fix; 3/3 cross-host
    manifest match; live `crun` `greenfield-driver.ts` pass, UID/GID
    `165531:165531`, `stopped: true`, `failure: null`; seccomp canonical
-   `ecae3b49…` *(WP-1b adapted; re-qual with WP-1f minimized `4d3230dc…`
-   pending)*; old `0cdf75fb…` kept on VM for rollback; Docker
+   `4d3230dc6a11ce195e6659118816b236a66d2775ec1616b79a4bb962b8cdaa7c`
+   *(WP-1f minimized `profile-rec.json`, qualified **`2027-01-01`**; also
+   passed with adapted `ecae3b49…` on `2026-12-30`)*; old `0cdf75fb…` kept on
+   VM for rollback; Docker
    `LOOM_LAB_IMAGE` alignment remains pending before bumping
    `runner-access-worker.ts`/`runner-domain.ts`).
    OpenRouter free-tier fixture allowance extended to **`2027-02-05T00:00:00Z`**

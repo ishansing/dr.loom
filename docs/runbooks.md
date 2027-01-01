@@ -14,7 +14,7 @@ hostnames into command logs, PRs, issues, or repo files.
 | Component | Pinned version | Location / check |
 | --- | --- | --- |
 | Control plane & CI | **Bun `1.5.0`** | `.github/workflows/ci.yml` (`bun-version: 1.5.0`), `bun --version` |
-| Isolated worker rootfs (direct `crun`) | **Bun `1.5.0`** | Pinned rootfs `30952d98…` (`/mnt/loom-data/loom-lab/wp1h-bun150/rootfs`, superseding `0cdf75fb…` kept for rollback; `crun` pass recorded with adapted seccomp `ecae3b49…`, minimized `4d3230dc…` re-qual pending). `tests/fixtures/runner-access-worker.ts` and `tests/evals/runner-domain.ts` still assert `1.4.4` for the **Docker** image (`LOOM_LAB_IMAGE`) until rebuilt and verified. |
+| Isolated worker rootfs (direct `crun`) | **Bun `1.5.0`** | Pinned rootfs `30952d98…` (`/mnt/loom-data/loom-lab/wp1h-bun150/rootfs`, superseding `0cdf75fb…` kept for rollback; qualified with minimized seccomp `4d3230dc…` `2027-01-01` and adapted `ecae3b49…` `2026-12-30`). `tests/fixtures/runner-access-worker.ts` and `tests/evals/runner-domain.ts` still assert `1.4.4` for the **Docker** image (`LOOM_LAB_IMAGE`) until rebuilt and verified. |
 | Secret scanner | **gitleaks `8.30.1`** | Checksum-verified binary under `/tmp/opencode/gitleaks-8.30.1/gitleaks` |
 | Vulnerability scanner | **Trivy `0.77.0`** | Staging VM lab cache (`/mnt/loom-data/loom-lab/trivy/trivy`) |
 
@@ -111,7 +111,7 @@ to the new staged release **before** running `systemctl --user restart <unit>`.
 | Trivy `0.77.0` DB & rootfs `30952d98…` rescan | Daily / before `NextUpdate` (`2027-01-01T07:08:14Z` for DB `8fc6aee6…`, latest upstream at `2027-01-01T11:09Z`) | Download DB + rescan into a fresh `/mnt/loom-data/loom-lab/wp1scan<N>` dir under `env -i`; diff severities/fixable count vs prior scan (`wp1scan11` `ff769676…`: 239 findings, 0 fixable); update `SPEC.md`, `decisions.md`, and `research/pilot/p6-g6-evidence-map.md`. |
 | Named HIGH CVE exception review | **`2027-01-11`** | Re-evaluate unfixed HIGH exceptions including reclassified `CVE-2026-146838` (`libc-bin`/`libc6` `2.36-9+deb12u15`). |
 | OpenRouter fixture allowance | **`2027-02-05T00:00:00Z`** | Extended for P6 pilot (`ADR-038`, `src/gateway.ts`); owner decision to extend or retire before expiry. |
-| Rootfs / Bun alignment | Direct rebuilt; minimized `4d3230dc…` & Docker pending | Direct rootfs rebuilt at `30952d98…` (`Bun 1.5.0`, `2026-12-30`; `greenfield-driver.ts` passed with adapted seccomp `ecae3b49…` — re-qual with minimized `4d3230dc…` still pending). Rebuild/verify Docker `LOOM_LAB_IMAGE` before bumping `runner-access-worker.ts` / `runner-domain.ts`. |
+| Rootfs / Bun alignment | Direct done; Docker pending | Direct rootfs rebuilt at `30952d98…` (`Bun 1.5.0`, `2026-12-30`) and qualified with minimized seccomp `4d3230dc…` (`2027-01-01`). Rebuild/verify Docker `LOOM_LAB_IMAGE` before bumping `runner-access-worker.ts` / `runner-domain.ts`. |
 
 ## 6. Deferred pre-pilot / P5 backlog (tracked from G4 review)
 
